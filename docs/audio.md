@@ -114,6 +114,31 @@ On Apple platforms the hook compiles miniaudio as Objective-C through `src/apple
 the file's extension) and links Foundation, Core Audio and Audio Toolbox (and AVFoundation on iOS, where miniaudio's
 default audio session is Ambient: it follows the silent switch and mixes with other apps).
 
+## HRTF
+
+Kai chose to port Chromium's HRTF panning on 2026-11-29. HRTF, the head-related transfer function, is how the head,
+the outer ears and the body change a sound on its way into each ear, depending on where it comes from; besides the
+difference in loudness that equal-power panning gives, it carries the difference in arrival time and the filtering
+that lets a listener tell front from back and up from down. It works best on headphones.
+
+- **The data.** Chromium's `third_party/blink/renderer/platform/audio/resources/Composite.flac` (vendored in
+  `packages/ent_audio/third_party/hrtf/`, embedded by `tool/composite.dart` as `src/composite.h`): 240 stereo
+  responses of 256 frames at 44.1 kHz, 24 azimuths 15 degrees apart at 10 elevations, IRCAM LISTEN subject C.
+  Its terms, as found on 2026-11-29: no primary grant was found. WebKit and Chromium ship it in their BSD trees
+  without a separate license; Firefox's copy (`dom/media/webaudio/blink/IRC_Composite_C_R0195-incl.cpp`) says the
+  data "was derived for Webkit by Chris Rogers through averaging of impulse responses from the IRCAM Listen HRTF
+  Database" and "has been granted to the Public Domain". WebKit bug 98294, which the resource README cites, is about
+  the file's order only.
+- **The database** (done, uncommitted): at a context's rate each response is resampled as Chromium does
+  (`media::SincResampler`, its NEON sums), its average group delay is taken out and kept as the ear's delay, and it
+  becomes the FFT of a 512-frame convolver; 7 azimuths are blended between each measured pair in the frequency
+  domain. 3,840 kernels, about 8 MB, built in about 0.2 s.
+- **The panner** (next): per ear a delay line and two FFT convolvers, crossfading over 2048 frames when the
+  direction changes, as Chromium's HRTFPanner; compared with Chrome at 44.1 and 48 kHz. Not to the bit: Chrome's
+  FFT is another (a Rust FFT in 32-bit floats), so the differences are measured and traced, as for the analyser's
+  decibels.
+- **Then** ent's `PositionalAudio` uses it; its CPU cost per sound is measured; a release.
+
 ## Limits
 
 - The `HRTF` panning model, which ent's `PositionalAudio` asks for, pans by equal power. Chromium's HRTF convolves

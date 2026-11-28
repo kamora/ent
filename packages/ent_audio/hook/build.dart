@@ -25,5 +25,11 @@ void main(List<String> args) async {
       // No fused multiply-adds, which round differently from the separate operations Web Audio implementations use.
       flags: ['-ffp-contract=off'],
     ).run(input: input, output: output);
+
+    // The files the compiled source includes, which the builder does not track: a change to one rebuilds.
+    output.dependencies.addAll([
+      for (final file in ['src/ent_audio.c', 'src/composite.h', 'third_party/miniaudio/miniaudio.h'])
+        input.packageRoot.resolve(file),
+    ]);
   });
 }

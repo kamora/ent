@@ -146,3 +146,18 @@ external int contextRate(Pointer<Context> context);
 
 @Native<Uint32 Function(Pointer<Context>)>(symbol: 'ent_context_channels')
 external int contextChannels(Pointer<Context> context);
+
+/// A native HRTF database (`ent_hrtf`).
+final class Hrtf extends Opaque {}
+
+@Native<Pointer<Hrtf> Function(Uint32)>(symbol: 'ent_hrtf_create')
+external Pointer<Hrtf> hrtfCreate(int rate);
+
+@Native<Void Function(Pointer<Hrtf>)>(symbol: 'ent_hrtf_free')
+external void hrtfFree(Pointer<Hrtf> hrtf);
+
+@Native<Uint32 Function(Pointer<Hrtf>)>(symbol: 'ent_hrtf_fft_size')
+external int hrtfFftSize(Pointer<Hrtf> hrtf);
+
+@Native<Float Function(Pointer<Hrtf>, Uint32, Uint32, Uint32, Pointer<Float>)>(symbol: 'ent_hrtf_read')
+external double hrtfRead(Pointer<Hrtf> hrtf, int elevation, int azimuth, int ear, Pointer<Float> out);

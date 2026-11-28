@@ -1853,6 +1853,499 @@ ENT_EXPORT int ent_analyser_bytes(ent_node *node, double smoothing, double min, 
 	return result;
 }
 
+/*
+ * Chromium's media::SincResampler as AudioBus::TryCreateBySampleRateConverting uses it for the HRTF responses:
+ * requests of 64 frames, a windowed sinc kernel of 32 frames at 32 subsample offsets blended linearly, and the
+ * convolution summed as its NEON version sums it on ARM (four lanes, then their pairs).
+ */
+
+#define ENT_SINC 32
+#define ENT_SINC_OFFSETS 32
+#define ENT_SINC_REQUEST 64
+
+static float ent_sinc_convolve(const float *input, const float *k1, const float *k2, double factor) {
+	float sums1[4] = {0, 0, 0, 0};
+	float sums2[4] = {0, 0, 0, 0};
+
+	for (uint32_t i = 0; i < ENT_SINC; i += 4) {
+		for (uint32_t lane = 0; lane < 4; lane++) {
+			sums1[lane] = sums1[lane] + input[i + lane] * k1[i + lane];
+			sums2[lane] = sums2[lane] + input[i + lane] * k2[i + lane];
+		}
+	}
+
+	float a = (float)(1.0 - factor);
+	float b = (float)factor;
+	float lanes[4];
+
+	for (uint32_t lane = 0; lane < 4; lane++) {
+		lanes[lane] = sums1[lane] * a + sums2[lane] * b;
+	}
+
+	return (lanes[2] + lanes[0]) + (lanes[3] + lanes[1]);
+}
+
+/*
+ * Resamples `count` frames at `from` to `to`, writing (int)(count * to / from) frames to `out`, which holds
+ * `capacity`; returns how many it wrote. At the same rate it copies.
+ */
+static uint32_t ent_resample(const float *source, uint32_t count, double from, double to, float *out,
+	uint32_t capacity) {
+	if (from == to) {
+		memcpy(out, source, count * sizeof(float));
+		return count;
+	}
+
+	double ratio = from / to;
+	uint32_t length = (uint32_t)(int)((double)count / ratio);
+
+	if (length > capacity) {
+		length = capacity;
+	}
+
+	float kernels[ENT_SINC * (ENT_SINC_OFFSETS + 1)];
+	double scale = (ratio > 1.0 ? 1.0 / ratio : 1.0) * 0.90;
+
+	for (int offset = 0; offset <= ENT_SINC_OFFSETS; offset++) {
+		float subsample = (float)offset / ENT_SINC_OFFSETS;
+
+		for (int i = 0; i < ENT_SINC; i++) {
+			float pre = (float)M_PI * (i - ENT_SINC / 2 - subsample);
+			float x = (i - subsample) / ENT_SINC;
+			float window = (float)(0.5 * (1.0 - 0.16) - 0.5 * cos(2.0 * M_PI * x) + 0.5 * 0.16 * cos(4.0 * M_PI * x));
+
+			kernels[i + offset * ENT_SINC] = (float)(window * (pre != 0 ? sin(scale * pre) / pre : scale));
+		}
+	}
+
+	/* The input buffer and its regions, as Chromium names them; r1 and r2 stay put, r0, r3 and r4 move once. */
+	float buffer[ENT_SINC_REQUEST + ENT_SINC] = {0};
+	float *r1 = buffer;
+	float *r2 = buffer + ENT_SINC / 2;
+	float *r0 = buffer + ENT_SINC / 2;
+	float *r3 = r0 + ENT_SINC_REQUEST - ENT_SINC;
+	float *r4 = r0 + ENT_SINC_REQUEST - ENT_SINC / 2;
+	double block = (double)(r4 - r2);
+	double virtual = 0;
+	uint32_t read = 0;
+	uint32_t written = 0;
+
+	for (;;) {
+
+		/* Chromium's read callback: the next frames of the source, then silence. */
+		for (uint32_t i = 0; i < ENT_SINC_REQUEST; i++) {
+			r0[i] = read < count ? source[read++] : 0.0f;
+		}
+
+		while (virtual < block) {
+			uint32_t index = (uint32_t)virtual;
+			double place = (virtual - index) * ENT_SINC_OFFSETS;
+			int offset = (int)place;
+			const float *k1 = kernels + offset * ENT_SINC;
+
+			out[written++] = ent_sinc_convolve(r1 + index, k1, k1 + ENT_SINC, place - offset);
+			virtual += ratio;
+
+			if (written == length) {
+				return length;
+			}
+		}
+
+		virtual -= block;
+		memcpy(r1, r3, ENT_SINC * sizeof(float));
+
+		if (r0 == r2) {
+			r0 = buffer + ENT_SINC;
+			r3 = r0 + ENT_SINC_REQUEST - ENT_SINC;
+			r4 = r0 + ENT_SINC_REQUEST - ENT_SINC / 2;
+			block = (double)(r4 - r2);
+		}
+	}
+}
+
+/*
+ * The HRTF database, following Chromium's HRTFDatabase, HRTFElevation and HRTFKernel: 240 measured responses (24
+ * azimuths 15 degrees apart at 10 elevations, IRCAM LISTEN subject C averaged, 256 frames at 44.1 kHz), turned at a
+ * context's rate into a kernel per ear for 192 azimuths (each raw azimuth and 7 blended between it and the next) at
+ * each of 10 elevations from -45 to 90 degrees. A kernel is an FFT of the response with its average group delay taken
+ * out, kept apart as the ear's delay in frames.
+ */
+
+#include "composite.h"
+
+#define ENT_AZIMUTHS 192
+#define ENT_ELEVATIONS 10
+
+/* What C++'s std::lerp returns in libc++, which Chromium uses: exact at the ends and monotonic. */
+static double ent_lerp(double a, double b, double t) {
+	if ((a <= 0 && b >= 0) || (a >= 0 && b <= 0)) {
+		return t * b + (1 - t) * a;
+	}
+
+	if (t == 1) {
+		return b;
+	}
+
+	double x = a + t * (b - a);
+
+	if ((t > 1) == (b > a)) {
+		return fmax(b, x);
+	}
+
+	return fmin(b, x);
+}
+
+static float ent_lerpf(float a, float b, float t) {
+	if ((a <= 0 && b >= 0) || (a >= 0 && b <= 0)) {
+		return t * b + (1 - t) * a;
+	}
+
+	if (t == 1) {
+		return b;
+	}
+
+	float x = a + t * (b - a);
+
+	if ((t > 1) == (b > a)) {
+		return fmaxf(b, x);
+	}
+
+	return fminf(b, x);
+}
+
+/*
+ * The FFT of `n` real samples in Chromium's packed form: real[k] and imag[k] for k below n / 2, with imag[0] holding
+ * the Nyquist bin, which is real. Not scaled.
+ */
+static void ent_real_fft(const float *in, uint32_t n, float *real, float *imag) {
+	double *re = ma_malloc(n * 2 * sizeof(double), NULL);
+	double *im = re + n;
+
+	for (uint32_t i = 0; i < n; i++) {
+		re[i] = in[i];
+		im[i] = 0;
+	}
+
+	ent_fft(re, im, n);
+	real[0] = (float)re[0];
+	imag[0] = (float)re[n / 2];
+
+	for (uint32_t k = 1; k < n / 2; k++) {
+		real[k] = (float)re[k];
+		imag[k] = (float)im[k];
+	}
+
+	ma_free(re, NULL);
+}
+
+/* The inverse of ent_real_fft, scaled by 1 / n. */
+static void ent_real_ifft(const float *real, const float *imag, uint32_t n, float *out) {
+	double *re = ma_malloc(n * 2 * sizeof(double), NULL);
+	double *im = re + n;
+
+	re[0] = real[0];
+	im[0] = 0;
+	re[n / 2] = imag[0];
+	im[n / 2] = 0;
+
+	/* The conjugate of the full spectrum, so that a forward FFT inverts it. */
+	for (uint32_t k = 1; k < n / 2; k++) {
+		re[k] = real[k];
+		im[k] = -imag[k];
+		re[n - k] = real[k];
+		im[n - k] = imag[k];
+	}
+
+	ent_fft(re, im, n);
+
+	for (uint32_t i = 0; i < n; i++) {
+		out[i] = (float)(re[i] / n);
+	}
+
+	ma_free(re, NULL);
+}
+
+/*
+ * Takes the average group delay out of the packed spectrum of an `n`-frame response, returning it in frames, and
+ * clears the DC bin, as Chromium's FFTFrame::ExtractAverageGroupDelay.
+ */
+static double ent_group_delay(float *real, float *imag, uint32_t n) {
+	double sum = 0.0;
+	double weights = 0.0;
+	double last = 0.0;
+	double step = 2 * M_PI / (double)n;
+
+	for (uint32_t i = 0; i < n / 2; i++) {
+		double magnitude = hypot(real[i], imag[i]);
+		double phase = atan2(imag[i], real[i]);
+		double delta = phase - last;
+
+		last = phase;
+
+		if (delta < -M_PI) {
+			delta += 2 * M_PI;
+		}
+
+		if (delta > M_PI) {
+			delta -= 2 * M_PI;
+		}
+
+		sum += magnitude * delta;
+		weights += magnitude;
+	}
+
+	double delay = -(sum / weights) / step;
+
+	if (delay > 20.0) {
+		delay -= 20.0;
+	}
+
+	/* Chromium's AddConstantGroupDelay( -delay ). */
+	double adjust = delay * step;
+
+	for (uint32_t i = 1; i < n / 2; i++) {
+		double magnitude = hypot(real[i], imag[i]);
+		double phase = atan2(imag[i], real[i]) + i * adjust;
+
+		real[i] = (float)(magnitude * cos(phase));
+		imag[i] = (float)(magnitude * sin(phase));
+	}
+
+	real[0] = 0.0f;
+	return delay;
+}
+
+/*
+ * Blends two packed spectra of an FFT of `n` frames into `real` and `imag`, by magnitude in decibels and by phase
+ * steps, as Chromium's FFTFrame::InterpolateFrequencyComponents.
+ */
+static void ent_blend(const float *real1, const float *imag1, const float *real2, const float *imag2, uint32_t n,
+	double x, float *real, float *imag) {
+	double base1 = 1.0 - x;
+	double base2 = x;
+	double accumulated = 0.0;
+	double last1 = 0.0;
+	double last2 = 0.0;
+
+	real[0] = (float)(base1 * real1[0] + base2 * real2[0]);
+	imag[0] = (float)(base1 * imag1[0] + base2 * imag2[0]);
+
+	for (uint32_t i = 1; i < n / 2; i++) {
+		double db1 = 20.0 * log10(hypot(real1[i], imag1[i]));
+		double db2 = 20.0 * log10(hypot(real2[i], imag2[i]));
+		double s1 = base1;
+		double s2 = base2;
+		double difference = db1 - db2;
+		double threshold = i > 16 ? 5.0 : 2.0;
+
+		if (difference < -threshold && db1 < 0.0) {
+			s1 = pow(s1, 0.75);
+			s2 = 1.0 - s1;
+		} else if (difference > threshold && db2 < 0.0) {
+			s2 = pow(s2, 0.75);
+			s1 = 1.0 - s2;
+		}
+
+		double magnitude = pow(10.0, 0.05 * (s1 * db1 + s2 * db2));
+		double phase1 = atan2(imag1[i], real1[i]);
+		double phase2 = atan2(imag2[i], real2[i]);
+		double delta1 = phase1 - last1;
+		double delta2 = phase2 - last2;
+
+		last1 = phase1;
+		last2 = phase2;
+
+		if (delta1 > M_PI) {
+			delta1 -= 2 * M_PI;
+		}
+
+		if (delta1 < -M_PI) {
+			delta1 += 2 * M_PI;
+		}
+
+		if (delta2 > M_PI) {
+			delta2 -= 2 * M_PI;
+		}
+
+		if (delta2 < -M_PI) {
+			delta2 += 2 * M_PI;
+		}
+
+		double blend = s1 * delta1 + s2 * delta2;
+
+		if (delta1 - delta2 > M_PI) {
+			blend = s1 * delta1 + s2 * (2 * M_PI + delta2);
+		} else if (delta2 - delta1 > M_PI) {
+			blend = s1 * (2 * M_PI + delta1) + s2 * delta2;
+		}
+
+		accumulated += blend;
+
+		if (accumulated > M_PI) {
+			accumulated -= 2 * M_PI;
+		}
+
+		if (accumulated < -M_PI) {
+			accumulated += 2 * M_PI;
+		}
+
+		real[i] = (float)(magnitude * cos(accumulated));
+		imag[i] = (float)(magnitude * sin(accumulated));
+	}
+}
+
+/* The database at one rate: kernels of `size` floats (packed real, then packed imaginary) and the ears' delays. */
+typedef struct ent_hrtf {
+	uint32_t rate;
+	uint32_t size;
+	float *kernels;
+	float *delays;
+} ent_hrtf;
+
+/* The size of the FFT a convolver uses at `rate`: twice the response's length there, rounded down to a power of two. */
+static uint32_t ent_hrtf_size(double rate) {
+	uint32_t analysis = 1u << (uint32_t)log2(256 * (rate / 44100));
+	return 2 * (analysis < 32 ? 32 : analysis);
+}
+
+static float *ent_hrtf_kernel(ent_hrtf *hrtf, uint32_t elevation, uint32_t azimuth, uint32_t ear) {
+	return hrtf->kernels + (((size_t)elevation * ENT_AZIMUTHS + azimuth) * 2 + ear) * hrtf->size;
+}
+
+static float *ent_hrtf_delay(ent_hrtf *hrtf, uint32_t elevation, uint32_t azimuth, uint32_t ear) {
+	return hrtf->delays + ((size_t)elevation * ENT_AZIMUTHS + azimuth) * 2 + ear;
+}
+
+/* Makes the kernel of one ear from its response of `length` frames, which it changes. */
+static void ent_hrtf_make(ent_hrtf *hrtf, float *response, uint32_t length, float *kernel, float *delay) {
+	uint32_t size = hrtf->size;
+	uint32_t analysis = size / 2;
+	float *real = ma_malloc(size * sizeof(float), NULL);
+	float *imag = real + analysis / 2;
+
+	ent_real_fft(response, analysis, real, imag);
+	*delay = (float)ent_group_delay(real, imag, analysis);
+	ent_real_ifft(real, imag, analysis, response);
+	ma_free(real, NULL);
+
+	uint32_t truncated = length < analysis ? length : analysis;
+	uint32_t fade = (uint32_t)(hrtf->rate / 4410.0f);
+
+	for (uint32_t i = truncated - fade; i < truncated; i++) {
+		response[i] *= 1.0f - (float)(i - (truncated - fade)) / fade;
+	}
+
+	float *padded = ma_calloc(size * sizeof(float), NULL);
+	memcpy(padded, response, truncated * sizeof(float));
+	ent_real_fft(padded, size, kernel, kernel + size / 2);
+	ma_free(padded, NULL);
+}
+
+/* The highest elevation measured at each raw azimuth, as Chromium's table has it. */
+static const int ent_highest[24] = {90, 45, 60, 45, 75, 45, 60, 45, 75, 45, 60, 45, 75, 45, 60, 45, 75, 45, 60, 45, 75,
+	45, 60, 45};
+
+/* The elevations of the responses in the file, in their order there. */
+static const int ent_measured[10] = {0, 15, 30, 45, 60, 75, 90, 315, 330, 345};
+
+ENT_EXPORT void ent_hrtf_free(ent_hrtf *hrtf) {
+	if (hrtf == NULL) {
+		return;
+	}
+
+	ma_free(hrtf->kernels, NULL);
+	ma_free(hrtf->delays, NULL);
+	ma_free(hrtf, NULL);
+}
+
+/* Builds the database at `rate`, or returns NULL when memory runs out. */
+ENT_EXPORT ent_hrtf *ent_hrtf_create(uint32_t rate) {
+	ent_buffer *file = NULL;
+
+	if (ent_buffer_decode(ent_composite, sizeof(ent_composite), 0, &file) != 0) {
+		return NULL;
+	}
+
+	ent_hrtf *hrtf = ma_calloc(sizeof(ent_hrtf), NULL);
+	hrtf->rate = rate;
+	hrtf->size = ent_hrtf_size(rate);
+	hrtf->kernels = ma_malloc((size_t)ENT_ELEVATIONS * ENT_AZIMUTHS * 2 * hrtf->size * sizeof(float), NULL);
+	hrtf->delays = ma_malloc((size_t)ENT_ELEVATIONS * ENT_AZIMUTHS * 2 * sizeof(float), NULL);
+
+	uint32_t size = hrtf->size;
+	uint32_t capacity = 2 * size > 512 ? 2 * size : 512;
+	float *response = ma_malloc(capacity * sizeof(float), NULL);
+	float *spectrum = ma_malloc(size * sizeof(float), NULL);
+
+	for (uint32_t e = 0; e < ENT_ELEVATIONS; e++) {
+		int elevation = -45 + 15 * (int)e;
+
+		for (uint32_t raw = 0; raw < 24; raw++) {
+			int actual = elevation < ent_highest[raw] ? elevation : ent_highest[raw];
+			int positive = actual < 0 ? actual + 360 : actual;
+			uint32_t row = 0;
+
+			while (ent_measured[row] != positive) {
+				row++;
+			}
+
+			uint32_t first = (raw * 10 + row) * 256;
+
+			for (uint32_t ear = 0; ear < 2; ear++) {
+				const float *measured = file->data + ear * file->length + first;
+				uint32_t length = ent_resample(measured, 256, 44100, rate, response, capacity);
+
+				if (2 * length < size) {
+					memset(response + length, 0, (size / 2 - length) * sizeof(float));
+					length = size / 2;
+				}
+
+				ent_hrtf_make(hrtf, response, length, ent_hrtf_kernel(hrtf, e, raw * 8, ear),
+					ent_hrtf_delay(hrtf, e, raw * 8, ear));
+			}
+		}
+
+		/* The seven azimuths between each raw one and the next, blended in the frequency domain. */
+		for (uint32_t i = 0; i < ENT_AZIMUTHS; i += 8) {
+			uint32_t j = (i + 8) % ENT_AZIMUTHS;
+
+			for (uint32_t k = 1; k < 8; k++) {
+				float x = (float)k / 8.0f;
+
+				for (uint32_t ear = 0; ear < 2; ear++) {
+					float *a = ent_hrtf_kernel(hrtf, e, i, ear);
+					float *b = ent_hrtf_kernel(hrtf, e, j, ear);
+					float *kernel = ent_hrtf_kernel(hrtf, e, i + k, ear);
+
+					*ent_hrtf_delay(hrtf, e, i + k, ear) = ent_lerpf(*ent_hrtf_delay(hrtf, e, i, ear),
+						*ent_hrtf_delay(hrtf, e, j, ear), x);
+					ent_blend(a, a + size / 2, b, b + size / 2, size, x, spectrum, spectrum + size / 2);
+
+					/* Back to frames, the second half cleared, and forward again. */
+					ent_real_ifft(spectrum, spectrum + size / 2, size, response);
+					memset(response + size / 2, 0, size / 2 * sizeof(float));
+					ent_real_fft(response, size, kernel, kernel + size / 2);
+				}
+			}
+		}
+	}
+
+	ma_free(response, NULL);
+	ma_free(spectrum, NULL);
+	ent_buffer_release(file);
+	return hrtf;
+}
+
+/* The kernel of one ear, copied into `out` (`size` floats), and its delay in frames; for tests. */
+ENT_EXPORT float ent_hrtf_read(ent_hrtf *hrtf, uint32_t elevation, uint32_t azimuth, uint32_t ear, float *out) {
+	memcpy(out, ent_hrtf_kernel(hrtf, elevation, azimuth, ear), hrtf->size * sizeof(float));
+	return *ent_hrtf_delay(hrtf, elevation, azimuth, ear);
+}
+
+ENT_EXPORT uint32_t ent_hrtf_fft_size(ent_hrtf *hrtf) {
+	return hrtf->size;
+}
+
 static void ent_node_render(ent_node *node, uint64_t quantum) {
 	if (node->quantum == quantum + 1) {
 		return;
