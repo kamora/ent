@@ -1,0 +1,1157 @@
+{
+	"rate": 44100,
+	"channels": 2,
+	"scenarios": {
+		"front": {
+			"frames": 4096,
+			"buffers": {
+				"n": {
+					"channels": 1,
+					"length": 3000,
+					"rate": 44100
+				}
+			},
+			"ops": [
+				[
+					"source",
+					"s",
+					"n"
+				],
+				[
+					"set",
+					"s",
+					"loop",
+					true
+				],
+				[
+					"panner",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"panningModel",
+					"HRTF"
+				],
+				[
+					"connect",
+					"s",
+					"p"
+				],
+				[
+					"connect",
+					"p"
+				],
+				[
+					"param",
+					"p",
+					"positionX",
+					0
+				],
+				[
+					"param",
+					"p",
+					"positionY",
+					0
+				],
+				[
+					"param",
+					"p",
+					"positionZ",
+					-2
+				],
+				[
+					"start",
+					"s"
+				]
+			]
+		},
+		"same_place": {
+			"frames": 4096,
+			"buffers": {
+				"n": {
+					"channels": 1,
+					"length": 3000,
+					"rate": 44100
+				}
+			},
+			"ops": [
+				[
+					"source",
+					"s",
+					"n"
+				],
+				[
+					"set",
+					"s",
+					"loop",
+					true
+				],
+				[
+					"panner",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"panningModel",
+					"HRTF"
+				],
+				[
+					"connect",
+					"s",
+					"p"
+				],
+				[
+					"connect",
+					"p"
+				],
+				[
+					"start",
+					"s"
+				]
+			]
+		},
+		"right": {
+			"frames": 4096,
+			"buffers": {
+				"n": {
+					"channels": 1,
+					"length": 3000,
+					"rate": 44100
+				}
+			},
+			"ops": [
+				[
+					"source",
+					"s",
+					"n"
+				],
+				[
+					"set",
+					"s",
+					"loop",
+					true
+				],
+				[
+					"panner",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"panningModel",
+					"HRTF"
+				],
+				[
+					"connect",
+					"s",
+					"p"
+				],
+				[
+					"connect",
+					"p"
+				],
+				[
+					"param",
+					"p",
+					"positionX",
+					3
+				],
+				[
+					"param",
+					"p",
+					"positionY",
+					0
+				],
+				[
+					"param",
+					"p",
+					"positionZ",
+					0
+				],
+				[
+					"start",
+					"s"
+				]
+			]
+		},
+		"left_behind": {
+			"frames": 4096,
+			"buffers": {
+				"n": {
+					"channels": 1,
+					"length": 3000,
+					"rate": 44100
+				}
+			},
+			"ops": [
+				[
+					"source",
+					"s",
+					"n"
+				],
+				[
+					"set",
+					"s",
+					"loop",
+					true
+				],
+				[
+					"panner",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"panningModel",
+					"HRTF"
+				],
+				[
+					"connect",
+					"s",
+					"p"
+				],
+				[
+					"connect",
+					"p"
+				],
+				[
+					"param",
+					"p",
+					"positionX",
+					-2
+				],
+				[
+					"param",
+					"p",
+					"positionY",
+					0
+				],
+				[
+					"param",
+					"p",
+					"positionZ",
+					3
+				],
+				[
+					"start",
+					"s"
+				]
+			]
+		},
+		"front_right": {
+			"frames": 4096,
+			"buffers": {
+				"n": {
+					"channels": 1,
+					"length": 3000,
+					"rate": 44100
+				}
+			},
+			"ops": [
+				[
+					"source",
+					"s",
+					"n"
+				],
+				[
+					"set",
+					"s",
+					"loop",
+					true
+				],
+				[
+					"panner",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"panningModel",
+					"HRTF"
+				],
+				[
+					"connect",
+					"s",
+					"p"
+				],
+				[
+					"connect",
+					"p"
+				],
+				[
+					"param",
+					"p",
+					"positionX",
+					1.2
+				],
+				[
+					"param",
+					"p",
+					"positionY",
+					0
+				],
+				[
+					"param",
+					"p",
+					"positionZ",
+					-2
+				],
+				[
+					"start",
+					"s"
+				]
+			]
+		},
+		"above": {
+			"frames": 4096,
+			"buffers": {
+				"n": {
+					"channels": 1,
+					"length": 3000,
+					"rate": 44100
+				}
+			},
+			"ops": [
+				[
+					"source",
+					"s",
+					"n"
+				],
+				[
+					"set",
+					"s",
+					"loop",
+					true
+				],
+				[
+					"panner",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"panningModel",
+					"HRTF"
+				],
+				[
+					"connect",
+					"s",
+					"p"
+				],
+				[
+					"connect",
+					"p"
+				],
+				[
+					"param",
+					"p",
+					"positionX",
+					0
+				],
+				[
+					"param",
+					"p",
+					"positionY",
+					5
+				],
+				[
+					"param",
+					"p",
+					"positionZ",
+					-0.5
+				],
+				[
+					"start",
+					"s"
+				]
+			]
+		},
+		"below": {
+			"frames": 4096,
+			"buffers": {
+				"n": {
+					"channels": 1,
+					"length": 3000,
+					"rate": 44100
+				}
+			},
+			"ops": [
+				[
+					"source",
+					"s",
+					"n"
+				],
+				[
+					"set",
+					"s",
+					"loop",
+					true
+				],
+				[
+					"panner",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"panningModel",
+					"HRTF"
+				],
+				[
+					"connect",
+					"s",
+					"p"
+				],
+				[
+					"connect",
+					"p"
+				],
+				[
+					"param",
+					"p",
+					"positionX",
+					0.5
+				],
+				[
+					"param",
+					"p",
+					"positionY",
+					-3
+				],
+				[
+					"param",
+					"p",
+					"positionZ",
+					-1
+				],
+				[
+					"start",
+					"s"
+				]
+			]
+		},
+		"stereo": {
+			"frames": 4096,
+			"buffers": {
+				"n": {
+					"channels": 2,
+					"length": 3000,
+					"rate": 44100
+				}
+			},
+			"ops": [
+				[
+					"source",
+					"s",
+					"n"
+				],
+				[
+					"set",
+					"s",
+					"loop",
+					true
+				],
+				[
+					"panner",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"panningModel",
+					"HRTF"
+				],
+				[
+					"connect",
+					"s",
+					"p"
+				],
+				[
+					"connect",
+					"p"
+				],
+				[
+					"param",
+					"p",
+					"positionX",
+					2
+				],
+				[
+					"param",
+					"p",
+					"positionY",
+					1
+				],
+				[
+					"param",
+					"p",
+					"positionZ",
+					-1
+				],
+				[
+					"start",
+					"s"
+				]
+			]
+		},
+		"tone": {
+			"frames": 4096,
+			"buffers": {
+				"t": {
+					"channels": 1,
+					"length": 2400,
+					"rate": 44100,
+					"wave": 96
+				}
+			},
+			"ops": [
+				[
+					"source",
+					"s",
+					"t"
+				],
+				[
+					"set",
+					"s",
+					"loop",
+					true
+				],
+				[
+					"panner",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"panningModel",
+					"HRTF"
+				],
+				[
+					"connect",
+					"s",
+					"p"
+				],
+				[
+					"connect",
+					"p"
+				],
+				[
+					"param",
+					"p",
+					"positionX",
+					-1
+				],
+				[
+					"param",
+					"p",
+					"positionY",
+					0.5
+				],
+				[
+					"param",
+					"p",
+					"positionZ",
+					-1
+				],
+				[
+					"start",
+					"s"
+				]
+			]
+		},
+		"distance_cone": {
+			"frames": 4096,
+			"buffers": {
+				"n": {
+					"channels": 1,
+					"length": 3000,
+					"rate": 44100
+				}
+			},
+			"ops": [
+				[
+					"source",
+					"s",
+					"n"
+				],
+				[
+					"set",
+					"s",
+					"loop",
+					true
+				],
+				[
+					"panner",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"panningModel",
+					"HRTF"
+				],
+				[
+					"connect",
+					"s",
+					"p"
+				],
+				[
+					"connect",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"refDistance",
+					2
+				],
+				[
+					"attr",
+					"p",
+					"coneInnerAngle",
+					60
+				],
+				[
+					"attr",
+					"p",
+					"coneOuterAngle",
+					180
+				],
+				[
+					"attr",
+					"p",
+					"coneOuterGain",
+					0.3
+				],
+				[
+					"param",
+					"p",
+					"positionX",
+					3
+				],
+				[
+					"param",
+					"p",
+					"positionY",
+					0
+				],
+				[
+					"param",
+					"p",
+					"positionZ",
+					-4
+				],
+				[
+					"param",
+					"p",
+					"orientationX",
+					0
+				],
+				[
+					"param",
+					"p",
+					"orientationY",
+					0
+				],
+				[
+					"param",
+					"p",
+					"orientationZ",
+					1
+				],
+				[
+					"start",
+					"s"
+				]
+			]
+		},
+		"moving": {
+			"frames": 8192,
+			"buffers": {
+				"n": {
+					"channels": 1,
+					"length": 3000,
+					"rate": 44100
+				}
+			},
+			"ops": [
+				[
+					"source",
+					"s",
+					"n"
+				],
+				[
+					"set",
+					"s",
+					"loop",
+					true
+				],
+				[
+					"panner",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"panningModel",
+					"HRTF"
+				],
+				[
+					"connect",
+					"s",
+					"p"
+				],
+				[
+					"connect",
+					"p"
+				],
+				[
+					"param",
+					"p",
+					"positionX",
+					-5
+				],
+				[
+					"param",
+					"p",
+					"positionZ",
+					-1
+				],
+				[
+					"ramp",
+					"p",
+					"positionX",
+					5,
+					8192
+				],
+				[
+					"start",
+					"s"
+				]
+			]
+		},
+		"listener_turning": {
+			"frames": 6144,
+			"buffers": {
+				"n": {
+					"channels": 1,
+					"length": 3000,
+					"rate": 44100
+				}
+			},
+			"ops": [
+				[
+					"source",
+					"s",
+					"n"
+				],
+				[
+					"set",
+					"s",
+					"loop",
+					true
+				],
+				[
+					"panner",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"panningModel",
+					"HRTF"
+				],
+				[
+					"connect",
+					"s",
+					"p"
+				],
+				[
+					"connect",
+					"p"
+				],
+				[
+					"param",
+					"p",
+					"positionX",
+					0
+				],
+				[
+					"param",
+					"p",
+					"positionY",
+					0
+				],
+				[
+					"param",
+					"p",
+					"positionZ",
+					-3
+				],
+				[
+					"ramp",
+					"listener",
+					"forwardX",
+					1,
+					6144
+				],
+				[
+					"ramp",
+					"listener",
+					"forwardZ",
+					0,
+					6144
+				],
+				[
+					"start",
+					"s"
+				]
+			]
+		},
+		"jump": {
+			"frames": 6144,
+			"buffers": {
+				"n": {
+					"channels": 1,
+					"length": 3000,
+					"rate": 44100
+				}
+			},
+			"ops": [
+				[
+					"source",
+					"s",
+					"n"
+				],
+				[
+					"set",
+					"s",
+					"loop",
+					true
+				],
+				[
+					"panner",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"panningModel",
+					"HRTF"
+				],
+				[
+					"connect",
+					"s",
+					"p"
+				],
+				[
+					"connect",
+					"p"
+				],
+				[
+					"param",
+					"p",
+					"positionX",
+					2
+				],
+				[
+					"param",
+					"p",
+					"positionY",
+					0
+				],
+				[
+					"param",
+					"p",
+					"positionZ",
+					-1
+				],
+				[
+					"at",
+					1024
+				],
+				[
+					"param",
+					"p",
+					"positionX",
+					-2
+				],
+				[
+					"param",
+					"p",
+					"positionY",
+					1
+				],
+				[
+					"param",
+					"p",
+					"positionZ",
+					1
+				],
+				[
+					"at",
+					3072
+				],
+				[
+					"param",
+					"p",
+					"positionX",
+					0
+				],
+				[
+					"param",
+					"p",
+					"positionY",
+					-1
+				],
+				[
+					"param",
+					"p",
+					"positionZ",
+					2
+				],
+				[
+					"start",
+					"s"
+				]
+			]
+		},
+		"ent_frames": {
+			"frames": 4608,
+			"buffers": {
+				"n": {
+					"channels": 1,
+					"length": 3000,
+					"rate": 44100
+				}
+			},
+			"ops": [
+				[
+					"source",
+					"s",
+					"n"
+				],
+				[
+					"set",
+					"s",
+					"loop",
+					true
+				],
+				[
+					"panner",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"panningModel",
+					"HRTF"
+				],
+				[
+					"connect",
+					"s",
+					"p"
+				],
+				[
+					"connect",
+					"p"
+				],
+				[
+					"at",
+					512
+				],
+				[
+					"ramp",
+					"p",
+					"positionX",
+					-3.0,
+					1024
+				],
+				[
+					"ramp",
+					"p",
+					"positionZ",
+					-2.0,
+					1024
+				],
+				[
+					"at",
+					1024
+				],
+				[
+					"ramp",
+					"p",
+					"positionX",
+					-1.8,
+					1536
+				],
+				[
+					"ramp",
+					"p",
+					"positionZ",
+					-1.6,
+					1536
+				],
+				[
+					"at",
+					1536
+				],
+				[
+					"ramp",
+					"p",
+					"positionX",
+					-0.6000000000000001,
+					2048
+				],
+				[
+					"ramp",
+					"p",
+					"positionZ",
+					-1.2,
+					2048
+				],
+				[
+					"at",
+					2048
+				],
+				[
+					"ramp",
+					"p",
+					"positionX",
+					0.5999999999999996,
+					2560
+				],
+				[
+					"ramp",
+					"p",
+					"positionZ",
+					-0.7999999999999998,
+					2560
+				],
+				[
+					"at",
+					2560
+				],
+				[
+					"ramp",
+					"p",
+					"positionX",
+					1.7999999999999998,
+					3072
+				],
+				[
+					"ramp",
+					"p",
+					"positionZ",
+					-0.3999999999999999,
+					3072
+				],
+				[
+					"at",
+					3072
+				],
+				[
+					"ramp",
+					"p",
+					"positionX",
+					3.0,
+					3584
+				],
+				[
+					"ramp",
+					"p",
+					"positionZ",
+					0.0,
+					3584
+				],
+				[
+					"at",
+					3584
+				],
+				[
+					"ramp",
+					"p",
+					"positionX",
+					4.199999999999999,
+					4096
+				],
+				[
+					"ramp",
+					"p",
+					"positionZ",
+					0.40000000000000036,
+					4096
+				],
+				[
+					"start",
+					"s"
+				]
+			]
+		},
+		"ends": {
+			"frames": 4096,
+			"buffers": {
+				"n": {
+					"channels": 1,
+					"length": 3000,
+					"rate": 44100
+				}
+			},
+			"ops": [
+				[
+					"source",
+					"s",
+					"n"
+				],
+				[
+					"set",
+					"s",
+					"loop",
+					true
+				],
+				[
+					"panner",
+					"p"
+				],
+				[
+					"attr",
+					"p",
+					"panningModel",
+					"HRTF"
+				],
+				[
+					"connect",
+					"s",
+					"p"
+				],
+				[
+					"connect",
+					"p"
+				],
+				[
+					"param",
+					"p",
+					"positionX",
+					1.5
+				],
+				[
+					"param",
+					"p",
+					"positionZ",
+					-1
+				],
+				[
+					"start",
+					"s"
+				],
+				[
+					"stop",
+					"s",
+					2000
+				]
+			]
+		}
+	}
+}

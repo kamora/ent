@@ -90,10 +90,15 @@ struct ent_node {
 	uint32_t inputCount;
 	uint32_t inputCapacity;
 
-	/* The last quantum rendered, plus one, and its output. */
+	/*
+	 * The last quantum rendered, plus one, and its output; whether that output is silent, as Chromium flags a bus,
+	 * and the time its inputs were last heard.
+	 */
 	uint64_t quantum;
 	uint32_t channels;
 	float output[ENT_CHANNELS][ENT_QUANTUM];
+	int silent;
+	double heard;
 
 	ent_param params[9];
 
@@ -122,6 +127,9 @@ struct ent_node {
 
 	/* An analyser: its ring of frames and its last analysis. */
 	ent_analysis *analysis;
+
+	/* A panner panning by HRTF: its delay lines, convolvers and crossfade. */
+	struct ent_hrtf_panner *hrtf;
 };
 
 struct ent_context {
@@ -697,6 +705,8 @@ static void ent_node_free(ent_node *node) {
 		ma_free(node->analysis, NULL);
 	}
 
+	ma_free(node->hrtf, NULL);
+
 	ma_free(node->inputs, NULL);
 	ma_free(node, NULL);
 }
@@ -1012,6 +1022,31 @@ ENT_EXPORT void ent_panner_set(ent_node *node, int32_t model, double ref, double
 	ma_mutex_unlock(&node->context->lock);
 }
 
+struct ent_hrtf_panner *ent_hrtf_panner_create(ent_context *context);
+
+/*
+ * Sets a panner's panning model: equal power, or HRTF when `hrtf` is set, which builds the database for the context's
+ * rate if no panner has yet. A new model starts with fresh state. Returns 0, or an error when memory runs out.
+ */
+ENT_EXPORT int ent_panner_model(ent_node *node, int32_t hrtf) {
+	struct ent_hrtf_panner *state = NULL;
+
+	if (hrtf) {
+		state = ent_hrtf_panner_create(node->context);
+
+		if (state == NULL) {
+			return MA_OUT_OF_MEMORY;
+		}
+	}
+
+	ma_mutex_lock(&node->context->lock);
+	struct ent_hrtf_panner *old = node->hrtf;
+	node->hrtf = state;
+	ma_mutex_unlock(&node->context->lock);
+	ma_free(old, NULL);
+	return 0;
+}
+
 /* A gain node, with its gain at 1. */
 ENT_EXPORT ent_node *ent_gain_create(ent_context *context) {
 	ma_mutex_lock(&context->lock);
@@ -1132,6 +1167,9 @@ static void ent_source_render(ent_node *node, uint64_t quantum) {
 		memset(node->output[c], 0, sizeof(node->output[c]));
 	}
 
+	/* Silent unless it plays in this quantum, even if what it plays is zeros. */
+	node->silent = 1;
+
 	if (node->state == ENT_UNSCHEDULED || node->state == ENT_FINISHED) {
 		return;
 	}
@@ -1190,6 +1228,8 @@ static void ent_source_render(ent_node *node, uint64_t quantum) {
 	}
 
 	uint32_t from = startFrame > first ? (uint32_t)(startFrame - first) : 0;
+
+	node->silent = 0;
 
 	if (node->state == ENT_SCHEDULED) {
 		node->state = ENT_PLAYING;
@@ -1298,13 +1338,58 @@ static uint32_t ent_node_widest(ent_node *node, uint64_t quantum) {
 	return channels;
 }
 
+/*
+ * Whether a node rests in this quantum, as Chromium's AudioHandler::ProcessIfNecessary decides: all its inputs are
+ * silent and have been for longer than its latency and tail. A node that rests outputs silence and only moves its
+ * parameters' automation on. A node that does not records when its inputs were last heard.
+ */
+static int ent_node_rests(ent_node *node, uint64_t quantum, double latency) {
+	double now = (double)(quantum * ENT_QUANTUM) / node->context->rate;
+	int quiet = 1;
+
+	for (uint32_t k = 0; k < node->inputCount; k++) {
+		if (!node->inputs[k]->silent) {
+			quiet = 0;
+		}
+	}
+
+	if (quiet && node->heard + latency < now) {
+		for (uint32_t c = 0; c < ENT_CHANNELS; c++) {
+			memset(node->output[c], 0, sizeof(node->output[c]));
+		}
+
+		node->silent = 1;
+		return 1;
+	}
+
+	node->silent = 0;
+
+	if (!quiet) {
+		node->heard = (double)((quantum + 1) * ENT_QUANTUM) / node->context->rate;
+	}
+
+	return 0;
+}
+
+/* Moves a parameter's automation on by a quantum without using its values. */
+static void ent_param_skip(ent_context *context, ent_param *param) {
+	float values[ENT_QUANTUM];
+	ent_param_timeline(context, param, values);
+}
+
 /* Renders one quantum of a gain node: its mixed inputs times the gain, per frame while the gain changes. */
 static void ent_gain_render(ent_node *node, uint64_t quantum) {
 	ent_context *context = node->context;
 	ent_param *gain = &node->params[ENT_GAIN_VALUE];
 	ent_node_mix(node, quantum, ent_node_widest(node, quantum));
 
+	if (ent_node_rests(node, quantum, 0)) {
+		ent_param_skip(context, gain);
+		return;
+	}
+
 	if (node->inputCount == 0) {
+		node->silent = 1;
 		return;
 	}
 
@@ -1322,6 +1407,9 @@ static void ent_gain_render(ent_node *node, uint64_t quantum) {
 	}
 
 	float value = ent_param_final(context, gain);
+
+	/* A gain of 0 outputs silence, which Chromium flags as such. */
+	node->silent = value == 0;
 
 	for (uint32_t c = 0; c < node->channels; c++) {
 		for (uint32_t i = 0; i < ENT_QUANTUM; i++) {
@@ -1572,6 +1660,11 @@ static int ent_params_accurate(ent_context *context, ent_node *node, int count) 
 	return 0;
 }
 
+struct ent_hrtf_panner;
+
+static void ent_hrtf_pan(struct ent_hrtf_panner *panner, float rate, double azimuth, double elevation,
+	float in[2][ENT_QUANTUM], uint32_t channels, float out[ENT_CHANNELS][ENT_QUANTUM]);
+
 /* Renders one quantum of a panner: its inputs mixed to at most two channels, panned and scaled to stereo. */
 static void ent_panner_render(ent_node *node, uint64_t quantum) {
 	ent_context *context = node->context;
@@ -1584,8 +1677,20 @@ static void ent_panner_render(ent_node *node, uint64_t quantum) {
 	memcpy(in[1], node->output[channels - 1], sizeof(in[1]));
 	node->channels = 2;
 
+	/* HRTF lags by half its FFT and rings on for its delay lines' 2 ms after that, as Chromium's HRTFPanner says. */
+	double half = node->hrtf == NULL ? 0 : 256.0 / context->rate;
+
+	if (ent_node_rests(node, quantum, half == 0 ? 0 : half + (0.002 + half))) {
+		for (int p = 0; p < 6; p++) {
+			ent_param_skip(context, &node->params[p]);
+		}
+
+		return;
+	}
+
 	if (ent_params_accurate(context, node, 6) || ent_params_accurate(context, listener, 9)) {
 		float values[6][ENT_QUANTUM];
+		float gains[ENT_QUANTUM];
 		float (*heard)[ENT_QUANTUM] = context->listenerValues;
 
 		ent_listener_update(context);
@@ -1604,11 +1709,20 @@ static void ent_panner_render(ent_node *node, uint64_t quantum) {
 			double elevation = 0;
 
 			ent_direction(&azimuth, &elevation, position, at, forward, up);
-			ent_pan(node, in, channels, i, azimuth);
 
-			float gain = ent_panner_gain(node, position, orientation, at);
-			node->output[0][i] *= gain;
-			node->output[1][i] *= gain;
+			/* HRTF pans the whole quantum from its first frame's direction, as Chromium does. */
+			if (node->hrtf == NULL) {
+				ent_pan(node, in, channels, i, azimuth);
+			} else if (i == 0) {
+				ent_hrtf_pan(node->hrtf, (float)context->rate, azimuth, elevation, in, channels, node->output);
+			}
+
+			gains[i] = ent_panner_gain(node, position, orientation, at);
+		}
+
+		for (uint32_t i = 0; i < ENT_QUANTUM; i++) {
+			node->output[0][i] *= gains[i];
+			node->output[1][i] *= gains[i];
 		}
 
 		return;
@@ -1634,8 +1748,12 @@ static void ent_panner_render(ent_node *node, uint64_t quantum) {
 
 	ent_direction(&azimuth, &elevation, position, at, forward, up);
 
-	for (uint32_t i = 0; i < ENT_QUANTUM; i++) {
-		ent_pan(node, in, channels, i, azimuth);
+	if (node->hrtf != NULL) {
+		ent_hrtf_pan(node->hrtf, (float)context->rate, azimuth, elevation, in, channels, node->output);
+	} else {
+		for (uint32_t i = 0; i < ENT_QUANTUM; i++) {
+			ent_pan(node, in, channels, i, azimuth);
+		}
 	}
 
 	float gain = ent_panner_gain(node, position, orientation, at);
@@ -1673,9 +1791,17 @@ static void ent_analyser_write(ent_node *node) {
 	analysis->write = (analysis->write + ENT_QUANTUM) % ENT_RING;
 }
 
+/* Passes its input through and writes it to the ring: its tail is as long as the ring, so it never rests unheard. */
 static void ent_analyser_render(ent_node *node, uint64_t quantum) {
 	ent_node_mix(node, quantum, ent_node_widest(node, quantum));
 	ent_analyser_write(node);
+	node->silent = 1;
+
+	for (uint32_t k = 0; k < node->inputCount; k++) {
+		if (!node->inputs[k]->silent) {
+			node->silent = 0;
+		}
+	}
 }
 
 /* An in-place radix-2 FFT of `n` complex values. */
@@ -2292,7 +2418,18 @@ ENT_EXPORT ent_hrtf *ent_hrtf_create(uint32_t rate) {
 			uint32_t first = (raw * 10 + row) * 256;
 
 			for (uint32_t ear = 0; ear < 2; ear++) {
-				const float *measured = file->data + ear * file->length + first;
+				float measured[256];
+
+				/*
+				 * Chromium reads the file's 16-bit samples as media's SignedInt16SampleTypeTraits converts them: negative
+				 * ones by 1 / 32768, positive ones by 1 / 32767. miniaudio divides both by 32768.
+				 */
+				for (uint32_t i = 0; i < 256; i++) {
+					float sample = file->data[ear * file->length + first + i] * 32768.0f;
+
+					measured[i] = sample < 0 ? sample * (1.0f / 32768.0f) : sample * (1.0f / 32767.0f);
+				}
+
 				uint32_t length = ent_resample(measured, 256, 44100, rate, response, capacity);
 
 				if (2 * length < size) {
@@ -2344,6 +2481,306 @@ ENT_EXPORT float ent_hrtf_read(ent_hrtf *hrtf, uint32_t elevation, uint32_t azim
 
 ENT_EXPORT uint32_t ent_hrtf_fft_size(ent_hrtf *hrtf) {
 	return hrtf->size;
+}
+
+/*
+ * The HRTF panner, following Chromium's HRTFPanner: each ear's input goes through a delay line (its share of the
+ * interaural delay) and an FFT convolver with that ear's kernel. Two sets of convolvers crossfade over 2048 frames
+ * when the direction changes, so the kernels never switch mid-sound.
+ */
+
+/* An FFT convolver, as Chromium's FFTConvolver: overlap-add in blocks of half the FFT, which it lags behind by. */
+typedef struct ent_convolver {
+	float input[1024];
+	float output[1024];
+	float overlap[512];
+	uint32_t index;
+} ent_convolver;
+
+static void ent_convolve(ent_convolver *convolver, uint32_t size, const float *kernel, const float *in, float *out,
+	uint32_t count) {
+	uint32_t half = size / 2;
+
+	while (count > 0) {
+		uint32_t n = half - convolver->index;
+
+		if (n > count) {
+			n = count;
+		}
+
+		memcpy(convolver->input + convolver->index, in, n * sizeof(float));
+		memcpy(out, convolver->output + convolver->index, n * sizeof(float));
+		convolver->index += n;
+		in += n;
+		out += n;
+		count -= n;
+
+		if (convolver->index < half) {
+			continue;
+		}
+
+		float real[512];
+		float imag[512];
+
+		ent_real_fft(convolver->input, size, real, imag);
+
+		/* Chromium's FFTFrame::Multiply: the packed DC and Nyquist bins apart, the rest as complex numbers. */
+		const float *kr = kernel;
+		const float *ki = kernel + half;
+		float dc = real[0] * kr[0];
+		float nyquist = imag[0] * ki[0];
+
+		for (uint32_t k = 0; k < half; k++) {
+			float r = real[k] * kr[k] - imag[k] * ki[k];
+			float i = real[k] * ki[k] + imag[k] * kr[k];
+
+			real[k] = r;
+			imag[k] = i;
+		}
+
+		real[0] = dc;
+		imag[0] = nyquist;
+		ent_real_ifft(real, imag, size, convolver->output);
+
+		for (uint32_t k = 0; k < half; k++) {
+			convolver->output[k] += convolver->overlap[k];
+		}
+
+		memcpy(convolver->overlap, convolver->output + half, half * sizeof(float));
+		convolver->index = 0;
+	}
+}
+
+/* A delay line read once per quantum, as Chromium's Delay::ProcessKRate. */
+typedef struct ent_delay {
+	float buffer[ENT_QUANTUM + 512];
+	uint32_t length;
+	uint32_t write;
+	double frames;
+} ent_delay;
+
+static void ent_delay_process(ent_delay *delay, float rate, const float *in, float *out, uint32_t count) {
+	uint32_t length = delay->length;
+	double time = fmin(fmax(delay->frames / rate, 0.0), (double)0.002f);
+	double frames = time * rate;
+	double position = delay->write + length - frames;
+
+	if (position >= length) {
+		position -= length;
+	}
+
+	uint32_t first = (uint32_t)position;
+	float factor = (float)(position - first);
+
+	for (uint32_t i = 0; i < count; i++) {
+		delay->buffer[(delay->write + i) % length] = in[i];
+	}
+
+	delay->write = (delay->write + count) % length;
+
+	for (uint32_t i = 0; i < count; i++) {
+		out[i] = delay->buffer[(first + i) % length];
+	}
+
+	if (factor != 0) {
+		for (uint32_t i = 0; i < count; i++) {
+			float next = delay->buffer[(first + 1 + i) % length];
+
+			out[i] += factor * (next - out[i]);
+		}
+	}
+}
+
+typedef struct ent_hrtf_panner {
+	ent_hrtf *hrtf;
+	int azimuth1;
+	int azimuth2;
+	double elevation1;
+	double elevation2;
+	int second;
+	float fade;
+	float step;
+	ent_convolver convolvers[4];
+	ent_delay delays[2];
+} ent_hrtf_panner;
+
+/* The databases built so far, one per rate, kept for the life of the process as Chromium keeps them. */
+static ent_hrtf *ent_hrtfs[8];
+static ma_spinlock ent_hrtfs_lock;
+
+static ent_hrtf *ent_hrtf_shared(uint32_t rate) {
+	ma_spinlock_lock(&ent_hrtfs_lock);
+	ent_hrtf *found = NULL;
+
+	for (int i = 0; i < 8 && ent_hrtfs[i] != NULL; i++) {
+		if (ent_hrtfs[i]->rate == rate) {
+			found = ent_hrtfs[i];
+		}
+	}
+
+	if (found == NULL) {
+		found = ent_hrtf_create(rate);
+
+		for (int i = 0; i < 8; i++) {
+			if (ent_hrtfs[i] == NULL) {
+				ent_hrtfs[i] = found;
+				break;
+			}
+		}
+	}
+
+	ma_spinlock_unlock(&ent_hrtfs_lock);
+	return found;
+}
+
+ent_hrtf_panner *ent_hrtf_panner_create(ent_context *context) {
+	ent_hrtf *hrtf = ent_hrtf_shared(context->rate);
+
+	if (hrtf == NULL) {
+		return NULL;
+	}
+
+	ent_hrtf_panner *panner = ma_calloc(sizeof(ent_hrtf_panner), NULL);
+
+	if (panner == NULL) {
+		return NULL;
+	}
+
+	panner->hrtf = hrtf;
+	panner->azimuth1 = -1;
+	panner->azimuth2 = -1;
+
+	for (int ear = 0; ear < 2; ear++) {
+		panner->delays[ear].length = ENT_QUANTUM + (uint32_t)ceil(round(0.002 * context->rate * 1024) / 1024);
+	}
+
+	return panner;
+}
+
+/* The kernels of both ears for `azimuth` (an index) and `elevation`, and their delays blended toward the next azimuth. */
+static void ent_hrtf_kernels(ent_hrtf *hrtf, double blend, int azimuth, double elevation, float **left, float **right,
+	double *delayLeft, double *delayRight) {
+	uint32_t e = (uint32_t)(int)((fmin(fmax(elevation, -45.0), 90.0) + 45) / 15);
+
+	if (e > ENT_ELEVATIONS - 1) {
+		e = ENT_ELEVATIONS - 1;
+	}
+
+	uint32_t next = (uint32_t)(azimuth + 1) % ENT_AZIMUTHS;
+
+	*left = ent_hrtf_kernel(hrtf, e, azimuth, 0);
+	*right = ent_hrtf_kernel(hrtf, e, azimuth, 1);
+	*delayLeft = ent_lerp(*ent_hrtf_delay(hrtf, e, azimuth, 0), *ent_hrtf_delay(hrtf, e, next, 0), blend);
+	*delayRight = ent_lerp(*ent_hrtf_delay(hrtf, e, azimuth, 1), *ent_hrtf_delay(hrtf, e, next, 1), blend);
+}
+
+/* Pans one quantum of `in` (`channels` channels) to the stereo `out` for a source at `azimuth` and `elevation`. */
+static void ent_hrtf_pan(struct ent_hrtf_panner *panner, float rate, double azimuth, double elevation,
+	float in[2][ENT_QUANTUM], uint32_t channels, float out[ENT_CHANNELS][ENT_QUANTUM]) {
+	ent_hrtf *hrtf = panner->hrtf;
+	double turned = -azimuth;
+
+	if (turned < 0) {
+		turned += 360.0;
+	}
+
+	double place = turned / (360.0 / ENT_AZIMUTHS);
+	int index = (int)place;
+	double blend = place - (double)index;
+
+	index = index < 0 ? 0 : index;
+	index = index > ENT_AZIMUTHS - 1 ? ENT_AZIMUTHS - 1 : index;
+
+	if (panner->azimuth1 == -1) {
+		panner->azimuth1 = index;
+		panner->elevation1 = elevation;
+	}
+
+	if (panner->azimuth2 == -1) {
+		panner->azimuth2 = index;
+		panner->elevation2 = elevation;
+	}
+
+	float frames = rate <= 48000 ? 2048 : 4096;
+
+	if (panner->fade == 0 && !panner->second) {
+		if (index != panner->azimuth1 || elevation != panner->elevation1) {
+			panner->step = 1 / frames;
+			panner->azimuth2 = index;
+			panner->elevation2 = elevation;
+		}
+	}
+
+	if (panner->fade == 1 && panner->second) {
+		if (index != panner->azimuth2 || elevation != panner->elevation2) {
+			panner->step = -1 / frames;
+			panner->azimuth1 = index;
+			panner->elevation1 = elevation;
+		}
+	}
+
+	float *l1;
+	float *r1;
+	float *l2;
+	float *r2;
+	double dl1;
+	double dr1;
+	double dl2;
+	double dr2;
+
+	ent_hrtf_kernels(hrtf, blend, panner->azimuth1, panner->elevation1, &l1, &r1, &dl1, &dr1);
+	ent_hrtf_kernels(hrtf, blend, panner->azimuth2, panner->elevation2, &l2, &r2, &dl2, &dr2);
+
+	panner->delays[0].frames = ent_lerp(dl1, dl2, panner->fade);
+	panner->delays[1].frames = ent_lerp(dr1, dr2, panner->fade);
+
+	float left[ENT_QUANTUM];
+	float right[ENT_QUANTUM];
+
+	ent_delay_process(&panner->delays[0], rate, in[0], left, ENT_QUANTUM);
+	ent_delay_process(&panner->delays[1], rate, channels > 1 ? in[1] : in[0], right, ENT_QUANTUM);
+
+	int fading = panner->step != 0;
+	uint32_t size = hrtf->size;
+	float l1out[ENT_QUANTUM];
+	float r1out[ENT_QUANTUM];
+	float l2out[ENT_QUANTUM];
+	float r2out[ENT_QUANTUM];
+
+	if (!panner->second || fading) {
+		ent_convolve(&panner->convolvers[0], size, l1, left, fading ? l1out : out[0], ENT_QUANTUM);
+		ent_convolve(&panner->convolvers[1], size, r1, right, fading ? r1out : out[1], ENT_QUANTUM);
+	}
+
+	if (panner->second || fading) {
+		ent_convolve(&panner->convolvers[2], size, l2, left, fading ? l2out : out[0], ENT_QUANTUM);
+		ent_convolve(&panner->convolvers[3], size, r2, right, fading ? r2out : out[1], ENT_QUANTUM);
+	}
+
+	if (!fading) {
+		return;
+	}
+
+	float x = panner->fade;
+	float step = panner->step;
+
+	for (uint32_t i = 0; i < ENT_QUANTUM; i++) {
+		out[0][i] = (1 - x) * l1out[i] + x * l2out[i];
+		out[1][i] = (1 - x) * r1out[i] + x * r2out[i];
+		x += step;
+	}
+
+	panner->fade = x;
+
+	if (step > 0 && fabsf(x - 1) < step) {
+		panner->second = 1;
+		panner->fade = 1;
+		panner->step = 0;
+	} else if (step < 0 && fabsf(x) < -step) {
+		panner->second = 0;
+		panner->fade = 0;
+		panner->step = 0;
+	}
 }
 
 static void ent_node_render(ent_node *node, uint64_t quantum) {

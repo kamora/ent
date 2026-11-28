@@ -436,9 +436,7 @@ class NativeAudioListener implements WebAudioListener {
   }
 }
 
-/// A Web Audio `PannerNode`, with the equal-power panning model.
-///
-/// [panningModel] keeps `'HRTF'` when set to it, but the node pans by equal power either way.
+/// A Web Audio `PannerNode`, panning by equal power or, with [panningModel] `'HRTF'`, by measured head responses.
 class AudioPanner extends AudioNode implements WebAudioPannerNode {
   AudioPanner._(NativeAudioContext context) : super._(context, native.pannerCreate(context.pointer)) {
     positionX = AudioParam._(this, 0);
@@ -485,6 +483,14 @@ class AudioPanner extends AudioNode implements WebAudioPannerNode {
   set panningModel(String value) {
     if (value != 'equalpower' && value != 'HRTF') {
       throw ArgumentError.value(value, 'panningModel');
+    }
+
+    if (value == _panningModel) {
+      return;
+    }
+
+    if (native.pannerModel(pointer, value == 'HRTF' ? 1 : 0) != 0) {
+      throw StateError('ENT.AudioPanner: out of memory.');
     }
 
     _panningModel = value;

@@ -65,7 +65,9 @@ void main() {
 
     final out = context.render(2048);
 
-    expect(rms(out[1].sublist(1024)), greaterThan(rms(out[0].sublist(1024)) * 3));
+    // By HRTF, as PositionalAudio asks: at 440 Hz the head shades the far ear only a little.
+    expect(sound.panner.panningModel, 'HRTF');
+    expect(rms(out[1].sublist(1024)), greaterThan(rms(out[0].sublist(1024)) * 1.2));
   });
 
   test('turning the listener around swaps the sides', () {
@@ -82,7 +84,7 @@ void main() {
 
     final out = context.render(2048);
 
-    expect(rms(out[0].sublist(1024)), greaterThan(rms(out[1].sublist(1024)) * 3));
+    expect(rms(out[0].sublist(1024)), greaterThan(rms(out[1].sublist(1024)) * 1.2));
   });
 
   test('a distant PositionalAudio is quieter', () {

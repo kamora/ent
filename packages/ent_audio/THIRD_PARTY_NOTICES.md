@@ -17,11 +17,13 @@ under their licenses below; Firefox's copy of the same data
 
 `src/ent_audio.c` follows Chromium's Web Audio implementation: the buffer source follows the behaviour of
 `audio_buffer_source_handler.cc` and `audio_scheduled_source_handler.cc` (the start and stop frames, the loop and the
-linear interpolation), the parameter automation is ported from `audio_param_handler.cc`, with the gain node of
-`gain_handler.cc`, and the panner and listener from `panner_handler.cc`, `audio_listener_handler.cc`,
-`equal_power_panner.cc`, `distance_effect.cc`, `cone_effect.cc` and `ui/gfx/geometry/vector3d_f.cc`, the
-analyser from `analyser_handler.cc` and `realtime_analyser.cc`, and the HRTF database from `hrtf_database.cc`,
-`hrtf_elevation.cc`, `hrtf_kernel.cc`, `fft_frame.cc` and `media/base/sinc_resampler.cc`. Those files are under Chromium's license below,
+linear interpolation), and these are ported from Chromium's sources: the parameter automation from
+`audio_param_handler.cc`, with the gain node of `gain_handler.cc`; the silence rules of `audio_handler.cc`; the panner
+and listener from `panner_handler.cc`, `audio_listener_handler.cc`, `equal_power_panner.cc`, `distance_effect.cc`,
+`cone_effect.cc` and `ui/gfx/geometry/vector3d_f.cc`; the analyser from `analyser_handler.cc` and
+`realtime_analyser.cc`; and HRTF from `hrtf_database.cc`, `hrtf_elevation.cc`, `hrtf_kernel.cc`, `hrtf_panner.cc`,
+`fft_frame.cc`, `fft_convolver.cc`, `delay.cc`, `media/base/sinc_resampler.cc` and
+`media/base/audio_sample_types.h`. Those files are under Chromium's license below,
 except four that come from WebKit and carry their own, which follow it.
 
 ```

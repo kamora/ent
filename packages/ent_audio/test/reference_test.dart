@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ent_audio/ent_audio.dart';
@@ -148,6 +149,8 @@ Future<(List<Float32List>, Set<String>, List<double>, Spectra)> run(
         final value = args[1];
 
         switch (args[0]) {
+          case 'panningModel':
+            panner.panningModel = value as String;
           case 'distanceModel':
             panner.distanceModel = value as String;
           case 'refDistance':
@@ -209,7 +212,7 @@ Future<(List<Float32List>, Set<String>, List<double>, Spectra)> run(
 }
 
 void main() {
-  for (final file in ['sources', 'params', 'panner', 'analyser']) {
+  for (final file in ['sources', 'params', 'panner', 'analyser', 'hrtf', 'hrtf_44100']) {
     group(file, () {
       compare(file);
     });
@@ -241,7 +244,17 @@ void compare(String file) {
         }
       }
 
-      print('$key: worst $worst $at');
+      var energy = 0.0;
+      var error = 0.0;
+
+      for (var c = 0; c < channels.length; c++) {
+        for (var i = 0; i < frames; i++) {
+          energy += expected[c * frames + i] * expected[c * frames + i];
+          error += (channels[c][i] - expected[c * frames + i]) * (channels[c][i] - expected[c * frames + i]);
+        }
+      }
+
+      final decibels = 10 * math.log(error / energy) / math.ln10;
       expect(ended, (meta['ended'][key] as List).toSet());
       expect(values, meta['values'][key]);
       expect(spectra.bins, meta['bins'][key] ?? []);
@@ -263,7 +276,14 @@ void compare(String file) {
         }
       }
 
-      expect(worst, 0, reason: at);
+      // HRTF convolves through FFTs, and the FFT is not Chrome's (its is a Rust FFT in 32-bit floats): the output
+      // differs by the FFTs' rounding, 120 to 135 dB below the signal, which computing ours in 32-bit floats moves by
+      // up to 10 dB either way. Everything else equals Chrome's sample for sample.
+      if (file.startsWith('hrtf')) {
+        expect(decibels, lessThan(-110), reason: 'worst $worst at $at');
+      } else {
+        expect(worst, 0, reason: at);
+      }
     });
   }
 }

@@ -129,21 +129,27 @@ that lets a listener tell front from back and up from down. It works best on hea
   data "was derived for Webkit by Chris Rogers through averaging of impulse responses from the IRCAM Listen HRTF
   Database" and "has been granted to the Public Domain". WebKit bug 98294, which the resource README cites, is about
   the file's order only.
-- **The database** (done, uncommitted): at a context's rate each response is resampled as Chromium does
+- **The database** (done, a940c8e): at a context's rate each response is resampled as Chromium does
   (`media::SincResampler`, its NEON sums), its average group delay is taken out and kept as the ear's delay, and it
   becomes the FFT of a 512-frame convolver; 7 azimuths are blended between each measured pair in the frequency
   domain. 3,840 kernels, about 8 MB, built in about 0.2 s.
-- **The panner** (next): per ear a delay line and two FFT convolvers, crossfading over 2048 frames when the
-  direction changes, as Chromium's HRTFPanner; compared with Chrome at 44.1 and 48 kHz. Not to the bit: Chrome's
-  FFT is another (a Rust FFT in 32-bit floats), so the differences are measured and traced, as for the analyser's
-  decibels.
+- **The panner** (done, uncommitted): per ear a delay line and two FFT convolvers, crossfading over 2048 frames
+  when the direction changes, as Chromium's HRTFPanner. 30 scenarios in `fixtures/audio/hrtf.json` (48 kHz) and
+  `hrtf_44100.json` agree with Chrome to 120 to 135 dB below the signal: the FFTs' rounding, which computing ours in
+  32-bit floats moves by up to 10 dB either way. Two causes of larger differences were found on the way and fixed:
+  - Chromium reads the file's 16-bit samples as media's `SignedInt16SampleTypeTraits` does, dividing negative ones
+    by 32768 and positive ones by 32767; miniaudio divides both by 32768, which left about -90 dB.
+  - A node whose inputs are silent for longer than its latency and tail stops processing in Chromium
+    (`AudioHandler::ProcessIfNecessary`), so an HRTF panner's crossfade does not move on while nothing plays. Every
+    node now follows that rule; sources flag silence as Chromium's do.
+- **Cost**: 8 moving sources take 1.1 s of one M1 core per 10 s of audio (equal power: 0.23 s), about 1.4 % per
+  source; the FFT is a plain radix-2 one, with room to spare.
 - **Then** ent's `PositionalAudio` uses it; its CPU cost per sound is measured; a release.
 
 ## Limits
 
-- The `HRTF` panning model, which ent's `PositionalAudio` asks for, pans by equal power. Chromium's HRTF convolves
-  each source with measured head responses (a database and FFT convolution), a port of its own; until then a
-  `PositionalAudio` sounds as with `panningModel = 'equalpower'`, without the cues for front, back and height.
+- 16-bit sound files decode as miniaudio converts them (both signs divided by 32768), not as Chrome's decoder
+  does (positive samples by 32767): a decoded file differs from Chrome's by about -90 dB.
 - The device thread and Dart calls share one lock; a long Dart call could make the device miss a deadline. Dart's
   calls hold it only to change a few values.
 - A change of the default output device (headphones plugged in) is left to miniaudio; not checked.

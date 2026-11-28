@@ -1,0 +1,40 @@
+{
+	"browser": "Chrome/158.0.8127.37",
+	"ended": {
+		"front": [],
+		"same_place": [],
+		"right": [],
+		"left_behind": [],
+		"front_right": [],
+		"above": [],
+		"below": [],
+		"stereo": [],
+		"tone": [],
+		"distance_cone": [],
+		"moving": [],
+		"listener_turning": [],
+		"jump": [],
+		"ent_frames": [],
+		"ends": [
+			"s"
+		]
+	},
+	"values": {
+		"front": [],
+		"same_place": [],
+		"right": [],
+		"left_behind": [],
+		"front_right": [],
+		"above": [],
+		"below": [],
+		"stereo": [],
+		"tone": [],
+		"distance_cone": [],
+		"moving": [],
+		"listener_turning": [],
+		"jump": [],
+		"ent_frames": [],
+		"ends": []
+	},
+	"bins": {}
+}

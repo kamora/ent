@@ -6,7 +6,9 @@ automation, equal-power panners with distance and cone gains, analysers) on [min
 decodes sound files. The C is compiled into the app by the package's build hook; there is nothing to install.
 
 The graph follows Chrome's Web Audio implementation, and its tests compare it with Chrome: the same graphs rendered by
-Chrome's `OfflineAudioContext` and by this package are equal sample for sample.
+Chrome's `OfflineAudioContext` and by this package are equal sample for sample, but for HRTF panning, whose FFTs
+round differently (120 dB and more below the signal). `PositionalAudio` pans by HRTF, from Chromium's measured head
+responses, so a sound can be heard in front, behind, above or below; it is clearest on headphones.
 
 ## Use
 
@@ -45,8 +47,6 @@ not yet run on a device.
 
 ## Limits
 
-- The `HRTF` panning model, which `PositionalAudio` asks for, pans by equal power: left and right are right, but
-  there are no cues for front, back and height.
 - OGG Vorbis files are not decoded.
 - No media elements or streams (`setMediaElementSource`, `setMediaStreamSource`): there are none outside a browser.
 

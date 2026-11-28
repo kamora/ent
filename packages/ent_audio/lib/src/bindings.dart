@@ -161,3 +161,6 @@ external int hrtfFftSize(Pointer<Hrtf> hrtf);
 
 @Native<Float Function(Pointer<Hrtf>, Uint32, Uint32, Uint32, Pointer<Float>)>(symbol: 'ent_hrtf_read')
 external double hrtfRead(Pointer<Hrtf> hrtf, int elevation, int azimuth, int ear, Pointer<Float> out);
+
+@Native<Int Function(Pointer<Node>, Int32)>(symbol: 'ent_panner_model')
+external int pannerModel(Pointer<Node> node, int hrtf);
