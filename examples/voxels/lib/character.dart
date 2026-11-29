@@ -1,4 +1,4 @@
-// A character made of boxes that walks the landscape: it stands on the top voxel under it, climbs a step of one voxel,
+// A character made of voxels that walks the landscape: it stands on the top voxel under it, climbs a step of one voxel,
 // is stopped by anything higher and falls where the ground has been blown away, down to the bedrock.
 
 import 'dart:math' as math;
@@ -9,33 +9,95 @@ import 'package:ent_flutter/ent_flutter.dart';
 /// feet at [position].
 class Character extends Object3D {
   Character(this.world, this.size) {
-    final shirt = MeshStandardMaterial({'color': 0x2f8f9d, 'roughness': 0.8});
-    final skin = MeshStandardMaterial({'color': 0xf0c8a0, 'roughness': 0.9});
-    final trousers = MeshStandardMaterial({'color': 0x34364a, 'roughness': 0.9});
+    final figure = VoxelWorld(palette: palette);
+    final parts = [for (var k = 0; k < 4; k++) VoxelWorld(palette: palette)];
 
-    Mesh box(double width, double height, double depth, Material material, double x, double y, double z) {
-      return Mesh(BoxGeometry(width, height, depth), material)..position.set(x, y, z);
-    }
-
-    // Each limb hangs from a pivot at its top, so turning the pivot swings it.
-    Object3D limb(double width, double height, Material material, double x, double y) {
+    // Each part holds its voxels at the figure's coordinates, moved so its pivot sits at its parent's origin: the
+    // figure's feet for the torso and head, the hip or shoulder for a limb, so turning the pivot swings it.
+    Object3D pivot(VoxelWorld part, double x, double y) {
+      part
+        ..scale.setScalar(voxel)
+        ..position.set(-5 * voxel - x, -y, -3 * voxel);
       return Object3D()
         ..position.set(x, y, 0)
-        ..add(box(width, height, width, material, 0, -height / 2, 0));
+        ..add(part);
     }
 
-    legs = [limb(0.32, 0.8, trousers, -0.18, 0.8), limb(0.32, 0.8, trousers, 0.18, 0.8)];
-    arms = [limb(0.24, 0.7, shirt, -0.48, 1.55), limb(0.24, 0.7, shirt, 0.48, 1.55)];
-    body
-      ..add(box(0.72, 0.8, 0.42, shirt, 0, 1.2, 0))
-      ..add(box(0.56, 0.56, 0.56, skin, 0, 1.9, 0))
-      ..add(box(0.58, 0.16, 0.58, trousers, 0, 2.2, 0));
+    _draw(figure, parts);
+    legs = [pivot(parts[0], -0.15, 0.8), pivot(parts[1], 0.15, 0.8)];
+    arms = [pivot(parts[2], -0.4, 1.5), pivot(parts[3], 0.4, 1.5)];
+    body.add(pivot(figure, 0, 0));
 
     for (final part in [...legs, ...arms]) {
       body.add(part);
     }
 
+    for (final part in [figure, ...parts]) {
+      part.update();
+      part.traverse((object) => object.castShadow = object is Mesh);
+    }
+
     add(body);
+  }
+
+  /// The side of one of its voxels: the figure is 10 voxels wide, 20 tall and 6 deep, facing +z.
+  static const voxel = 0.1;
+
+  /// Skin, hair, shirt, collar, belt, trousers, boots, eyes, backpack and buckle.
+  static const palette = [
+    0x000000,
+    0xf0c8a0,
+    0x4a3020,
+    0x2f8f9d,
+    0x24707b,
+    0x6b4a2a,
+    0x34364a,
+    0x2a221c,
+    0x1a1a22,
+    0xb0703a,
+    0xd8b040,
+  ];
+
+  // Fills the torso and head into [figure] and the legs, then the arms (left first) into [parts], in the figure's
+  // voxels: x from 0 to 9 left to right, y from 0 at the feet to 19, z from 0 at the back to 5.
+  static void _draw(VoxelWorld figure, List<VoxelWorld> parts) {
+    void fill(VoxelWorld world, int value, (int, int) x, (int, int) y, (int, int) z) {
+      for (var i = x.$1; i <= x.$2; i++) {
+        for (var j = y.$1; j <= y.$2; j++) {
+          for (var k = z.$1; k <= z.$2; k++) {
+            world.setVoxel(i, j, k, value);
+          }
+        }
+      }
+    }
+
+    // Legs: trousers over boots with a toe.
+    for (final (leg, left) in [(parts[0], 2), (parts[1], 5)]) {
+      fill(leg, 6, (left, left + 2), (2, 7), (1, 3));
+      fill(leg, 7, (left, left + 2), (0, 1), (1, 4));
+    }
+
+    // The torso: a shirt with a belt and buckle, a collar, and a backpack.
+    fill(figure, 3, (2, 7), (9, 13), (1, 4));
+    fill(figure, 5, (2, 7), (8, 8), (1, 4));
+    fill(figure, 10, (4, 5), (8, 8), (5, 5));
+    fill(figure, 4, (3, 6), (14, 14), (1, 4));
+    fill(figure, 9, (3, 6), (9, 13), (0, 0));
+
+    // The head: skin with eyes in front and hair on top and behind.
+    fill(figure, 1, (2, 7), (15, 19), (1, 5));
+    fill(figure, 2, (2, 7), (19, 19), (0, 5));
+    fill(figure, 2, (2, 7), (15, 18), (0, 1));
+    fill(figure, 2, (2, 2), (17, 18), (2, 3));
+    fill(figure, 2, (7, 7), (17, 18), (2, 3));
+    fill(figure, 8, (3, 3), (17, 17), (5, 5));
+    fill(figure, 8, (6, 6), (17, 17), (5, 5));
+
+    // Arms: sleeves down to the hands.
+    for (final (arm, left) in [(parts[2], 0), (parts[3], 8)]) {
+      fill(arm, 3, (left, left + 1), (9, 14), (2, 3));
+      fill(arm, 1, (left, left + 1), (8, 8), (2, 3));
+    }
   }
 
   /// How fast it walks, in voxels per second.

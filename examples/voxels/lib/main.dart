@@ -1,8 +1,9 @@
-// A voxel landscape to blast apart: rolling terrain built from a generated heightmap, with a character of boxes who
-// walks it (WASD or the arrows, Space to jump) while the camera follows, turned with OrbitControls (drag to turn,
-// pinch or scroll to zoom). A click or tap on the ground throws a rocket at it, which blows a crater where it comes down
-// and the voxels fly out as debris, down to the bottom layer, which is bedrock, with the sound of the blast from where
-// it opens; KeyR raises a fresh landscape.
+// A voxel landscape to blast apart: rolling terrain built from a generated heightmap, with trees, rocks and a lake,
+// under a sky with drifting clouds, in sunlight that casts shadows and fades into fog. A character of voxels walks it
+// (WASD or the arrows, Space to jump) while the camera follows, turned with OrbitControls (drag to turn, pinch or
+// scroll to zoom). A click or tap on the ground throws a rocket at it, trailing smoke, which blows a crater where it
+// comes down: the voxels fly out as debris, down to the bottom layer, which is bedrock, in fire and smoke with a flash
+// that shakes the view, and the sound of the blast from where it opens; KeyR raises a fresh landscape.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -12,6 +13,9 @@ import 'package:ent_flutter/ent_flutter.dart';
 import 'package:flutter/widgets.dart' hide Color, Texture;
 
 import 'character.dart';
+import 'clouds.dart';
+import 'effects.dart';
+import 'nature.dart';
 import 'rocket.dart';
 import 'sound.dart';
 
@@ -24,17 +28,41 @@ Future<void> main() async {
 /// The scene and its per-frame loop, without widgets, so a test can drive it directly.
 class Landscape {
   Landscape(this.renderer) {
-    renderer.setClearColor(0x9cc4e4);
+    renderer
+      ..shadowMap.enabled = true
+      ..shadowMap.type = PCFShadowMap;
     controls
       ..enableDamping = true
       ..maxPolarAngle = math.pi * 0.45;
 
+    sun
+      ..castShadow = true
+      ..shadow.mapSize.set(2048, 2048)
+      ..shadow.bias = -0.0005
+      ..shadow.normalBias = 0.08;
+    (sun.shadow.camera as OrthographicCamera)
+      ..left = -48
+      ..right = 48
+      ..top = 48
+      ..bottom = -48
+      ..near = 1
+      ..far = 160;
     scene
-      ..add(HemisphereLight(0xe8f0ff, 0x6a5a48, 1.4))
-      ..add(DirectionalLight(0xffffff, 2)..position.set(-3, 5, 2))
+      ..background = sky()
+      ..fog = FogExp2(horizon, 0.016)
+      ..add(HemisphereLight(0xdce8ff, 0x6a5a48, 1.1))
+      ..add(sun)
+      ..add(sun.target)
       ..add(world);
+    water
+      ..rotation.x = -math.pi / 2
+      ..position.set(size / 2, sea, size / 2)
+      ..receiveShadow = true;
     world
+      ..add(water)
+      ..add(clouds)
       ..add(debris)
+      ..add(effects)
       ..add(character);
     raise(1);
 
@@ -45,14 +73,43 @@ class Landscape {
       ..input.bindAxis('forward', negative: ['KeyS', 'ArrowDown'], positive: ['KeyW', 'ArrowUp'])
       ..input.bindAxis('side', negative: ['KeyA', 'ArrowLeft'], positive: ['KeyD', 'ArrowRight'])
       ..everyFrame(frame);
-    game.everyFrame(debris.update);
+    game
+      ..everyFrame(debris.update)
+      ..everyFrame(clouds.drift)
+      ..everyFrame(effects.update);
   }
 
-  /// Sand, grass, dark grass, rock and snow, by height.
-  static const palette = [0x000000, 0xd8c890, 0x6aa84f, 0x4e8a3a, 0x8a8076, 0xf2f4f6];
+  /// Sand, grass, dark grass, rock and snow, by height; then bark, dark and light leaves, dark and light stone.
+  static const palette = [
+    0x000000,
+    0xd8c890,
+    0x6aa84f,
+    0x4e8a3a,
+    0x8a8076,
+    0xf2f4f6,
+    0x6b4a2a,
+    0x3d7a2c,
+    0x5b9a3c,
+    0x77726c,
+    0x9a958e,
+  ];
+
+  /// The trees and rocks, in [palette]'s indices.
+  static const nature = Nature(trunk: 6, leaves: (7, 8), stone: (9, 10), grass: {2, 3});
+
+  /// The sky's colors at the zenith and at the horizon; the fog and everything below the horizon take the horizon's,
+  /// so the landscape's edge melts into it.
+  static const zenith = 0x4f86c6;
+  static const horizon = 0xc6dcec;
+
+  /// Where the sun shines from, seen from the character, and how far.
+  static final Vector3 toSun = Vector3(-3, 5, 2).normalize().multiplyScalar(80);
 
   /// The landscape's side, in voxels.
   static const size = 128;
+
+  /// The water's surface, in voxels from the bottom: it fills the low sand, and any crater dug below it.
+  static const sea = 3.6;
 
   final FlutterGpuRenderer renderer;
 
@@ -60,11 +117,24 @@ class Landscape {
 
   late final Game game = Game(scene);
 
+  /// The sun, kept above the character so its shadows cover what the camera sees.
+  final DirectionalLight sun = DirectionalLight(0xfff4e0, 2.2);
+
   final PerspectiveCamera camera = PerspectiveCamera(45, 1, 0.1, 500);
 
   late final OrbitControls controls = OrbitControls(camera, ControlsElement());
 
   final VoxelWorld world = VoxelWorld(palette: palette)..position.set(-size / 2, 0, -size / 2);
+
+  /// A translucent sheet over the whole landscape at [sea].
+  final Mesh water = Mesh(
+    PlaneGeometry(size.toDouble(), size.toDouble()),
+    MeshStandardMaterial({'color': 0x2f86b8, 'transparent': true, 'opacity': 0.72, 'roughness': 0.2}),
+  );
+
+  final Clouds clouds = Clouds(size, math.Random(7));
+
+  final Effects effects = Effects();
 
   late final VoxelDebris debris = VoxelDebris(world, capacity: 2048);
 
@@ -80,6 +150,28 @@ class Landscape {
 
   // Where the pointer went down, to tell a click from a drag that turns the view.
   Vector2? _down;
+
+  /// The sky as an equirectangular gradient: the horizon's color below it, then up to the zenith's.
+  static DataTexture sky() {
+    const rows = 64;
+    final data = Uint8List(rows * 4);
+    final high = Color(zenith);
+
+    for (var row = 0; row < rows; row++) {
+      // The row's elevation, from -1 straight down to 1 straight up; the sky eases out of the horizon.
+      final up = math.max(row / (rows - 1) * 2 - 1, 0.0);
+      final color = Color(horizon).lerp(high, math.pow(up, 0.6).toDouble());
+      final hex = color.getHex();
+      data.setAll(row * 4, [hex >> 16 & 0xff, hex >> 8 & 0xff, hex & 0xff, 255]);
+    }
+
+    return DataTexture(data, 1, rows)
+      ..mapping = EquirectangularReflectionMapping
+      ..magFilter = LinearFilter
+      ..minFilter = LinearFilter
+      ..colorSpace = SRGBColorSpace
+      ..needsUpdate = true;
+  }
 
   /// Raises a fresh landscape from the heightmap of [seed], replacing what is there.
   void raise(int seed) {
@@ -106,15 +198,16 @@ class Landscape {
 
     for (var x = 0; x < size; x++) {
       for (var z = 0; z < size; z++) {
-        for (var y = 0; y < 32; y++) {
+        for (var y = 0; y < 48; y++) {
           world.setVoxel(x, y, z, 0);
         }
       }
     }
 
-    world
-      ..addHeightmap(heights, size, maxHeight: 24, colors: colors)
-      ..update();
+    world.addHeightmap(heights, size, maxHeight: 24, colors: colors);
+    nature.plant(world, size, random, cx: size ~/ 2, cz: size ~/ 2);
+    world.update();
+    shade();
 
     // The character stands in the middle, with the camera behind it, above and looking down.
     character.place(size / 2 + 0.5, size / 2 + 0.5);
@@ -122,6 +215,15 @@ class Landscape {
     controls.target.copy(_head());
     camera.position.copy(controls.target).add(Vector3(0, 10, 16));
     controls.update();
+  }
+
+  /// Lets the landscape's chunks cast and take shadows.
+  void shade() {
+    for (final chunk in world.children.whereType<Mesh>()) {
+      chunk
+        ..castShadow = true
+        ..receiveShadow = true;
+    }
   }
 
   /// Where the camera looks: the character's head, in world space.
@@ -177,6 +279,7 @@ class Landscape {
 
     removed.removeWhere((voxel) => voxel.y == 0);
     debris.spawn(removed, center, speed: 14);
+    effects.blast(center, removed.length, world.localToWorld(center.clone()).distanceTo(camera.position));
     blasts?.play(game, world, center, removed.length);
     return removed.length;
   }
@@ -231,6 +334,10 @@ class Landscape {
         explode(hit);
       }
 
+      if (hit == null) {
+        effects.trail(rocket.position, rocket.velocity);
+      }
+
       if (hit != null || rocket.lost) {
         blasts?.hush(rocket);
         rockets.remove(rocket);
@@ -242,8 +349,16 @@ class Landscape {
       raise(DateTime.now().millisecondsSinceEpoch);
     }
 
-    world.update(budget: const Duration(milliseconds: 4));
+    // Chunks rebuilt this frame are new meshes: they cast and take the sun's shadows like the rest.
+    if (world.update(budget: const Duration(milliseconds: 4)) > 0) {
+      shade();
+    }
+
+    // The sun follows the character, so its shadow map stays on what is in view.
+    sun.target.position.copy(world.localToWorld(character.position.clone()));
+    sun.position.copy(sun.target.position).add(toSun);
     controls.update();
+    effects.jolt(camera);
   }
 
   void dispose() {
