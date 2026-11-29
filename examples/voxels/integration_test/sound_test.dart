@@ -7,6 +7,9 @@ import 'package:voxels/main.dart';
 // The blast's sound inside the app, on its output device, at a master volume of 0 so the test is silent: the device
 // context opens in the sandboxed app, a blast plays a PositionalAudio where it lands, and it is gone once played.
 
+/// The first test's context, which the second must not be handed again.
+NativeAudioContext? first;
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -18,6 +21,7 @@ void main() {
       final blasts = landscape.blasts!;
       final context = blasts.listener.context as NativeAudioContext;
 
+      first = context;
       blasts.listener.setMasterVolume(0);
       landscape.world.updateMatrixWorld();
 
@@ -46,6 +50,48 @@ void main() {
       expect(landscape.world.children.whereType<PositionalAudio>(), isEmpty);
 
       context.close();
+
+      // ent keeps the context it made; a closed one must not be handed to the next listener.
+      AudioContext.setContext(null);
+    });
+  });
+
+  testWidgets('a rocket whooshes while it flies and goes quiet when it bursts', (tester) async {
+    await tester.runAsync(() async {
+      NativeAudioContext.install();
+
+      final landscape = Landscape(await FlutterGpuRenderer.create(antialias: true));
+      final blasts = landscape.blasts!;
+      final context = blasts.listener.context as NativeAudioContext;
+
+      expect(context, isNot(same(first)));
+      blasts.listener.setMasterVolume(0);
+      landscape.world.updateMatrixWorld();
+      landscape.camera.updateMatrixWorld();
+
+      final rocket = landscape.launch(Vector2(0.2, -0.05))!;
+      final whoosh = rocket.children.whereType<PositionalAudio>().single;
+
+      expect(whoosh.isPlaying, isTrue);
+      expect(whoosh.loop, isTrue);
+
+      var time = Duration.zero;
+
+      while (landscape.rockets.isNotEmpty && time < const Duration(seconds: 3)) {
+        time += const Duration(microseconds: 16667);
+        landscape.game.frame(time);
+        await Future<void>.delayed(const Duration(milliseconds: 16));
+      }
+
+      expect(landscape.rockets, isEmpty);
+      expect(whoosh.isPlaying, isFalse);
+      expect(rocket.children.whereType<PositionalAudio>(), isEmpty);
+      expect(landscape.world.children.whereType<PositionalAudio>(), hasLength(1), reason: 'the blast');
+
+      context.close();
+
+      // ent keeps the context it made; a closed one must not be handed to the next listener.
+      AudioContext.setContext(null);
     });
   });
 }

@@ -151,6 +151,7 @@ class Landscape {
     character.body.rotation.y = facing(character.position, target);
     rockets.add(rocket);
     world.add(rocket);
+    blasts?.whoosh(rocket);
     return rocket;
   }
 
@@ -231,6 +232,7 @@ class Landscape {
       }
 
       if (hit != null || rocket.lost) {
+        blasts?.hush(rocket);
         rockets.remove(rocket);
         world.remove(rocket);
       }
