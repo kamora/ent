@@ -108,12 +108,13 @@ void main() {
     expect(character.grounded, isTrue);
   });
 
-  test('the launcher on its right shoulder fires ahead of it, whichever way it faces', () {
-    // Facing +z, its right is -x; facing +x, its right is +z.
-    expect(character.muzzle().toArray(), [closeTo(4.1, 1e-9), closeTo(11.6, 1e-9), closeTo(5, 1e-9)]);
+  test('the launcher stands on the middle of its back, above its head, and points up', () {
+    // Facing +z, its back is toward -z; facing +x, toward -x.
+    expect(character.muzzle().toArray(), [closeTo(4.5, 1e-9), closeTo(12.2, 1e-9), closeTo(4.15, 1e-9)]);
 
     character.body.rotation.y = math.pi / 2;
-    expect(character.muzzle().toArray(), [closeTo(5, 1e-9), closeTo(11.6, 1e-9), closeTo(4.9, 1e-9)]);
+    expect(character.muzzle().toArray(), [closeTo(4.15, 1e-9), closeTo(12.2, 1e-9), closeTo(4.5, 1e-9)]);
+    expect(character.barrel.toArray(), [0, 1, 0]);
   });
 
   test('it stays within the landscape', () {

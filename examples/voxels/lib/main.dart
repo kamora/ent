@@ -1,9 +1,10 @@
 // A voxel landscape to blast apart: rolling terrain built from a generated heightmap, with trees, rocks and a lake,
 // under a sky with drifting clouds, in sunlight that casts shadows and fades into fog. A character of voxels walks it
 // (WASD or the arrows, Space to jump) while the camera follows, turned with OrbitControls (drag to turn, pinch or
-// scroll to zoom). A click or tap on the ground throws a rocket at it, trailing smoke, which blows a crater where it
-// comes down: the voxels fly out as debris, down to the bottom layer, which is bedrock, in fire and smoke with a flash
-// that shakes the view, and the sound of the blast from where it opens; KeyR raises a fresh landscape.
+// scroll to zoom). A click or tap on the ground fires a rocket at it from the launcher on the character's back: it
+// rises straight out of the barrel, then turns to the spot, trailing smoke, and blows a crater where it comes down: the
+// voxels fly out as debris, down to the bottom layer, which is bedrock, in fire and smoke with a flash that shakes the
+// view, and the sound of the blast from where it opens; KeyR raises a fresh landscape.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -239,7 +240,7 @@ class Landscape {
   }
 
   /// Turns the character to face where [pointer] meets the ground, if it does, and fires a rocket at it from the
-  /// launcher on its shoulder.
+  /// launcher on its back.
   Rocket? launch(Vector2 pointer) {
     final hit = point(pointer);
 
@@ -250,7 +251,7 @@ class Landscape {
     final target = aim(hit.x, hit.y, hit.z, hit.normal);
     character.body.rotation.y = facing(character.position, target);
 
-    final rocket = Rocket(world, character.muzzle(), target);
+    final rocket = Rocket(world, character.muzzle(), character.barrel, target);
     rockets.add(rocket);
     world.add(rocket);
     blasts?.whoosh(rocket);

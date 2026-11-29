@@ -59,17 +59,21 @@ class Character extends Object3D {
     0x2a2c2e,
   ];
 
-  /// Where a rocket leaves the launcher, in the world's coordinates, as the figure faces now: the middle of the tube's
-  /// front end, on its right shoulder, at (-0.4, 1.6, 0.5) from its feet while it faces +z.
+  /// Where a rocket leaves the launcher, in the world's coordinates, as the figure faces now: the middle of the
+  /// barrel's open end, on the middle of its back and above its head, at (0, 2.2, -0.35) from its feet while it
+  /// faces +z.
   Vector3 muzzle() {
-    return Vector3(-0.4, 1.6, 0.5)
+    return Vector3(0, 2.2, -0.35)
       ..applyAxisAngle(Vector3(0, 1, 0), body.rotation.y)
       ..add(position);
   }
 
+  /// Which way the barrel points: straight up, whichever way the figure faces.
+  Vector3 get barrel => Vector3(0, 1, 0);
+
   // Fills the torso, head and launcher into [figure] and the legs, then the arms (its right first) into [parts], in the
   // figure's voxels: x from 0 at its right side to 9 at its left, y from 0 at the feet to 19, z from 0 at the back to 5
-  // (the launcher reaches from -2 to 7).
+  // (the launcher stands against its back, from -2 to 0, and up to 21).
   static void _draw(VoxelWorld figure, List<VoxelWorld> parts) {
     void fill(VoxelWorld world, int value, (int, int) x, (int, int) y, (int, int) z) {
       for (var i = x.$1; i <= x.$2; i++) {
@@ -93,11 +97,11 @@ class Character extends Object3D {
     fill(figure, 10, (4, 5), (8, 8), (5, 5));
     fill(figure, 4, (3, 6), (14, 14), (1, 4));
 
-    // The launcher: a tube on its right shoulder, beside the head, with metal rings at both ends and a sight on top.
-    fill(figure, 9, (0, 1), (15, 16), (-1, 6));
-    fill(figure, 11, (0, 1), (15, 16), (-2, -2));
-    fill(figure, 11, (0, 1), (15, 16), (7, 7));
-    fill(figure, 11, (1, 1), (17, 17), (3, 4));
+    // The launcher: a thick upright barrel against the middle of its back, rising past the back of its head and above
+    // it, with metal rings at both ends.
+    fill(figure, 9, (3, 6), (9, 20), (-2, 0));
+    fill(figure, 11, (3, 6), (8, 8), (-2, 0));
+    fill(figure, 11, (3, 6), (21, 21), (-2, 0));
 
     // The head: skin with eyes in front and hair on top and behind.
     fill(figure, 1, (2, 7), (15, 19), (1, 5));
