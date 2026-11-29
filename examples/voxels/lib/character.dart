@@ -43,7 +43,7 @@ class Character extends Object3D {
   /// The side of one of its voxels: the figure is 10 voxels wide, 20 tall and 6 deep, facing +z.
   static const voxel = 0.1;
 
-  /// Skin, hair, shirt, collar, belt, trousers, boots, eyes, backpack and buckle.
+  /// Skin, hair, shirt, collar, belt, trousers, boots, eyes, the launcher's tube, buckle and the launcher's metal.
   static const palette = [
     0x000000,
     0xf0c8a0,
@@ -54,12 +54,22 @@ class Character extends Object3D {
     0x34364a,
     0x2a221c,
     0x1a1a22,
-    0xb0703a,
+    0x56643f,
     0xd8b040,
+    0x2a2c2e,
   ];
 
-  // Fills the torso and head into [figure] and the legs, then the arms (left first) into [parts], in the figure's
-  // voxels: x from 0 to 9 left to right, y from 0 at the feet to 19, z from 0 at the back to 5.
+  /// Where a rocket leaves the launcher, in the world's coordinates, as the figure faces now: the middle of the tube's
+  /// front end, on its right shoulder, at (-0.4, 1.6, 0.5) from its feet while it faces +z.
+  Vector3 muzzle() {
+    return Vector3(-0.4, 1.6, 0.5)
+      ..applyAxisAngle(Vector3(0, 1, 0), body.rotation.y)
+      ..add(position);
+  }
+
+  // Fills the torso, head and launcher into [figure] and the legs, then the arms (its right first) into [parts], in the
+  // figure's voxels: x from 0 at its right side to 9 at its left, y from 0 at the feet to 19, z from 0 at the back to 5
+  // (the launcher reaches from -2 to 7).
   static void _draw(VoxelWorld figure, List<VoxelWorld> parts) {
     void fill(VoxelWorld world, int value, (int, int) x, (int, int) y, (int, int) z) {
       for (var i = x.$1; i <= x.$2; i++) {
@@ -77,12 +87,17 @@ class Character extends Object3D {
       fill(leg, 7, (left, left + 2), (0, 1), (1, 4));
     }
 
-    // The torso: a shirt with a belt and buckle, a collar, and a backpack.
+    // The torso: a shirt with a belt and buckle, and a collar.
     fill(figure, 3, (2, 7), (9, 13), (1, 4));
     fill(figure, 5, (2, 7), (8, 8), (1, 4));
     fill(figure, 10, (4, 5), (8, 8), (5, 5));
     fill(figure, 4, (3, 6), (14, 14), (1, 4));
-    fill(figure, 9, (3, 6), (9, 13), (0, 0));
+
+    // The launcher: a tube on its right shoulder, beside the head, with metal rings at both ends and a sight on top.
+    fill(figure, 9, (0, 1), (15, 16), (-1, 6));
+    fill(figure, 11, (0, 1), (15, 16), (-2, -2));
+    fill(figure, 11, (0, 1), (15, 16), (7, 7));
+    fill(figure, 11, (1, 1), (17, 17), (3, 4));
 
     // The head: skin with eyes in front and hair on top and behind.
     fill(figure, 1, (2, 7), (15, 19), (1, 5));

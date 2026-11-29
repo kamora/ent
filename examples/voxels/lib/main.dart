@@ -238,8 +238,8 @@ class Landscape {
     return world.pick(raycaster.ray);
   }
 
-  /// Throws a rocket from the character's shoulder at where [pointer] meets the ground, if it does, and turns the
-  /// character to face it.
+  /// Turns the character to face where [pointer] meets the ground, if it does, and fires a rocket at it from the
+  /// launcher on its shoulder.
   Rocket? launch(Vector2 pointer) {
     final hit = point(pointer);
 
@@ -248,9 +248,9 @@ class Landscape {
     }
 
     final target = aim(hit.x, hit.y, hit.z, hit.normal);
-    final rocket = Rocket(world, character.position.clone().add(Vector3(0, 1.7, 0)), target);
-
     character.body.rotation.y = facing(character.position, target);
+
+    final rocket = Rocket(world, character.muzzle(), target);
     rockets.add(rocket);
     world.add(rocket);
     blasts?.whoosh(rocket);
