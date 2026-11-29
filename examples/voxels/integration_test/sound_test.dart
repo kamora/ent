@@ -21,6 +21,9 @@ void main() {
       blasts.listener.setMasterVolume(0);
       landscape.world.updateMatrixWorld();
 
+      // The camera aims the click, so its matrix must be current without a frame having been drawn.
+      landscape.camera.updateMatrixWorld();
+
       final start = context.currentTime;
       final voxels = landscape.blast(Vector2(0, -0.3));
       final sounds = landscape.world.children.whereType<PositionalAudio>().toList();

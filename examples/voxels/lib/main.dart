@@ -1,7 +1,8 @@
-// A voxel landscape to blast apart: rolling terrain built from a generated heightmap, orbited with OrbitControls
-// (drag to turn, pinch or scroll to zoom). A click or tap on the ground blows a crater into it and the voxels fly
-// out as debris, down to the bottom layer, which is bedrock, with the sound of the blast from where it opens; KeyR
-// raises a fresh landscape.
+// A voxel landscape to blast apart: rolling terrain built from a generated heightmap, with a character of boxes who
+// walks it (WASD or the arrows, Space to jump) while the camera follows, turned with OrbitControls (drag to turn,
+// pinch or scroll to zoom). A click or tap on the ground blows a crater into it and the voxels fly out as debris, down
+// to the bottom layer, which is bedrock, with the sound of the blast from where it opens; KeyR raises a fresh
+// landscape.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -10,6 +11,7 @@ import 'package:ent_audio/ent_audio.dart';
 import 'package:ent_flutter/ent_flutter.dart';
 import 'package:flutter/widgets.dart' hide Color, Texture;
 
+import 'character.dart';
 import 'sound.dart';
 
 Future<void> main() async {
@@ -22,24 +24,26 @@ Future<void> main() async {
 class Landscape {
   Landscape(this.renderer) {
     renderer.setClearColor(0x9cc4e4);
-    camera.position.set(0, 38, 48);
     controls
       ..enableDamping = true
-      ..target.set(0, 6, 0)
-      ..maxPolarAngle = math.pi * 0.45
-      ..update();
+      ..maxPolarAngle = math.pi * 0.45;
 
     scene
       ..add(HemisphereLight(0xe8f0ff, 0x6a5a48, 1.4))
       ..add(DirectionalLight(0xffffff, 2)..position.set(-3, 5, 2))
       ..add(world);
-    world.add(debris);
+    world
+      ..add(debris)
+      ..add(character);
     raise(1);
 
     game
       ..input.bind('blast', ['Pointer'])
       ..input.bind('raise', ['KeyR'])
-      ..everyFrame((_) => frame());
+      ..input.bind('jump', ['Space'])
+      ..input.bindAxis('forward', negative: ['KeyS', 'ArrowDown'], positive: ['KeyW', 'ArrowUp'])
+      ..input.bindAxis('side', negative: ['KeyA', 'ArrowLeft'], positive: ['KeyD', 'ArrowRight'])
+      ..everyFrame(frame);
     game.everyFrame(debris.update);
   }
 
@@ -62,6 +66,8 @@ class Landscape {
   final VoxelWorld world = VoxelWorld(palette: palette)..position.set(-size / 2, 0, -size / 2);
 
   late final VoxelDebris debris = VoxelDebris(world, capacity: 2048);
+
+  late final Character character = Character(world, size.toDouble());
 
   final Raycaster raycaster = Raycaster();
 
@@ -105,6 +111,18 @@ class Landscape {
     world
       ..addHeightmap(heights, size, maxHeight: 24, colors: colors)
       ..update();
+
+    // The character stands in the middle, with the camera behind it, above and looking down.
+    character.place(size / 2 + 0.5, size / 2 + 0.5);
+    world.updateMatrixWorld();
+    controls.target.copy(_head());
+    camera.position.copy(controls.target).add(Vector3(0, 10, 16));
+    controls.update();
+  }
+
+  /// Where the camera looks: the character's head, in world space.
+  Vector3 _head() {
+    return world.localToWorld(character.position.clone().add(Vector3(0, 1.8, 0)));
   }
 
   /// Blows a crater where [pointer] (normalized device coordinates) meets the ground, if it does, and returns how many
@@ -133,9 +151,31 @@ class Landscape {
     return removed.length;
   }
 
-  /// One frame: a click blasts, KeyR raises a new landscape, changed chunks rebuild within 4 ms, the view damps.
-  void frame() {
+  /// One frame of [delta] seconds: the character walks where the keys point it, seen from the camera, and the camera
+  /// follows; a click blasts, KeyR raises a new landscape, changed chunks rebuild within 4 ms, the view damps.
+  void frame(double delta) {
     final input = game.input;
+
+    // Forward is where the camera looks, along the ground.
+    final ahead = controls.target.clone().sub(camera.position)
+      ..y = 0
+      ..normalize();
+    final right = Vector3(-ahead.z, 0, ahead.x);
+    final walk = Vector2(
+      ahead.x * input.axis('forward') + right.x * input.axis('side'),
+      ahead.z * input.axis('forward') + right.z * input.axis('side'),
+    );
+
+    if (walk.length() > 1) {
+      walk.normalize();
+    }
+
+    character.step(delta, walk, input.isDown('jump'));
+
+    // The camera moves along with the character, keeping its angle and distance.
+    final moved = _head().sub(controls.target);
+    controls.target.add(moved);
+    camera.position.add(moved);
 
     if (input.wasPressed('blast')) {
       _down = input.pointer?.clone();
