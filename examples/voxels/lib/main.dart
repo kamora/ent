@@ -1,8 +1,8 @@
 // A voxel landscape to blast apart: rolling terrain built from a generated heightmap, with a character of boxes who
 // walks it (WASD or the arrows, Space to jump) while the camera follows, turned with OrbitControls (drag to turn,
-// pinch or scroll to zoom). A click or tap on the ground blows a crater into it and the voxels fly out as debris, down
-// to the bottom layer, which is bedrock, with the sound of the blast from where it opens; KeyR raises a fresh
-// landscape.
+// pinch or scroll to zoom). A click or tap on the ground throws a rocket at it, which blows a crater where it comes down
+// and the voxels fly out as debris, down to the bottom layer, which is bedrock, with the sound of the blast from where
+// it opens; KeyR raises a fresh landscape.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -12,6 +12,7 @@ import 'package:ent_flutter/ent_flutter.dart';
 import 'package:flutter/widgets.dart' hide Color, Texture;
 
 import 'character.dart';
+import 'rocket.dart';
 import 'sound.dart';
 
 Future<void> main() async {
@@ -69,6 +70,9 @@ class Landscape {
 
   late final Character character = Character(world, size.toDouble());
 
+  /// The rockets in flight.
+  final List<Rocket> rockets = [];
+
   final Raycaster raycaster = Raycaster();
 
   /// The blasts' sound, or `null` without an audio context to play it on.
@@ -125,19 +129,44 @@ class Landscape {
     return world.localToWorld(character.position.clone().add(Vector3(0, 1.8, 0)));
   }
 
-  /// Blows a crater where [pointer] (normalized device coordinates) meets the ground, if it does, and returns how many
-  /// voxels flew.
-  int blast(Vector2 pointer) {
+  /// The voxel where [pointer] (normalized device coordinates) meets the ground, if it does.
+  VoxelHit? point(Vector2 pointer) {
     world.updateMatrixWorld();
     raycaster.setFromCamera(pointer, camera);
+    return world.pick(raycaster.ray);
+  }
 
-    final hit = world.pick(raycaster.ray);
+  /// Throws a rocket from the character's shoulder at where [pointer] meets the ground, if it does, and turns the
+  /// character to face it.
+  Rocket? launch(Vector2 pointer) {
+    final hit = point(pointer);
+
+    if (hit == null) {
+      return null;
+    }
+
+    final target = aim(hit.x, hit.y, hit.z, hit.normal);
+    final rocket = Rocket(world, character.position.clone().add(Vector3(0, 1.7, 0)), target);
+
+    character.body.rotation.y = facing(character.position, target);
+    rockets.add(rocket);
+    world.add(rocket);
+    return rocket;
+  }
+
+  /// Blows a crater where [pointer] meets the ground, at once, if it does, and returns how many voxels flew.
+  int blast(Vector2 pointer) {
+    final hit = point(pointer);
 
     if (hit == null) {
       return 0;
     }
 
-    final center = Vector3(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
+    return explode(Vector3(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5));
+  }
+
+  /// Blows a crater around [center], in the world's coordinates, and returns how many voxels flew.
+  int explode(Vector3 center) {
     final removed = world.removeSphere(center, 6);
 
     // The bottom layer is bedrock: it stays, so no crater opens onto the sky below.
@@ -152,7 +181,8 @@ class Landscape {
   }
 
   /// One frame of [delta] seconds: the character walks where the keys point it, seen from the camera, and the camera
-  /// follows; a click blasts, KeyR raises a new landscape, changed chunks rebuild within 4 ms, the view damps.
+  /// follows; a click throws a rocket and rockets fly, KeyR raises a new landscape, changed chunks rebuild within 4 ms,
+  /// the view damps.
   void frame(double delta) {
     final input = game.input;
 
@@ -186,7 +216,23 @@ class Landscape {
 
       // A click: released close to where it went down (a drag turns the view instead).
       if (pointer != null && _down != null && pointer.distanceTo(_down!) < 0.02) {
-        blast(pointer);
+        launch(pointer);
+      }
+    }
+
+    // Rockets fly on; one that runs into the ground bursts there.
+    world.updateMatrixWorld();
+
+    for (final rocket in rockets.toList()) {
+      final hit = rocket.fly(delta);
+
+      if (hit != null) {
+        explode(hit);
+      }
+
+      if (hit != null || rocket.lost) {
+        rockets.remove(rocket);
+        world.remove(rocket);
       }
     }
 

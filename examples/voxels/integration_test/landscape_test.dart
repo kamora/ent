@@ -6,8 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:voxels/main.dart';
 
-// Drives the landscape as the app does, without widgets: frames, a click that blasts, a drag that does not. Frames
-// are written as PNGs to the app's temporary directory (FRAMES=1) for looking at.
+// Drives the landscape as the app does, without widgets: frames, a click that throws a rocket, which blasts where it
+// lands, and a drag that does not. Frames are written as PNGs to the app's temporary directory (FRAMES=1) for looking
+// at.
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -52,7 +53,7 @@ void main() {
       await frames(1);
       expect(landscape.debris.count, 0);
 
-      // A click near the middle of the view.
+      // A click near the middle of the view throws a rocket, which bursts where it comes down.
       input
         ..move('PointerX', 0.05)
         ..move('PointerY', -0.1)
@@ -60,6 +61,16 @@ void main() {
       await frames(1);
       input.release('Pointer');
       await frames(1);
+      expect(landscape.rockets, hasLength(1));
+      expect(landscape.debris.count, 0);
+
+      await frames(10, 'rocket');
+
+      for (var k = 0; k < 120 && landscape.rockets.isNotEmpty; k++) {
+        await frames(1);
+      }
+
+      expect(landscape.rockets, isEmpty);
       expect(landscape.debris.count, greaterThan(50));
 
       // The crater reaches the bottom layer here; every column keeps its bedrock.
