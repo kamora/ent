@@ -48,6 +48,43 @@ void main() {
     expect(Vector3().setFromMatrixPosition(matrix).x, inInclusiveRange(4.85, 5));
   });
 
+  test('blood comes in proportion to the health lost, up to a gush', () {
+    final effects = Effects(random: math.Random(1))..bleed(Vector3(), 10);
+    effects.update(0);
+    expect(effects.blood.count, 8);
+
+    effects.bleed(Vector3(), 500);
+    effects.update(0);
+    expect(effects.blood.count, 8 + Effects.gush);
+  });
+
+  test('small hurts add up to drops', () {
+    final effects = Effects(random: math.Random(1));
+
+    // Drowning's 5 a second, a frame at a time, for 70 frames: 4.67 drops owed, so 4 shed.
+    for (var k = 0; k < 70; k++) {
+      effects.bleed(Vector3(), 5 / 60);
+    }
+
+    effects.update(0);
+    expect(effects.blood.count, 4);
+  });
+
+  test('blood falls', () {
+    final effects = Effects(random: math.Random(1))..bleed(Vector3(), 10);
+    final matrix = Matrix4();
+
+    for (var k = 0; k < 30; k++) {
+      effects.update(1 / 60);
+    }
+
+    // Half a second on, every drop is below where it rose to: thrown up at 3 to 7, it falls at 30.
+    for (var k = 0; k < effects.blood.count; k++) {
+      effects.blood.getMatrixAt(k, matrix);
+      expect(Vector3().setFromMatrixPosition(matrix).y, lessThan(0.5));
+    }
+  });
+
   test('a blast shakes the camera less from afar, and shake and flash fade', () {
     final near = Effects(random: math.Random(1))..blast(Vector3(), 300, 5);
     final far = Effects(random: math.Random(1))..blast(Vector3(), 300, 60);

@@ -1,14 +1,16 @@
 // The look of a blast and a rocket: puffs of fire and smoke as small cubes, a flash of light where a blast opens, a
-// smoke trail behind a rocket in flight, and the camera shaking with blasts close to it.
+// smoke trail behind a rocket in flight, and the camera shaking with blasts close to it; and drops of blood where the
+// character is hurt.
 
 import 'dart:math' as math;
 
 import 'package:ent_flutter/ent_flutter.dart';
 
-/// Cubes that fly, slow down, change color and size, and vanish when their time is up, drawn as one instanced mesh
-/// with [material]; at [capacity], new ones replace the oldest.
+/// Cubes that fly, slow down, fall by [gravity], change color and size, and vanish when their time is up, drawn as one
+/// instanced mesh with [material]; at [capacity], new ones replace the oldest.
 class Puffs extends InstancedMesh {
-  Puffs(Material material, this.capacity, {this.drag = 2}) : super(BoxGeometry(1, 1, 1), material, capacity) {
+  Puffs(Material material, this.capacity, {this.drag = 2, this.gravity = 0})
+    : super(BoxGeometry(1, 1, 1), material, capacity) {
     count = 0;
     frustumCulled = false;
     setColorAt(0, Color(0xffffff));
@@ -18,6 +20,9 @@ class Puffs extends InstancedMesh {
 
   /// How fast puffs lose their speed: the share they keep after a second is e^-drag.
   final double drag;
+
+  /// How fast puffs fall, in voxels per second squared.
+  final double gravity;
 
   final List<_Puff> _puffs = [];
 
@@ -49,7 +54,9 @@ class Puffs extends InstancedMesh {
 
     for (final (index, puff) in _puffs.indexed) {
       final t = puff.age / puff.life;
-      puff.velocity.multiplyScalar(math.exp(-drag * delta));
+      puff.velocity
+        ..multiplyScalar(math.exp(-drag * delta))
+        ..y -= gravity * delta;
       puff.position.addScaledVector(puff.velocity, delta);
       scale.setScalar((puff.from + (puff.to - puff.from) * t) * math.min(1, (1 - t) * 4));
       turn.setFromAxisAngle(Vector3(0, 1, 0), puff.spin * puff.age);
@@ -88,6 +95,7 @@ class Effects extends Object3D {
       ..castShadow = false;
     add(fire);
     add(smoke);
+    add(blood);
     add(flash);
   }
 
@@ -96,6 +104,16 @@ class Effects extends Object3D {
 
   /// Lit grey puffs that rise and spread.
   final Puffs smoke = Puffs(MeshStandardMaterial({'roughness': 1}), 768, drag: 1.5);
+
+  /// Small dark red drops that spray out and fall.
+  final Puffs blood = Puffs(MeshStandardMaterial({'roughness': 0.4}), 256, drag: 0.5, gravity: 30);
+
+  /// How many drops of blood a point of health lost sheds, and the most at once.
+  static const drops = 0.8;
+  static const gush = 40;
+
+  // The drops owed but not yet shed: a part of one, from small hurts such as drowning's, which come a frame at a time.
+  double _owed = 0;
 
   /// The light of the latest blast, fading out.
   final PointLight flash = PointLight(0xffb060, 0, 40, 2);
@@ -181,10 +199,30 @@ class Effects extends Object3D {
     );
   }
 
+  /// Sheds blood at [position] for [amount] health lost: [drops] for each point, at most [gush] at once, spraying out
+  /// and up, then falling.
+  void bleed(Vector3 position, double amount) {
+    _owed = math.min(_owed + amount * drops, gush.toDouble());
+
+    for (; _owed >= 1; _owed--) {
+      blood.emit(
+        position.clone().add(_scatter().multiplyScalar(0.25)),
+        _scatter().multiplyScalar(3)..y = 3 + _random.nextDouble() * 4,
+        life: 0.5 + _random.nextDouble() * 0.2,
+        from: 0.12 + _random.nextDouble() * 0.06,
+        to: 0.08,
+        start: 0xc01818,
+        end: 0x600808,
+        spin: _random.nextDouble() * 8 - 4,
+      );
+    }
+  }
+
   /// Moves fire and smoke on by [delta] seconds and fades the flash and the shake.
   void update(double delta) {
     fire.update(delta);
     smoke.update(delta);
+    blood.update(delta);
     flash.intensity *= math.exp(-12 * delta);
     shake *= math.exp(-6 * delta);
   }

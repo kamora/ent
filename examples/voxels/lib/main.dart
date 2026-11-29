@@ -6,7 +6,8 @@
 // where it comes down: the voxels fly out as debris, down to the bottom layer, which is bedrock, in fire and smoke with
 // a flash that shakes the view, and the sound of the blast from where it opens; KeyR raises a fresh landscape. The
 // character has health, shown as a bar in the corner: falls of more than 3 voxels, blasts within 10 and more than 3
-// seconds in the water hurt it, and once it is gone the game is over, until Play again (or Enter) starts a fresh one.
+// seconds in the water hurt it, and once it is gone the game is over, until Play again (or Enter) starts a fresh one,
+// or Exit closes the app.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -63,6 +64,8 @@ class Landscape {
       ..rotation.x = -math.pi / 2
       ..position.set(size / 2, sea, size / 2)
       ..receiveShadow = true;
+    // It bleeds from the chest where it is hurt.
+    character.onHurt = (lost) => effects.bleed(character.position.clone()..y += 1.2, lost);
     world
       ..add(water)
       ..add(clouds)
@@ -447,7 +450,9 @@ class _AppState extends State<App> {
                       return const SizedBox.shrink();
                     }
 
-                    return Positioned.fill(child: GameOver(onRestart: landscape.playAgain));
+                    return Positioned.fill(
+                      child: GameOver(onRestart: landscape.playAgain, onExit: quitter()),
+                    );
                   },
                 ),
               ],

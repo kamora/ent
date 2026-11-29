@@ -178,9 +178,19 @@ class Character extends Object3D {
   /// Whether its health is gone.
   bool get dead => health.value <= 0;
 
+  /// Called with the health it loses, each time it loses some.
+  void Function(double lost)? onHurt;
+
   /// Takes [amount] off its health, down to 0.
   void hurt(double amount) {
-    health.value = math.max(0, health.value - amount);
+    final lost = math.min(amount, health.value);
+
+    if (lost <= 0) {
+      return;
+    }
+
+    health.value -= lost;
+    onHurt?.call(lost);
   }
 
   /// Puts it on the ground at the column ([x], [z]), with full health.

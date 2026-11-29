@@ -197,6 +197,19 @@ void main() {
     expect(Character.blastDamage(14), 0);
   });
 
+  test('it tells how much health it lost, never more than it had', () {
+    final losses = <double>[];
+    character.onHurt = losses.add;
+
+    character
+      ..hurt(30)
+      ..hurt(0)
+      ..hurt(90)
+      ..hurt(10);
+
+    expect(losses, [30, 70]);
+  });
+
   test('its health stops at 0', () {
     character.hurt(70);
     expect(character.dead, isFalse);
