@@ -580,12 +580,50 @@ ENT_EXPORT uint64_t ent_buffer_length(ent_buffer *buffer) {
 	return buffer->length;
 }
 
+static uint32_t ent_resample(const float *source, uint32_t count, double from, double to, float *out,
+	uint32_t capacity);
+
+/*
+ * One sample of the decoder's native format as a float, as Chromium's media::*SampleTypeTraits convert integers:
+ * negative values by the size of the negative range, positive ones by that of the positive range, so that both ends
+ * reach exactly -1 and 1.
+ */
+static float ent_sample(const uint8_t *frame, ma_format format) {
+	if (format == ma_format_u8) {
+		float v = (float)((int)frame[0] - 128);
+		return v < 0 ? v * (1.0f / 128.0f) : v * (1.0f / 127.0f);
+	}
+
+	if (format == ma_format_s16) {
+		float v = (float)(int16_t)(frame[0] | frame[1] << 8);
+		return v < 0 ? v * (1.0f / 32768.0f) : v * (1.0f / 32767.0f);
+	}
+
+	/* Chromium's decoder hands 24-bit samples on in the top bits of 32: its float range factors round to 2^31. */
+	if (format == ma_format_s24) {
+		int32_t v = (int32_t)((uint32_t)frame[0] << 8 | (uint32_t)frame[1] << 16 | (uint32_t)frame[2] << 24);
+		return (float)v * (1.0f / 2147483648.0f);
+	}
+
+	if (format == ma_format_s32) {
+		int32_t v = (int32_t)((uint32_t)frame[0] | (uint32_t)frame[1] << 8 | (uint32_t)frame[2] << 16 |
+			(uint32_t)frame[3] << 24);
+		return (float)v * (1.0f / 2147483648.0f);
+	}
+
+	float v;
+	memcpy(&v, frame, sizeof(float));
+	return v;
+}
+
 /*
  * Decodes WAV, FLAC or MP3 data into a buffer held once by the caller, keeping the file's channels and converting to
- * `rate` (0 keeps the file's rate too). Returns 0 on success, otherwise miniaudio's error code.
+ * `rate` (0 keeps the file's rate), as Chromium's decodeAudioData does: integer samples converted as its media code
+ * converts them, and a change of rate made by its sinc resampler. Returns 0 on success, otherwise miniaudio's error
+ * code.
  */
 ENT_EXPORT int ent_buffer_decode(const void *data, size_t size, uint32_t rate, ent_buffer **out) {
-	ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 0, rate);
+	ma_decoder_config config = ma_decoder_config_init(ma_format_unknown, 0, 0);
 	ma_decoder decoder;
 	ma_result result = ma_decoder_init_memory(data, size, &config, &decoder);
 
@@ -593,10 +631,27 @@ ENT_EXPORT int ent_buffer_decode(const void *data, size_t size, uint32_t rate, e
 		return result;
 	}
 
+	/*
+	 * miniaudio hands FLAC on as floats; Chromium's decoder hands a 16-bit file on as 16-bit integers, which convert
+	 * differently, so such a file is read again as those.
+	 */
+	if (decoder.pBackendVTable == &g_ma_decoding_backend_vtable_flac &&
+		((ma_flac *)decoder.pBackend)->dr->bitsPerSample == 16) {
+		ma_decoder_uninit(&decoder);
+		config = ma_decoder_config_init(ma_format_s16, 0, 0);
+		result = ma_decoder_init_memory(data, size, &config, &decoder);
+
+		if (result != MA_SUCCESS) {
+			return result;
+		}
+	}
+
+	ma_format format = decoder.outputFormat;
 	uint32_t channels = decoder.outputChannels;
+	uint32_t width = ma_get_bytes_per_sample(format);
 	uint64_t capacity = 4096;
 	uint64_t length = 0;
-	float *frames = ma_malloc(capacity * channels * sizeof(float), NULL);
+	uint8_t *frames = ma_malloc(capacity * channels * width, NULL);
 
 	for (;;) {
 		if (frames == NULL) {
@@ -605,7 +660,7 @@ ENT_EXPORT int ent_buffer_decode(const void *data, size_t size, uint32_t rate, e
 		}
 
 		uint64_t read = 0;
-		result = ma_decoder_read_pcm_frames(&decoder, frames + length * channels, capacity - length, &read);
+		result = ma_decoder_read_pcm_frames(&decoder, frames + length * channels * width, capacity - length, &read);
 		length += read;
 
 		if (result != MA_SUCCESS) {
@@ -614,7 +669,7 @@ ENT_EXPORT int ent_buffer_decode(const void *data, size_t size, uint32_t rate, e
 
 		if (length == capacity) {
 			capacity *= 2;
-			float *grown = ma_realloc(frames, capacity * channels * sizeof(float), NULL);
+			uint8_t *grown = ma_realloc(frames, capacity * channels * width, NULL);
 
 			if (grown == NULL) {
 				ma_free(frames, NULL);
@@ -632,19 +687,31 @@ ENT_EXPORT int ent_buffer_decode(const void *data, size_t size, uint32_t rate, e
 		return result;
 	}
 
-	ent_buffer *buffer = ent_buffer_create(channels, length, decoded);
+	uint32_t target = rate == 0 ? decoded : rate;
+	uint64_t resampled = target == decoded ? length : (uint64_t)(int)((double)length / ((double)decoded / target));
+	ent_buffer *buffer = ent_buffer_create(channels, resampled, target);
+	float *plane = ma_malloc((length > 0 ? length : 1) * sizeof(float), NULL);
 
-	if (buffer == NULL) {
+	if (buffer == NULL || plane == NULL) {
+		ma_free(plane, NULL);
 		ma_free(frames, NULL);
+
+		if (buffer != NULL) {
+			ent_buffer_release(buffer);
+		}
+
 		return MA_OUT_OF_MEMORY;
 	}
 
 	for (uint32_t c = 0; c < channels; c++) {
 		for (uint64_t i = 0; i < length; i++) {
-			buffer->data[c * length + i] = frames[i * channels + c];
+			plane[i] = ent_sample(frames + (i * channels + c) * width, format);
 		}
+
+		ent_resample(plane, (uint32_t)length, decoded, target, buffer->data + c * resampled, (uint32_t)resampled);
 	}
 
+	ma_free(plane, NULL);
 	ma_free(frames, NULL);
 	*out = buffer;
 	return MA_SUCCESS;
@@ -2418,18 +2485,7 @@ ENT_EXPORT ent_hrtf *ent_hrtf_create(uint32_t rate) {
 			uint32_t first = (raw * 10 + row) * 256;
 
 			for (uint32_t ear = 0; ear < 2; ear++) {
-				float measured[256];
-
-				/*
-				 * Chromium reads the file's 16-bit samples as media's SignedInt16SampleTypeTraits converts them: negative
-				 * ones by 1 / 32768, positive ones by 1 / 32767. miniaudio divides both by 32768.
-				 */
-				for (uint32_t i = 0; i < 256; i++) {
-					float sample = file->data[ear * file->length + first + i] * 32768.0f;
-
-					measured[i] = sample < 0 ? sample * (1.0f / 32768.0f) : sample * (1.0f / 32767.0f);
-				}
-
+				const float *measured = file->data + ear * file->length + first;
 				uint32_t length = ent_resample(measured, 256, 44100, rate, response, capacity);
 
 				if (2 * length < size) {

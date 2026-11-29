@@ -47,7 +47,7 @@ not yet run on a device.
 
 ## Limits
 
-- OGG Vorbis files are not decoded.
+- OGG Vorbis files are not decoded; MP3 files decode, but not exactly as Chrome's decoder does.
 - No media elements or streams (`setMediaElementSource`, `setMediaStreamSource`): there are none outside a browser.
 
 ## License

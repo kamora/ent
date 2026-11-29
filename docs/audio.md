@@ -148,8 +148,8 @@ that lets a listener tell front from back and up from down. It works best on hea
 
 ## Limits
 
-- 16-bit sound files decode as miniaudio converts them (both signs divided by 32768), not as Chrome's decoder
-  does (positive samples by 32767): a decoded file differs from Chrome's by about -90 dB.
+- MP3 decodes through miniaudio's decoder, not Chrome's (FFmpeg's), so a decoded MP3 is not compared with Chrome's.
+  WAV and 16-bit FLAC files decode as Chrome's do, sample for sample (`fixtures/audio/decode.json`).
 - The device thread and Dart calls share one lock; a long Dart call could make the device miss a deadline. Dart's
   calls hold it only to change a few values.
 - A change of the default output device (headphones plugged in) is left to miniaudio; not checked.

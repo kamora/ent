@@ -1,3 +1,14 @@
+## 0.1.0-dev.2
+
+- HRTF panning, which `PositionalAudio` asks for: Chromium's measured head responses (IRCAM LISTEN, averaged for
+  WebKit) as its HRTF panner uses them, so a sound is heard in front, behind, above or below. Within 120 dB of
+  Chrome's rendering.
+- Decoding follows Chrome's `decodeAudioData`: integer samples convert as Chrome converts them (positive 16-bit values
+  divided by 32767, negative ones by 32768), and a change of rate uses Chrome's sinc resampler; WAV and 16-bit FLAC
+  decode as Chrome's do, sample for sample.
+- Nodes whose inputs have been silent past their latency and tail rest, as in Chrome.
+- The build hook rebuilds when the C sources it includes change.
+
 ## 0.1.0-dev.1
 
 - First release: `NativeAudioContext`, a Web Audio context on miniaudio that plays on the output device (or renders

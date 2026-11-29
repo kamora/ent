@@ -14,6 +14,9 @@
 // [ 'analyse', name ], [ 'connect', name, destination? ], [ 'start', name, when?, offset?, duration? ], [ 'stop',
 // name, when ], and [ 'at', frame ], after which the operations run when rendering reaches that frame, a multiple of
 // 128. Times are in frames of the context rate; the node named 'listener' is the context's listener.
+//
+// In decode.json a scenario is a WAV file of fixtures/audio/decode/ (written by wav_files.py), or the `file` it names,
+// which Chrome's decodeAudioData decodes at the file's context rate; <name>.f32 holds the decoded channels.
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -29,6 +32,23 @@ const browser = await puppeteer.launch( {
 	executablePath: process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 	headless: true,
 } );
+
+// Runs in the page: decodes a WAV file's bytes at the context rate and returns its channels.
+async function decode( doc, bytes ) {
+
+	const context = new OfflineAudioContext( doc.channels, 128, doc.rate );
+	const buffer = await context.decodeAudioData( new Uint8Array( bytes ).buffer );
+
+	return {
+		channels: Array.from( { length: buffer.numberOfChannels }, ( _, c ) => Array.from( buffer.getChannelData( c ) ) ),
+		ended: [],
+		values: [],
+		bytes: [],
+		decibels: [],
+		bins: [],
+	};
+
+}
 
 // Runs in the page: renders one scenario and returns its channels and the sources that ended.
 async function render( doc, scenario ) {
@@ -205,7 +225,10 @@ try {
 
 	for ( const [ name, scenario ] of Object.entries( doc.scenarios ) ) {
 
-		const { channels, ended, values, bytes, decibels, bins } = await page.evaluate( render, doc, scenario );
+		const file = join( root, scenario.file ?? join( 'fixtures/audio/decode', name + '.wav' ) );
+		const { channels, ended, values, bytes, decibels, bins } = scenario.bits
+			? await page.evaluate( decode, doc, Array.from( readFileSync( file ) ) )
+			: await page.evaluate( render, doc, scenario );
 
 		writeFileSync( join( out, name + '.f32' ), Buffer.from( Float32Array.from( channels.flat() ).buffer ) );
 		meta.ended[ name ] = ended;

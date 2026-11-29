@@ -32,6 +32,9 @@ Uint8List wav(List<int> samples, {int channels = 1, int rate = 48000}) {
 }
 
 void main() {
+  // As Chrome converts them: negative values by 1 / 32768, positive ones by 1 / 32767.
+  double float(int s) => (Float32List(1)..[0] = s < 0 ? s * (1 / 32768) : s * (1 / 32767))[0];
+
   test('decodes 16-bit samples exactly at the file rate', () {
     final samples = [0, 16384, -16384, 32767, -32768, 1, -1, 1000];
     final buffer = AudioData.decode(wav(samples, channels: 2, rate: 44100));
@@ -40,8 +43,8 @@ void main() {
     expect(buffer.sampleRate, 44100);
     expect(buffer.length, 4);
     expect(buffer.duration, 4 / 44100);
-    expect(buffer.getChannelData(0), [for (var i = 0; i < 8; i += 2) samples[i] / 32768]);
-    expect(buffer.getChannelData(1), [for (var i = 1; i < 8; i += 2) samples[i] / 32768]);
+    expect(buffer.getChannelData(0), [for (var i = 0; i < 8; i += 2) float(samples[i])]);
+    expect(buffer.getChannelData(1), [for (var i = 1; i < 8; i += 2) float(samples[i])]);
   });
 
   test('converts to the asked rate and keeps the channels', () {
@@ -55,7 +58,8 @@ void main() {
     final low = AudioData.decode(wav(List.filled(24000, 8192)), 24000);
 
     expect(low.length, 12000);
-    expect(low.getChannelData(0)[6000], closeTo(0.25, 1e-6));
+    // Chrome's sinc resampler passes a constant a little below its level; decode_test.dart compares it exactly.
+    expect(low.getChannelData(0)[6000], closeTo(8192 / 32767, 1e-4));
   });
 
   test('throws on data that is not audio', () {
