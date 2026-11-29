@@ -1,10 +1,12 @@
 // A voxel landscape to blast apart: rolling terrain built from a generated heightmap, with trees, rocks and a lake,
 // under a sky with drifting clouds, in sunlight that casts shadows and fades into fog. A character of voxels walks it
-// (WASD or the arrows, Space to jump) while the camera follows, turned with OrbitControls (drag to turn, pinch or
-// scroll to zoom). A click or tap on the ground fires a rocket at it from the launcher on the character's back: it
-// rises straight out of the barrel, then turns to the spot, trailing smoke, and blows a crater where it comes down: the
-// voxels fly out as debris, down to the bottom layer, which is bedrock, in fire and smoke with a flash that shakes the
-// view, and the sound of the blast from where it opens; KeyR raises a fresh landscape.
+// (WASD or the arrows, Space to jump onto anything higher) while the camera follows, turned with OrbitControls (drag
+// to turn, pinch or scroll to zoom). A click or tap on the ground fires a rocket at it from the launcher on the
+// character's back: it rises straight out of the barrel, then turns to the spot, trailing smoke, and blows a crater
+// where it comes down: the voxels fly out as debris, down to the bottom layer, which is bedrock, in fire and smoke with
+// a flash that shakes the view, and the sound of the blast from where it opens; KeyR raises a fresh landscape. The
+// character has health, shown as a bar in the corner: falls of more than 3 voxels, blasts within 10 and more than 3
+// seconds in the water hurt it, and once it is gone the game is over, until Play again (or Enter) starts a fresh one.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -16,6 +18,8 @@ import 'package:flutter/widgets.dart' hide Color, Texture;
 import 'character.dart';
 import 'clouds.dart';
 import 'effects.dart';
+import 'game_over.dart';
+import 'health_bar.dart';
 import 'nature.dart';
 import 'rocket.dart';
 import 'sound.dart';
@@ -70,6 +74,7 @@ class Landscape {
     game
       ..input.bind('blast', ['Pointer'])
       ..input.bind('raise', ['KeyR'])
+      ..input.bind('restart', ['Enter'])
       ..input.bind('jump', ['Space'])
       ..input.bindAxis('forward', negative: ['KeyS', 'ArrowDown'], positive: ['KeyW', 'ArrowUp'])
       ..input.bindAxis('side', negative: ['KeyA', 'ArrowLeft'], positive: ['KeyD', 'ArrowRight'])
@@ -139,7 +144,7 @@ class Landscape {
 
   late final VoxelDebris debris = VoxelDebris(world, capacity: 2048);
 
-  late final Character character = Character(world, size.toDouble());
+  late final Character character = Character(world, size.toDouble(), sea: sea);
 
   /// The rockets in flight.
   final List<Rocket> rockets = [];
@@ -151,6 +156,9 @@ class Landscape {
 
   // Where the pointer went down, to tell a click from a drag that turns the view.
   Vector2? _down;
+
+  // Whether Play again was asked for since the last frame.
+  bool _again = false;
 
   /// The sky as an equirectangular gradient: the horizon's color below it, then up to the zenith's.
   static DataTexture sky() {
@@ -218,6 +226,12 @@ class Landscape {
     controls.update();
   }
 
+  /// Asks to start the game again after it is over, as Enter does: the next frame raises a fresh landscape, with the
+  /// character whole in its middle.
+  void playAgain() {
+    _again = true;
+  }
+
   /// Lets the landscape's chunks cast and take shadows.
   void shade() {
     for (final chunk in world.children.whereType<Mesh>()) {
@@ -280,6 +294,9 @@ class Landscape {
 
     removed.removeWhere((voxel) => voxel.y == 0);
     debris.spawn(removed, center, speed: 14);
+
+    // The blast hurts the character, the more the nearer its chest is.
+    character.hurt(Character.blastDamage(center.distanceTo(character.position.clone()..y += 1)));
     effects.blast(center, removed.length, world.localToWorld(center.clone()).distanceTo(camera.position));
     blasts?.play(game, world, center, removed.length);
     return removed.length;
@@ -290,6 +307,16 @@ class Landscape {
   /// the view damps.
   void frame(double delta) {
     final input = game.input;
+
+    // Once its health is gone the game is over: the character neither walks, jumps nor fires until it starts again.
+    final over = character.dead;
+
+    // Starting again waits for a frame, which still counts as over, so the click or key that asked for it does nothing
+    // else.
+    if (over && (_again || input.wasPressed('restart'))) {
+      _again = false;
+      raise(DateTime.now().millisecondsSinceEpoch);
+    }
 
     // Forward is where the camera looks, along the ground.
     final ahead = controls.target.clone().sub(camera.position)
@@ -305,7 +332,11 @@ class Landscape {
       walk.normalize();
     }
 
-    character.step(delta, walk, input.isDown('jump'));
+    if (over) {
+      walk.setScalar(0);
+    }
+
+    character.step(delta, walk, !over && input.isDown('jump'));
 
     // The camera moves along with the character, keeping its angle and distance.
     final moved = _head().sub(controls.target);
@@ -316,7 +347,7 @@ class Landscape {
       _down = input.pointer?.clone();
     }
 
-    if (input.wasReleased('blast')) {
+    if (!over && input.wasReleased('blast')) {
       final pointer = input.pointer;
 
       // A click: released close to where it went down (a drag turns the view instead).
@@ -398,11 +429,28 @@ class _AppState extends State<App> {
           input: landscape.game.input,
           child: OrbitControlsListener(
             controls: landscape.controls,
-            child: EntView(
-              renderer: landscape.renderer,
-              scene: landscape.scene,
-              camera: landscape.camera,
-              onFrame: landscape.game.frame,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: EntView(
+                    renderer: landscape.renderer,
+                    scene: landscape.scene,
+                    camera: landscape.camera,
+                    onFrame: landscape.game.frame,
+                  ),
+                ),
+                Positioned(left: 16, top: 16, child: HealthBar(landscape.character.health)),
+                ValueListenableBuilder<double>(
+                  valueListenable: landscape.character.health,
+                  builder: (context, health, _) {
+                    if (health > 0) {
+                      return const SizedBox.shrink();
+                    }
+
+                    return Positioned.fill(child: GameOver(onRestart: landscape.playAgain));
+                  },
+                ),
+              ],
             ),
           ),
         ),

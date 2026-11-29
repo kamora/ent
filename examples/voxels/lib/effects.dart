@@ -21,8 +21,8 @@ class Puffs extends InstancedMesh {
 
   final List<_Puff> _puffs = [];
 
-  /// Starts a puff at [position] moving at [velocity] for [life] seconds: its edge goes from [from] to [to] and its color
-  /// from [start] to [end], and it shrinks away over the last quarter of its life.
+  /// Starts a puff at [position] moving at [velocity] for [life] seconds: its edge goes from [from] to [to] and its
+  /// color from [start] to [end], and it shrinks away over the last quarter of its life.
   void emit(
     Vector3 position,
     Vector3 velocity, {

@@ -1,14 +1,16 @@
-// A character made of voxels that walks the landscape: it stands on the top voxel under it, climbs a step of one voxel,
-// is stopped by anything higher and falls where the ground has been blown away, down to the bedrock.
+// A character made of voxels that walks the landscape: it stands on the top voxel under it, is stopped by anything
+// higher (a block one higher it has to jump onto) and falls where the ground has been blown away, down to the bedrock.
+// It has health, which long falls (but not into water), nearby blasts and staying in the water too long take away.
 
 import 'dart:math' as math;
 
 import 'package:ent_flutter/ent_flutter.dart';
+import 'package:flutter/foundation.dart';
 
 /// A walker on a [VoxelWorld] of [size] by [size] columns, in the world's own coordinates: one voxel is one unit, its
 /// feet at [position].
 class Character extends Object3D {
-  Character(this.world, this.size) {
+  Character(this.world, this.size, {this.sea = double.negativeInfinity}) {
     final figure = VoxelWorld(palette: palette);
     final parts = [for (var k = 0; k < 4; k++) VoxelWorld(palette: palette)];
 
@@ -134,6 +136,17 @@ class Character extends Object3D {
 
   final double size;
 
+  /// The water's surface, in the world's coordinates: with its feet under it, it is in the water.
+  final double sea;
+
+  /// How long it has been in the water without getting out, in seconds.
+  double wet = 0;
+
+  /// How long it can stay in the water before it starts to drown, in seconds, and how much health it loses each second
+  /// after that (5% of [fullHealth]).
+  static const breath = 3.0;
+  static const drowning = 5.0;
+
   /// The figure, turned to face where it walks while [position] stays at its feet.
   final Object3D body = Object3D();
 
@@ -144,13 +157,40 @@ class Character extends Object3D {
   double fall = 0;
   bool grounded = false;
 
+  /// Its health, from [fullHealth] down to 0.
+  final ValueNotifier<double> health = ValueNotifier(fullHealth);
+
+  static const fullHealth = 100.0;
+
+  /// The highest its feet have been since they left the ground: where a fall is measured from.
+  double _peak = 0;
+
   double _stride = 0;
 
-  /// Puts it on the ground at the column ([x], [z]).
+  /// The damage of a fall of [height] voxels: none up to 3, then 10 for each voxel more. The energy a landing has to
+  /// take grows in step with the height (m·g·h), so the damage does too; 13 voxels or more is lethal.
+  static double fallDamage(double height) => math.max(0, height - 3) * 10;
+
+  /// The damage of a blast [distance] voxels away: 60 at its centre, falling off in a straight line to none from 10
+  /// away.
+  static double blastDamage(double distance) => 60 * math.max(0, 1 - distance / 10);
+
+  /// Whether its health is gone.
+  bool get dead => health.value <= 0;
+
+  /// Takes [amount] off its health, down to 0.
+  void hurt(double amount) {
+    health.value = math.max(0, health.value - amount);
+  }
+
+  /// Puts it on the ground at the column ([x], [z]), with full health.
   void place(double x, double z) {
     position.set(x, ground(x, z, 255).toDouble(), z);
     fall = 0;
     grounded = true;
+    _peak = position.y;
+    wet = 0;
+    health.value = fullHealth;
   }
 
   /// The corners of the space it takes up, around its feet.
@@ -206,10 +246,15 @@ class Character extends Object3D {
 
     final y = position.y + fall * delta;
 
-    // Landing: the feet would go into the ground under them.
+    // Landing: the feet would go into the ground under them. A landing from high enough hurts, unless it is in the
+    // water.
     final floor = math.max(ground(position.x, position.z, position.y.floor()), 0);
 
     if (y <= floor) {
+      if (!grounded && floor >= sea) {
+        hurt(fallDamage(_peak - floor));
+      }
+
       position.y = floor.toDouble();
       fall = 0;
       grounded = true;
@@ -218,6 +263,16 @@ class Character extends Object3D {
     } else {
       position.y = y;
       grounded = false;
+    }
+
+    _peak = grounded ? position.y : math.max(_peak, position.y);
+
+    // In the water for longer than it can hold its breath, it drowns; getting out starts the count again.
+    if (position.y < sea) {
+      wet += delta;
+      hurt(drowning * math.max(0, math.min(delta, wet - breath)));
+    } else {
+      wet = 0;
     }
 
     // Arms and legs swing against each other while it walks, and settle when it stops.
@@ -231,23 +286,17 @@ class Character extends Object3D {
     arms[1].rotation.x = swing;
   }
 
-  /// Walks by ([dx], [dz]) unless something higher than a step is in the way; a step of one voxel is climbed.
+  /// Walks by ([dx], [dz]) unless anything is in the way: even a block one higher stops it, until it jumps onto it.
   void walk(double dx, double dz) {
     final x = (position.x + dx).clamp(radius, size - radius).toDouble();
     final z = (position.z + dz).clamp(radius, size - radius).toDouble();
 
-    if (!blocked(x, position.y, z)) {
-      position
-        ..x = x
-        ..z = z;
+    if (blocked(x, position.y, z)) {
       return;
     }
 
-    if (grounded && !blocked(x, position.y + 1, z)) {
-      position
-        ..x = x
-        ..y = position.y.floorToDouble() + 1
-        ..z = z;
-    }
+    position
+      ..x = x
+      ..z = z;
   }
 }
