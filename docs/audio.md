@@ -133,6 +133,13 @@ that lets a listener tell front from back and up from down. It works best on hea
   (`media::SincResampler`, its NEON sums), its average group delay is taken out and kept as the ear's delay, and it
   becomes the FFT of a 512-frame convolver; 7 azimuths are blended between each measured pair in the frequency
   domain. 3,840 kernels, about 8 MB, built in about 0.2 s.
+- **Building it** (2026-11-30, after the voxels demo stalled for 0.2 s on its first rocket): as Chromium's
+  `HRTFDatabaseLoader`, the first panner set to HRTF at a rate starts building that rate's database on a thread of its
+  own, and the database is kept for the life of the process. Until it is ready, a panner on a playing context passes
+  its input through unpanned, still scaled by distance and cone, as Chromium's `HRTFPanner` does with no database; an
+  offline context waits for it before rendering (Chromium's `WaitForHRTFDatabaseLoaderThreadCompletion`), so its
+  output is panned throughout. Choosing HRTF no longer waits for the build (the test allows it 50 ms)
+  (`test/hrtf_loading_test.dart`). Unlike Chromium, which frees a database when its last panner goes, ours stays.
 - **The panner** (done, uncommitted): per ear a delay line and two FFT convolvers, crossfading over 2048 frames
   when the direction changes, as Chromium's HRTFPanner. 30 scenarios in `fixtures/audio/hrtf.json` (48 kHz) and
   `hrtf_44100.json` agree with Chrome to 120 to 135 dB below the signal: the FFTs' rounding, which computing ours in

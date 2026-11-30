@@ -1092,8 +1092,9 @@ ENT_EXPORT void ent_panner_set(ent_node *node, int32_t model, double ref, double
 struct ent_hrtf_panner *ent_hrtf_panner_create(ent_context *context);
 
 /*
- * Sets a panner's panning model: equal power, or HRTF when `hrtf` is set, which builds the database for the context's
- * rate if no panner has yet. A new model starts with fresh state. Returns 0, or an error when memory runs out.
+ * Sets a panner's panning model: equal power, or HRTF when `hrtf` is set, which starts building the database for the
+ * context's rate on its own thread if no panner has yet. A new model starts with fresh state. Returns 0, or an error
+ * when memory runs out.
  */
 ENT_EXPORT int ent_panner_model(ent_node *node, int32_t hrtf) {
 	struct ent_hrtf_panner *state = NULL;
@@ -2647,8 +2648,13 @@ static void ent_delay_process(ent_delay *delay, float rate, const float *in, flo
 	}
 }
 
+struct ent_hrtf_loader;
+
 typedef struct ent_hrtf_panner {
-	ent_hrtf *hrtf;
+	struct ent_hrtf_loader *loader;
+
+	/* Whether its context renders offline, where it waits for the database rather than going on without it. */
+	int offline;
 	int azimuth1;
 	int azimuth2;
 	double elevation1;
@@ -2660,39 +2666,101 @@ typedef struct ent_hrtf_panner {
 	ent_delay delays[2];
 } ent_hrtf_panner;
 
-/* The databases built so far, one per rate, kept for the life of the process as Chromium keeps them. */
-static ent_hrtf *ent_hrtfs[8];
-static ma_spinlock ent_hrtfs_lock;
+/*
+ * A database being built for one rate on its own thread, as Chromium's HRTFDatabaseLoader builds it, so that choosing
+ * HRTF never waits for it. `hrtf` stays NULL until it is built (or if memory ran out), and is read atomically.
+ */
+typedef struct ent_hrtf_loader {
+	uint32_t rate;
+	ent_hrtf *hrtf;
+	ma_thread thread;
 
-static ent_hrtf *ent_hrtf_shared(uint32_t rate) {
-	ma_spinlock_lock(&ent_hrtfs_lock);
-	ent_hrtf *found = NULL;
+	/* Held while waiting for the thread, which only the first waiter joins. */
+	ma_mutex lock;
+	int joined;
+} ent_hrtf_loader;
 
-	for (int i = 0; i < 8 && ent_hrtfs[i] != NULL; i++) {
-		if (ent_hrtfs[i]->rate == rate) {
-			found = ent_hrtfs[i];
+/* The databases started so far, one per rate, kept for the life of the process. */
+static ent_hrtf_loader *ent_hrtf_loaders[8];
+static ma_spinlock ent_hrtf_loaders_lock;
+
+static ma_thread_result MA_THREADCALL ent_hrtf_build(void *data) {
+	ent_hrtf_loader *loader = data;
+	ma_atomic_store_ptr(&loader->hrtf, ent_hrtf_create(loader->rate));
+	return (ma_thread_result)0;
+}
+
+/* A loader that starts building the database at `rate`, or builds it at once where no thread can be started. */
+static ent_hrtf_loader *ent_hrtf_start(uint32_t rate) {
+	ent_hrtf_loader *loader = ma_calloc(sizeof(ent_hrtf_loader), NULL);
+
+	if (loader == NULL) {
+		return NULL;
+	}
+
+	if (ma_mutex_init(&loader->lock) != MA_SUCCESS) {
+		ma_free(loader, NULL);
+		return NULL;
+	}
+
+	loader->rate = rate;
+
+	if (ma_thread_create(&loader->thread, ma_thread_priority_normal, 0, ent_hrtf_build, loader, NULL) != MA_SUCCESS) {
+		ent_hrtf_build(loader);
+		loader->joined = 1;
+	}
+
+	return loader;
+}
+
+/* The loader of the database at `rate`, started the first time. Returns NULL when memory runs out. */
+static ent_hrtf_loader *ent_hrtf_load(uint32_t rate) {
+	ma_spinlock_lock(&ent_hrtf_loaders_lock);
+	ent_hrtf_loader *found = NULL;
+	int slot = -1;
+
+	for (int i = 0; i < 8; i++) {
+		if (ent_hrtf_loaders[i] != NULL && ent_hrtf_loaders[i]->rate == rate) {
+			found = ent_hrtf_loaders[i];
+		}
+
+		if (ent_hrtf_loaders[i] == NULL && slot < 0) {
+			slot = i;
 		}
 	}
 
-	if (found == NULL) {
-		found = ent_hrtf_create(rate);
-
-		for (int i = 0; i < 8; i++) {
-			if (ent_hrtfs[i] == NULL) {
-				ent_hrtfs[i] = found;
-				break;
-			}
-		}
+	if (found == NULL && slot >= 0) {
+		found = ent_hrtf_start(rate);
+		ent_hrtf_loaders[slot] = found;
 	}
 
-	ma_spinlock_unlock(&ent_hrtfs_lock);
+	ma_spinlock_unlock(&ent_hrtf_loaders_lock);
 	return found;
 }
 
-ent_hrtf_panner *ent_hrtf_panner_create(ent_context *context) {
-	ent_hrtf *hrtf = ent_hrtf_shared(context->rate);
+/* The database `loader` built, or NULL while it builds; with `wait`, it waits until it is built instead. */
+static ent_hrtf *ent_hrtf_ready(ent_hrtf_loader *loader, int wait) {
+	ent_hrtf *hrtf = ma_atomic_load_ptr(&loader->hrtf);
 
-	if (hrtf == NULL) {
+	if (hrtf != NULL || !wait) {
+		return hrtf;
+	}
+
+	ma_mutex_lock(&loader->lock);
+
+	if (!loader->joined) {
+		ma_thread_wait(&loader->thread);
+		loader->joined = 1;
+	}
+
+	ma_mutex_unlock(&loader->lock);
+	return ma_atomic_load_ptr(&loader->hrtf);
+}
+
+ent_hrtf_panner *ent_hrtf_panner_create(ent_context *context) {
+	ent_hrtf_loader *loader = ent_hrtf_load(context->rate);
+
+	if (loader == NULL) {
 		return NULL;
 	}
 
@@ -2702,7 +2770,8 @@ ent_hrtf_panner *ent_hrtf_panner_create(ent_context *context) {
 		return NULL;
 	}
 
-	panner->hrtf = hrtf;
+	panner->loader = loader;
+	panner->offline = context->device == NULL;
 	panner->azimuth1 = -1;
 	panner->azimuth2 = -1;
 
@@ -2730,10 +2799,21 @@ static void ent_hrtf_kernels(ent_hrtf *hrtf, double blend, int azimuth, double e
 	*delayRight = ent_lerp(*ent_hrtf_delay(hrtf, e, azimuth, 1), *ent_hrtf_delay(hrtf, e, next, 1), blend);
 }
 
-/* Pans one quantum of `in` (`channels` channels) to the stereo `out` for a source at `azimuth` and `elevation`. */
+/*
+ * Pans one quantum of `in` (`channels` channels) to the stereo `out` for a source at `azimuth` and `elevation`. While
+ * the database is still being built, it passes `in` through unpanned, as Chromium's HRTFPanner does; offline, it waits
+ * for the database.
+ */
 static void ent_hrtf_pan(struct ent_hrtf_panner *panner, float rate, double azimuth, double elevation,
 	float in[2][ENT_QUANTUM], uint32_t channels, float out[ENT_CHANNELS][ENT_QUANTUM]) {
-	ent_hrtf *hrtf = panner->hrtf;
+	ent_hrtf *hrtf = ent_hrtf_ready(panner->loader, panner->offline);
+
+	if (hrtf == NULL) {
+		memcpy(out[0], in[0], sizeof(in[0]));
+		memcpy(out[1], in[1], sizeof(in[1]));
+		return;
+	}
+
 	double turned = -azimuth;
 
 	if (turned < 0) {
