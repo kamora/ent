@@ -229,6 +229,23 @@ class Landscape {
     controls.update();
   }
 
+  /// The longest step one frame may move the game on, in seconds. After a long pause, such as while the window was
+  /// hidden, the game goes on from where it stopped rather than leaping the whole gap: the character would otherwise
+  /// drown in the water at once, and rockets turn by all the gap's steering in one go.
+  static const longest = 0.1;
+
+  Duration? _elapsed;
+
+  /// Moves the game on to [elapsed], a running total of real time as `EntView`'s `onFrame` passes, by at most
+  /// [longest] a frame.
+  void tick(Duration elapsed) {
+    if (_elapsed case final previous?) {
+      game.update(math.min((elapsed - previous).inMicroseconds / Duration.microsecondsPerSecond, longest));
+    }
+
+    _elapsed = elapsed;
+  }
+
   /// Asks to start the game again after it is over, as Enter does: the next frame raises a fresh landscape, with the
   /// character whole in its middle.
   void playAgain() {
@@ -439,7 +456,7 @@ class _AppState extends State<App> {
                     renderer: landscape.renderer,
                     scene: landscape.scene,
                     camera: landscape.camera,
-                    onFrame: landscape.game.frame,
+                    onFrame: landscape.tick,
                   ),
                 ),
                 Positioned(left: 16, top: 16, child: HealthBar(landscape.character.health)),
