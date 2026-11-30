@@ -17,6 +17,10 @@ class Blasts {
       camera.add(listener);
       final context = listener.context as NativeAudioContext;
 
+      // The first HRTF panner builds the database every later one shares, which takes about a fifth of a second:
+      // build it now, while the app starts, rather than on the first rocket.
+      context.createPanner().panningModel = 'HRTF';
+
       return Blasts._(listener, _boom(context), _whoosh(context));
     } on StateError {
       return null;

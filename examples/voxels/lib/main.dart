@@ -34,6 +34,7 @@ Future<void> main() async {
 /// The scene and its per-frame loop, without widgets, so a test can drive it directly.
 class Landscape {
   Landscape(this.renderer) {
+    blasts = Blasts.create(camera);
     renderer
       ..shadowMap.enabled = true
       ..shadowMap.type = PCFShadowMap;
@@ -155,7 +156,7 @@ class Landscape {
   final Raycaster raycaster = Raycaster();
 
   /// The blasts' sound, or `null` without an audio context to play it on.
-  late final Blasts? blasts = Blasts.create(camera);
+  late final Blasts? blasts;
 
   // Where the pointer went down, to tell a click from a drag that turns the view.
   Vector2? _down;
