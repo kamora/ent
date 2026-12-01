@@ -1,0 +1,17 @@
+name: glapp
+publish_to: none
+environment:
+  sdk: ^3.14.0
+dependencies:
+  flutter:
+    sdk: flutter
+  ent_opengl: any
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+hooks:
+  user_defines:
+    ent_opengl:
+      shaders: ent_shaders.json
