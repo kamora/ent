@@ -1,9 +1,9 @@
 # Compatibility exceptions
 
-Ent Engine is based on three.js r187, which these docs call the reference, and keeps partial compatibility with
-its API. This is every place where Ent observably differs from it, why, how it is tested, and what to change when
-porting JavaScript code. Tests live in `packages/ent/test/compatibility/exceptions_test.dart`
-unless noted.
+Ent Engine is based on three.js r187, which these docs call the reference, and most of its API follows it;
+compatibility is not a goal, and where a better design suits a game engine, Ent takes it. This is every place where
+Ent observably differs from it, why, how it is tested, and what to change when porting JavaScript code. Tests live in
+`packages/ent/test/compatibility/exceptions_test.dart` unless noted.
 
 | Id | three.js | Dart | Why |
 |---|---|---|---|
