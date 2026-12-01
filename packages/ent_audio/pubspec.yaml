@@ -2,7 +2,7 @@ name: ent_audio
 description: >-
   The audio backend of Ent Engine: plays the engine's Audio, PositionalAudio and AudioAnalyser through miniaudio,
   compiled into the app when it is built.
-version: 0.1.0-dev.2
+version: 0.1.0-dev.3
 repository: https://github.com/kamora/ent/tree/master/packages/ent_audio
 issue_tracker: https://github.com/kamora/ent/issues
 platforms:
@@ -18,7 +18,7 @@ environment:
 
 dependencies:
   code_assets: ^2.2.0
-  ent: ^0.1.0-dev.6
+  ent: ^0.1.0-dev.7
   ffi: ^2.2.0
   hooks: ^2.2.0
   native_toolchain_c: ^0.19.6

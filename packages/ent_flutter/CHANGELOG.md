@@ -1,3 +1,8 @@
+## 0.1.0-dev.6
+
+- Needs `ent_renderer` 0.1.0-dev.6 and `ent` 0.1.0-dev.7, with their renamed API. `FlutterGpuRenderer.render` returns
+  nothing instead of a `ui.Image`: take one with `renderer.texture!.asImage()`.
+
 ## 0.1.0-dev.5
 
 - Needs `ent_renderer` 0.1.0-dev.5 and `ent` 0.1.0-dev.6: exports `PointerInput`, the mouse and touch for `ent`'s

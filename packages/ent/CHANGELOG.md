@@ -1,3 +1,29 @@
+## 0.1.0-dev.7
+
+Names frozen for 0.1.0, which renames and removes public API. Ent is a game engine based on three.js: most of its API
+follows three.js, but compatibility is not a goal.
+
+- Game layer: `Game.cancelAll` is `cancelOwned`, the `resize` tween is `scale`, and the `Easing` typedef is gone
+  (easings are plain `double Function(double t)`, and it clashed with Flutter's `Easing`). `Game.frame` moves the game
+  on by at most `longest` (0.1 s) a frame, so a long pause doesn't leap the game ahead.
+- Input: every analog source runs from -1 to 1, right and up positive. Gamepad sticks are `'GamepadLeftStickX'`/`'Y'`
+  and `'GamepadRightStickX'`/`'Y'`.
+- Voxels: `VoxelWorld.removeSphere` returns `Voxel` records, which `VoxelDebris.spawn` takes; `pendingCount` replaces
+  `dirtyChunks`.
+- Audio: `Audio` and `PositionalAudio` are `Sound` and `PositionalSound`. The `WebAudio…` interfaces take Web Audio's
+  own names (`AudioNode`, `AudioParam`, `GainNode`, `AudioBuffer`, `AudioBufferSourceNode`, `PannerNode`,
+  `AnalyserNode`, `AudioContextListener`, `AudioDecodingContext`), and `AudioContext` is the context interface itself,
+  with `platform`, `getContext()` and `setContext()`. `AudioBuffer` gains `numberOfChannels`, `sampleRate`, `length`
+  and `getChannelData`; `AnalyserNode` gains `smoothingTimeConstant`, `minDecibels`, `maxDecibels` and
+  `getFloatFrequencyData`.
+- No web names: `WebGLRenderTarget` is `RenderTarget`, `WebGLCubeRenderTarget` is `CubeRenderTarget`,
+  `WebGLCoordinateSystem` and `WebGPUCoordinateSystem` are `GLCoordinateSystem` and `GPUCoordinateSystem`, and the
+  controls' `domElement` is `element`.
+- Removed, as nothing outside a browser can supply them: `VideoTexture`, `VideoFrameTexture`, `HTMLTexture` and their
+  platforms, `CanvasTexture` (use `Texture(image)..needsUpdate = true`), `GLBufferAttribute`, `GLSL1`, `GLSL3`, and
+  `Sound.setMediaElementSource`/`setMediaStreamSource`.
+- `CubeCameraRenderer.render` returns nothing.
+
 ## 0.1.0-dev.6
 
 - `Input.pointer`: the pointer's position from the sources `'PointerX'` and `'PointerY'`, in normalized device

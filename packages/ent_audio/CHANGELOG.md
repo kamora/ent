@@ -1,3 +1,12 @@
+## 0.1.0-dev.3
+
+- Needs `ent` 0.1.0-dev.7: plays `Sound` and `PositionalSound`. The package exports only `NativeAudioContext`, whose
+  methods return `ent`'s Web Audio interfaces (`AudioBuffer`, `GainNode`, `PannerNode`, ...); buffers report
+  `numberOfChannels`, and the media element and stream sources are gone.
+- The HRTF database builds on a thread of its own, as Chromium's does: the first HRTF panner at a rate no longer
+  stalls its caller (about 0.2 s). Until it is ready a playing context's panner passes its input through unpanned, as
+  Chromium's does; an offline context waits for it, so its renders are unchanged.
+
 ## 0.1.0-dev.2
 
 - HRTF panning, which `PositionalAudio` asks for: Chromium's measured head responses (IRCAM LISTEN, averaged for

@@ -1,3 +1,11 @@
+## 0.1.0-dev.6
+
+- Needs `ent` 0.1.0-dev.7. `GpuRenderer.render` returns nothing and `draw` is gone: the last frame is `frame`, and
+  `EntView` shows it.
+- `Joystick` reports up as positive, as every analog source does; `keyCode` adds Insert, Home, Page Up, Delete, End,
+  Page Down, Num Lock and the numeric keypad.
+- `readRenderTargetPixels` errors name the renderer.
+
 ## 0.1.0-dev.5
 
 - `PointerInput` feeds the mouse and touch over its child to an `Input`: the position as `'PointerX'` and `'PointerY'`

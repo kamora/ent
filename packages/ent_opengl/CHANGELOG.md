@@ -1,3 +1,11 @@
+## 0.1.0-dev.6
+
+- Needs `ent_renderer` 0.1.0-dev.6 and `ent` 0.1.0-dev.7, with their renamed API; `render` returns nothing.
+- `OpenGlRenderer` is `OpenGLRenderer`. The package exports only the renderer (with all of `ent` and the widgets):
+  `GlContext`, `GlLibrary`, `GlShader`, `GlSurface`, `GlTexture` and `memberOffsets` are internal.
+- The Android plugin is `io.kamora.ent_opengl.EntOpenGLPlugin` (was `vn.kamora.ent_opengl.EntOpenGlPlugin`), and the
+  macOS plugin class `EntOpenGLPlugin`.
+
 ## 0.1.0-dev.5
 
 - Needs `ent_renderer` 0.1.0-dev.5 and `ent` 0.1.0-dev.6: exports `PointerInput`, the mouse and touch for `ent`'s
