@@ -8,7 +8,7 @@
 PRODUCT_NAME = ent_example
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = dev.kamora.entExample
+PRODUCT_BUNDLE_IDENTIFIER = io.kamora.worm
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 dev.kamora. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 KAMORA Ltd. All rights reserved.

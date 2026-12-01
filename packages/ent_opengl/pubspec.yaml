@@ -33,7 +33,7 @@ flutter:
   plugin:
     platforms:
       android:
-        package: vn.kamora.ent_opengl
+        package: io.kamora.ent_opengl
         pluginClass: EntOpenGlPlugin
       macos:
         pluginClass: EntOpenGlPlugin

@@ -1,7 +1,7 @@
 // Textures Flutter shows for the GL renderer on Android: each is a SurfaceProducer, whose Surface's native window
 // becomes an EGL window surface on the Dart side.
 
-package vn.kamora.ent_opengl
+package io.kamora.ent_opengl
 
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall

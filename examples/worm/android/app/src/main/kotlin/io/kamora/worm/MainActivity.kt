@@ -1,4 +1,4 @@
-package dev.ent.cube
+package io.kamora.worm
 
 import io.flutter.embedding.android.FlutterActivity
 

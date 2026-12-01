@@ -1,4 +1,4 @@
-package dev.kamora.ent_example
+package io.kamora.cube
 
 import io.flutter.embedding.android.FlutterActivity
 
