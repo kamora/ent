@@ -528,6 +528,7 @@ const List<String> publicNames = [
   'VideoTexturePlatform',
   'VignetteMaterial',
   'VignettePass',
+  'Voxel',
   'VoxelDebris',
   'VoxelHit',
   'VoxelWorld',

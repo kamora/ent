@@ -158,7 +158,7 @@ void main() {
 
       world.update();
       expect(drawn(world), expected(voxels), reason: 'round $round');
-      expect(world.dirtyChunks, 0);
+      expect(world.pendingCount, 0);
     }
 
     final fresh = VoxelWorld(palette: palette, chunkSize: 4);
@@ -178,11 +178,11 @@ void main() {
       ..update();
 
     world.setVoxel(1, 1, 1, 2);
-    expect(world.dirtyChunks, 1);
+    expect(world.pendingCount, 1);
     world.update();
 
     world.setVoxel(4, 1, 1, 0);
-    expect(world.dirtyChunks, 2);
+    expect(world.pendingCount, 2);
     world.update();
     expect(world.chunkCount, 1);
     expect(drawn(world), expected({(3, 1, 1): 1, (1, 1, 1): 2}));
@@ -195,12 +195,12 @@ void main() {
       world.setVoxel(x, 0, 0, 1);
     }
 
-    expect(world.dirtyChunks, 5);
+    expect(world.pendingCount, 5);
     expect(world.update(maxChunks: 2), 2);
     expect(world.children, hasLength(2));
     expect(world.update(budget: Duration.zero), 1);
     expect(world.update(), 2);
-    expect(world.dirtyChunks, 0);
+    expect(world.pendingCount, 0);
   });
 
   test('emptying a chunk removes its mesh; setting a voxel to its value changes nothing', () {
@@ -209,7 +209,7 @@ void main() {
       ..update()
       ..setVoxel(0, 0, 0, 1);
 
-    expect(world.dirtyChunks, 0);
+    expect(world.pendingCount, 0);
 
     world
       ..setVoxel(0, 0, 0, 0)

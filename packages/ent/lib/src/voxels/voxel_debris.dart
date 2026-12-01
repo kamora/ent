@@ -57,7 +57,7 @@ class VoxelDebris extends InstancedMesh {
 
   /// Turns [voxels] into pieces at their centers, flying away from [center] (in grid units) at up to [speed] grid units
   /// a second, and upwards; each piece takes its voxel's palette color.
-  void spawn(List<({int x, int y, int z, int value})> voxels, Vector3 center, {double speed = 8}) {
+  void spawn(List<Voxel> voxels, Vector3 center, {double speed = 8}) {
     final color = Color();
 
     for (final voxel in voxels) {

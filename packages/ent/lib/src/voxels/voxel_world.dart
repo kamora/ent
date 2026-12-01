@@ -1,5 +1,8 @@
 part of '../../ent.dart';
 
+/// A voxel of a [VoxelWorld]: its grid coordinates and its palette index, as [VoxelWorld.removeSphere] returns them.
+typedef Voxel = ({int x, int y, int z, int value});
+
 /// A voxel world, Ent's own design (not part of the reference): palette indices on an unbounded integer grid, Y up,
 /// split into cubic chunks of [chunkSize] voxels a side, each drawn by its own [Mesh], a child of this object. The
 /// voxel (x, y, z) fills the cube from (x, y, z) to (x + 1, y + 1, z + 1) in this object's space; scale the object for
@@ -35,7 +38,7 @@ class VoxelWorld extends Object3D {
   final Set<(int, int, int)> _dirty = {};
 
   /// How many chunks wait for [update].
-  int get dirtyChunks => _dirty.length;
+  int get pendingCount => _dirty.length;
 
   /// How many chunks hold at least one voxel.
   int get chunkCount => _chunks.length;
@@ -218,8 +221,8 @@ class VoxelWorld extends Object3D {
 
   /// Empties every voxel whose center lies within [radius] of [center], both in grid units (the voxel (x, y, z) has
   /// its center at (x + 0.5, y + 0.5, z + 0.5)), and returns the voxels it removed with their former values.
-  List<({int x, int y, int z, int value})> removeSphere(Vector3 center, double radius) {
-    final removed = <({int x, int y, int z, int value})>[];
+  List<Voxel> removeSphere(Vector3 center, double radius) {
+    final removed = <Voxel>[];
 
     for (var x = (center.x - radius - 0.5).floor(); x <= (center.x + radius - 0.5).ceil(); x++) {
       for (var y = (center.y - radius - 0.5).floor(); y <= (center.y + radius - 0.5).ceil(); y++) {

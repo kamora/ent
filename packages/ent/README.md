@@ -110,17 +110,17 @@ EntView(renderer: renderer, scene: scene, camera: camera, onFrame: game.frame);
   for the keyboard (and gamepad buttons the platform sends as keys) and in `PointerInput(input: game.input, child: ...)`
   for the mouse and touch, and add a `Joystick` (sources `'JoystickX'` and `'JoystickY'`) or `TouchButton`s on touch
   screens.
-- Voxels: `VoxelWorld` is an object holding palette indices on an unbounded grid, split into chunks (16 voxels a
-  side by default), each drawn as one greedy mesh with vertex colors. `setVoxel` marks the chunks a change affects;
-  `update` rebuilds them, all at once or within `maxChunks` or a time `budget`, so a large change spreads over
-  frames: `game.everyFrame((_) => world.update(budget: const Duration(milliseconds: 4)))`. `pick(ray)` finds the
-  first voxel along a world-space ray (`Raycaster.ray`) with the face it entered, reading the voxels, so it sees
-  changes not yet drawn; `removeSphere(center, radius)` empties a ball of voxels and returns them, for craters and
-  debris. `addHeightmap(rgba, width)` builds terrain from a decoded image's raw RGBA bytes: each pixel's red channel
-  is a column's height, and an optional color image picks each column's nearest palette color. `VoxelDebris` turns
-  removed voxels into flying pieces: `world.add(debris)`, `debris.spawn(world.removeSphere(center, 4), center)` and
-  `game.everyFrame(debris.update)`; the pieces fall, bounce off the world's voxels and shrink away, all in one
-  instanced draw.
+- Voxels: `VoxelWorld` is an object holding palette indices on an unbounded grid, split into chunks (16 voxels a side by
+  default), each drawn as one greedy mesh with vertex colors. `setVoxel` marks the chunks a change affects; `update`
+  rebuilds them, all at once or within `maxChunks` or a time `budget`, so a large change spreads over frames:
+  `game.everyFrame((_) => world.update(budget: const Duration(milliseconds: 4)))`. `pick(ray)` finds the first voxel
+  along a world-space ray (`Raycaster.ray`) with the face it entered, reading the voxels, so it sees changes not yet
+  drawn; `removeSphere(center, radius)` empties a ball of voxels and returns them as `Voxel` records, for craters and
+  debris. `addHeightmap(rgba, width)` builds terrain from a decoded image's raw RGBA bytes: each pixel's red channel is
+  a column's height, and an optional color image picks each column's nearest palette color. `VoxelDebris` turns removed
+  voxels into flying pieces: `world.add(debris)`, `debris.spawn(world.removeSphere(center, 4), center)` and
+  `game.everyFrame(debris.update)`; the pieces fall, bounce off the world's voxels and shrink away, all in one instanced
+  draw.
 
 ## Platform services
 

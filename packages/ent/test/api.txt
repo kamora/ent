@@ -516,6 +516,7 @@ VideoTexture
 VideoTexturePlatform
 VignetteMaterial
 VignettePass
+Voxel
 VoxelDebris
 VoxelHit
 VoxelWorld
