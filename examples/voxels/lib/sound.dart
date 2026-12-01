@@ -32,14 +32,14 @@ class Blasts {
 
   final AudioListener listener;
 
-  final AudioData buffer;
+  final AudioBuffer buffer;
 
   /// A rocket's whoosh, which loops while it flies.
-  final AudioData rush;
+  final AudioBuffer rush;
 
   /// Starts a whoosh that flies with [rocket] until [hush] stops it.
   void whoosh(Object3D rocket) {
-    final sound = PositionalAudio(listener)
+    final sound = PositionalSound(listener)
       ..setBuffer(rush)
       ..setLoop(true)
       ..setRefDistance(6)
@@ -51,7 +51,7 @@ class Blasts {
 
   /// Stops the whoosh of [rocket], when it bursts or is lost.
   void hush(Object3D rocket) {
-    for (final sound in rocket.children.whereType<PositionalAudio>().toList()) {
+    for (final sound in rocket.children.whereType<PositionalSound>().toList()) {
       sound.stop();
       rocket.remove(sound);
     }
@@ -60,7 +60,7 @@ class Blasts {
   /// Plays a blast at [at] in [parent]'s space, louder the more [voxels] flew, and removes it from [game] once it has
   /// played.
   void play(Game game, Object3D parent, Vector3 at, int voxels) {
-    final sound = PositionalAudio(listener)
+    final sound = PositionalSound(listener)
       ..setBuffer(buffer)
       ..setRefDistance(30)
       ..setVolume(math.min(1, 0.35 + voxels / 800))
@@ -72,7 +72,7 @@ class Blasts {
     game.after(duration + 0.2, () => parent.remove(sound));
   }
 
-  static AudioData _boom(NativeAudioContext context) {
+  static AudioBuffer _boom(NativeAudioContext context) {
     final rate = context.sampleRate;
     final buffer = context.createBuffer(1, (duration * rate).round(), rate);
     final data = buffer.getChannelData(0);
@@ -97,7 +97,7 @@ class Blasts {
     return buffer;
   }
 
-  static AudioData _whoosh(NativeAudioContext context) {
+  static AudioBuffer _whoosh(NativeAudioContext context) {
     final rate = context.sampleRate;
     final buffer = context.createBuffer(1, (0.8 * rate).round(), rate);
     final data = buffer.getChannelData(0);

@@ -9,8 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  ent_audio: ^0.1.0-dev.2
-  ent_flutter: ^0.1.0-dev.5
+  ent_audio: ^0.1.0-dev.3
+  ent_flutter: ^0.1.0-dev.6
 
 dev_dependencies:
   flutter_test:

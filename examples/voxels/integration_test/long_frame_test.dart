@@ -19,7 +19,7 @@ void main() {
       void frames(int count) {
         for (var k = 0; k < count; k++) {
           time += const Duration(microseconds: 16667);
-          landscape.tick(time);
+          landscape.game.frame(time);
         }
       }
 
@@ -33,9 +33,9 @@ void main() {
 
       final start = landscape.game.time;
       time += const Duration(seconds: 100);
-      landscape.tick(time);
+      landscape.game.frame(time);
 
-      expect(landscape.game.time - start, closeTo(Landscape.longest, 1e-9));
+      expect(landscape.game.time - start, closeTo(landscape.game.longest, 1e-9));
       expect(character.dead, isFalse);
       expect(character.health.value, Character.fullHealth);
     });

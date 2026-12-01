@@ -5,7 +5,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:voxels/main.dart';
 
 // The blast's sound inside the app, on its output device, at a master volume of 0 so the test is silent: the device
-// context opens in the sandboxed app, a blast plays a PositionalAudio where it lands, and it is gone once played.
+// context opens in the sandboxed app, a blast plays a PositionalSound where it lands, and it is gone once played.
 
 /// The first test's context, which the second must not be handed again.
 NativeAudioContext? first;
@@ -30,7 +30,7 @@ void main() {
 
       final start = context.currentTime;
       final voxels = landscape.blast(Vector2(0, -0.3));
-      final sounds = landscape.world.children.whereType<PositionalAudio>().toList();
+      final sounds = landscape.world.children.whereType<PositionalSound>().toList();
 
       expect(context.playing, isTrue);
       expect(voxels, greaterThan(0));
@@ -47,7 +47,7 @@ void main() {
 
       expect(context.currentTime - start, greaterThan(1.5));
       expect(sounds.single.isPlaying, isFalse);
-      expect(landscape.world.children.whereType<PositionalAudio>(), isEmpty);
+      expect(landscape.world.children.whereType<PositionalSound>(), isEmpty);
 
       context.close();
 
@@ -70,7 +70,7 @@ void main() {
       landscape.camera.updateMatrixWorld();
 
       final rocket = landscape.launch(Vector2(0.2, -0.05))!;
-      final whoosh = rocket.children.whereType<PositionalAudio>().single;
+      final whoosh = rocket.children.whereType<PositionalSound>().single;
 
       expect(whoosh.isPlaying, isTrue);
       expect(whoosh.loop, isTrue);
@@ -85,8 +85,8 @@ void main() {
 
       expect(landscape.rockets, isEmpty);
       expect(whoosh.isPlaying, isFalse);
-      expect(rocket.children.whereType<PositionalAudio>(), isEmpty);
-      expect(landscape.world.children.whereType<PositionalAudio>(), hasLength(1), reason: 'the blast');
+      expect(rocket.children.whereType<PositionalSound>(), isEmpty);
+      expect(landscape.world.children.whereType<PositionalSound>(), hasLength(1), reason: 'the blast');
 
       context.close();
 

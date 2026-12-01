@@ -85,7 +85,7 @@ void main() {
       await frames(240, 'after');
       expect(landscape.debris.count, 0, reason: 'gone after their lifetime');
       expect(landscape.world.chunkCount, chunks);
-      expect(landscape.world.dirtyChunks, 0);
+      expect(landscape.world.pendingCount, 0);
 
       landscape.dispose();
     });
