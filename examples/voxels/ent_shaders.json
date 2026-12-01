@@ -1,4 +1,9 @@
 {
+	"renderers": {
+		"android": "ent_opengl",
+		"ios": "ent_flutter",
+		"macos": "ent_flutter"
+	},
 	"variants": [
 		"basic",
 		"depth",

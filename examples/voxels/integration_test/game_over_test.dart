@@ -1,4 +1,3 @@
-import 'package:ent_flutter/ent_flutter.dart';
 import 'package:flutter/widgets.dart' hide Color, Texture;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -22,7 +21,7 @@ void main() {
   }
 
   Future<void> start(WidgetTester tester) async {
-    landscape = (await tester.runAsync(() async => Landscape(await FlutterGpuRenderer.create(antialias: true))))!;
+    landscape = (await tester.runAsync(() async => Landscape(await createRenderer())))!;
     await tester.binding.setSurfaceSize(const Size(1000, 600));
     await tester.pumpWidget(App(landscape));
     await settle(tester);

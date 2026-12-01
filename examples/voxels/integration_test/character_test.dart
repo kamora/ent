@@ -1,10 +1,8 @@
-import 'dart:io';
-import 'dart:ui' as ui;
-
-import 'package:ent_flutter/ent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:voxels/main.dart';
+
+import 'frames.dart';
 
 // The character in the app: W walks it away from the camera, which follows it. Frames are written as PNGs to the
 // app's temporary directory (character_before.png, character_after.png) for looking at.
@@ -14,7 +12,7 @@ void main() {
 
   testWidgets('W walks the character away from the camera, and the camera follows', (tester) async {
     await tester.runAsync(() async {
-      final landscape = Landscape(await FlutterGpuRenderer.create(antialias: true));
+      final landscape = Landscape(await createRenderer());
       final input = landscape.game.input;
       landscape.renderer.setSize(800, 500);
       landscape.camera
@@ -30,11 +28,9 @@ void main() {
         }
 
         landscape.renderer.render(landscape.scene, landscape.camera);
-        final image = landscape.renderer.texture!.asImage();
 
         if (name != null) {
-          final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
-          File('${Directory.systemTemp.path}/$name.png').writeAsBytesSync(png.buffer.asUint8List());
+          await save(landscape.renderer, name);
         }
       }
 

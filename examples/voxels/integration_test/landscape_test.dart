@@ -1,10 +1,10 @@
 import 'dart:io';
-import 'dart:ui' as ui;
 
-import 'package:ent_flutter/ent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:voxels/main.dart';
+
+import 'frames.dart';
 
 // Drives the landscape as the app does, without widgets: frames, a click that throws a rocket, which blasts where it
 // lands, and a drag that does not. Frames are written as PNGs to the app's temporary directory (FRAMES=1) for looking
@@ -15,7 +15,7 @@ void main() {
 
   testWidgets('a click blasts a crater and debris flies; a drag only turns the view', (tester) async {
     await tester.runAsync(() async {
-      final landscape = Landscape(await FlutterGpuRenderer.create(antialias: true));
+      final landscape = Landscape(await createRenderer());
       final input = landscape.game.input;
       landscape.renderer.setSize(800, 500);
       landscape.camera
@@ -31,11 +31,9 @@ void main() {
         }
 
         landscape.renderer.render(landscape.scene, landscape.camera);
-        final image = landscape.renderer.texture!.asImage();
 
         if (name != null) {
-          final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
-          File('${Directory.systemTemp.path}/$name.png').writeAsBytesSync(png.buffer.asUint8List());
+          await save(landscape.renderer, name);
         }
       }
 

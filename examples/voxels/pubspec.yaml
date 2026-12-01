@@ -1,5 +1,5 @@
 name: voxels
-description: A voxel landscape to blast apart, drawn by ent_flutter's FlutterGpuRenderer.
+description: A voxel landscape to blast apart, drawn by FlutterGpuRenderer on macOS and iOS and by OpenGLRenderer on Android.
 publish_to: none
 version: 1.0.0
 
@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   ent_audio: ^0.1.0-dev.3
   ent_flutter: ^0.1.0-dev.6
+  ent_opengl: ^0.1.0-dev.6
+  ent_renderer: ^0.1.0-dev.6
 
 dev_dependencies:
   flutter_test:
@@ -19,8 +21,10 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
 
-# The shader variants the scene draws with.
+# The shader variants the scene draws with, and which renderer draws on which platform.
 hooks:
   user_defines:
     ent_flutter:
+      shaders: ent_shaders.json
+    ent_opengl:
       shaders: ent_shaders.json

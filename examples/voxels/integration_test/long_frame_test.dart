@@ -1,4 +1,3 @@
-import 'package:ent_flutter/ent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:voxels/character.dart';
@@ -12,7 +11,7 @@ void main() {
 
   testWidgets('a long pause between frames moves the game on by one short step', (tester) async {
     await tester.runAsync(() async {
-      final landscape = Landscape(await FlutterGpuRenderer.create(antialias: true));
+      final landscape = Landscape(await createRenderer());
       final character = landscape.character;
       var time = Duration.zero;
 

@@ -17,7 +17,7 @@ void main() {
     await tester.runAsync(() async {
       NativeAudioContext.install();
 
-      final landscape = Landscape(await FlutterGpuRenderer.create(antialias: true));
+      final landscape = Landscape(await createRenderer());
       final blasts = landscape.blasts!;
       final context = blasts.listener.context as NativeAudioContext;
 
@@ -60,7 +60,7 @@ void main() {
     await tester.runAsync(() async {
       NativeAudioContext.install();
 
-      final landscape = Landscape(await FlutterGpuRenderer.create(antialias: true));
+      final landscape = Landscape(await createRenderer());
       final blasts = landscape.blasts!;
       final context = blasts.listener.context as NativeAudioContext;
 

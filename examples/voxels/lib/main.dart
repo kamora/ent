@@ -9,11 +9,14 @@
 // seconds in the water hurt it, and once it is gone the game is over, until Play again (or Enter) starts a fresh one,
 // or Exit closes the app.
 
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ent_audio/ent_audio.dart';
 import 'package:ent_flutter/ent_flutter.dart';
+import 'package:ent_opengl/ent_opengl.dart' show OpenGLRenderer;
+import 'package:ent_renderer/ent_renderer.dart' show GpuRenderer;
 import 'package:flutter/widgets.dart' hide Color, Texture;
 
 import 'character.dart';
@@ -28,7 +31,17 @@ import 'sound.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   NativeAudioContext.install();
-  runApp(App(Landscape(await FlutterGpuRenderer.create(antialias: true))));
+  runApp(App(Landscape(await createRenderer())));
+}
+
+/// The renderer for this platform: OpenGL ES on Android, where Flutter GPU draws only on Vulkan, which many phones
+/// lack; Flutter GPU on macOS and iOS.
+Future<GpuRenderer> createRenderer() {
+  if (Platform.isAndroid) {
+    return OpenGLRenderer.create(antialias: true);
+  }
+
+  return FlutterGpuRenderer.create(antialias: true);
 }
 
 /// The scene and its per-frame loop, without widgets, so a test can drive it directly.
@@ -121,7 +134,7 @@ class Landscape {
   /// The water's surface, in voxels from the bottom: it fills the low sand, and any crater dug below it.
   static const sea = 3.6;
 
-  final FlutterGpuRenderer renderer;
+  final GpuRenderer renderer;
 
   final Scene scene = Scene();
 
