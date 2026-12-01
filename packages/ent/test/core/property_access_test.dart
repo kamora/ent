@@ -126,7 +126,7 @@ void main() {
       final listener = AudioListener();
       _object(listener, ['filter', 'timeDelta'], ['context', 'gain']);
       _object(
-        Audio(listener),
+        Sound(listener),
         [
           'autoplay',
           'buffer',
@@ -145,7 +145,7 @@ void main() {
         ],
         ['listener', 'context', 'gain'],
       );
-      _object(PositionalAudio(listener), [], ['panner']);
+      _object(PositionalSound(listener), [], ['panner']);
     });
 
     test('fog and shadows', () {

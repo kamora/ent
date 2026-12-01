@@ -26,7 +26,7 @@ void main() {
     final source = context.createBufferSource();
 
     expect(source.playbackRate.value, 1);
-    expect(source.detune.value, 0);
+    expect(source.detune!.value, 0);
 
     source.playbackRate.value = 1.1;
     expect(source.playbackRate.value, (Float32List(1)..[0] = 1.1)[0]);

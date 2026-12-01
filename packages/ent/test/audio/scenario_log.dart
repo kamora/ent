@@ -1,5 +1,6 @@
 // The call log printed by the Node scenario that drove the reference audio classes (AudioListener, Audio,
-// PositionalAudio, AudioAnalyser) through the fake Web Audio context mirrored in fake_web_audio.dart.
+// PositionalAudio, AudioAnalyser; here Sound and PositionalSound) through the fake Web Audio context mirrored in
+// fake_web_audio.dart.
 
 const List<String> scenarioLog = [
   'connect gain1 destination',
@@ -9,7 +10,7 @@ const List<String> scenarioLog = [
   'source1.detune.setTargetAtTime 100 1 0.01',
   'source1.playbackRate.setTargetAtTime 2 1 0.01',
   'connect source1 gain2',
-  'warn ENT.Audio: Audio is already playing.',
+  'warn ENT.Sound: Sound is already playing.',
   'stop source1 undefined',
   'progress 4',
   'disconnect source1 gain2',
@@ -53,7 +54,7 @@ const List<String> scenarioLog = [
   'panner1.orientationX.ramp 0 20.25',
   'panner1.orientationY.ramp -0.247403959254523 20.25',
   'panner1.orientationZ.ramp 0.9689124217106447 20.25',
-  'warn ENT.Audio: this Audio has no playback control.',
+  'warn ENT.Sound: this Sound has no playback control.',
   'panner HRTF 20 2 linear 50 30 60 0.1',
   'connect gain2 analyser1',
   'analyser 16 101.5',
@@ -61,7 +62,7 @@ const List<String> scenarioLog = [
   'clone buffer true true 2 100 0',
   'connect gain5 gain1',
   'connect panner2 gain5',
-  'warn ENT.Audio: Audio source type cannot be copied.',
+  'warn ENT.Sound: Sound source type cannot be copied.',
   'connect gain6 destination',
   'listener.setPosition 7 8 9',
   'listener.setOrientation 0 0 -1 0 1 0',

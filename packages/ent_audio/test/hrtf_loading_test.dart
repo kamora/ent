@@ -33,9 +33,9 @@ void main() {
     final mesh = Object3D()..position.set(3, 0, -1);
     camera.add(listener);
 
-    // PositionalAudio asks for HRTF; building the database takes about a fifth of a second.
+    // PositionalSound asks for HRTF; building the database takes about a fifth of a second.
     final watch = Stopwatch()..start();
-    final sound = PositionalAudio(listener)..setBuffer(buffer);
+    final sound = PositionalSound(listener)..setBuffer(buffer);
     expect(watch.elapsedMilliseconds, lessThan(50));
     expect(sound.panner.panningModel, 'HRTF');
 

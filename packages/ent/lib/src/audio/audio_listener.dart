@@ -9,7 +9,7 @@ final _audioListenerUp = Vector3();
 
 /// The class represents a virtual listener of the all positional and non-positional audio effects in the scene. An
 /// application usually creates a single listener. It is a mandatory constructor parameter for audios entities like
-/// [Audio] and [PositionalAudio].
+/// [Sound] and [PositionalSound].
 ///
 /// In most cases, the listener object is a child of the camera. So the 3D transformation of the camera
 /// represents the 3D transformation of the listener.
@@ -23,13 +23,13 @@ class AudioListener extends Object3D {
   }
 
   /// The native audio context.
-  final WebAudioContext context;
+  final AudioContext context;
 
   /// The gain node used for volume control.
-  late final WebAudioGainNode gain;
+  late final GainNode gain;
 
   /// An optional filter. Defined via [setFilter].
-  WebAudioNode? filter;
+  AudioNode? filter;
 
   /// Time delta values required for `linearRampToValueAtTime()` usage.
   double timeDelta = 0;
@@ -41,7 +41,7 @@ class AudioListener extends Object3D {
   /// Returns the listener's input node.
   ///
   /// This method is used by other audio nodes to connect to this listener.
-  WebAudioNode getInput() {
+  AudioNode getInput() {
     return gain;
   }
 
@@ -60,12 +60,12 @@ class AudioListener extends Object3D {
   }
 
   /// Returns the current set filter.
-  WebAudioNode? getFilter() {
+  AudioNode? getFilter() {
     return filter;
   }
 
   /// Sets the given filter to this listener.
-  AudioListener setFilter(WebAudioNode value) {
+  AudioListener setFilter(AudioNode value) {
     final filter = this.filter;
 
     if (filter != null) {
@@ -156,7 +156,7 @@ class AudioListener extends Object3D {
   void operator []=(String key, Object? value) {
     switch (key) {
       case 'filter':
-        filter = value as WebAudioNode?;
+        filter = value as AudioNode?;
       case 'timeDelta':
         timeDelta = _jsDouble(value);
       default:

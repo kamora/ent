@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:ent/ent.dart';
 
+import '../audio/fake_web_audio.dart';
 import '../support/library.g.dart';
 
 class _Point extends Vector3 {
@@ -216,6 +217,21 @@ void main() {
   group('E-ARGS', () {
     test('a constructor given only some of its element arguments throws', () {
       expect(() => Matrix4(1), throwsA(isA<TypeError>()));
+    });
+  });
+
+  group('E-SOUND', () {
+    tearDown(() => AudioContext.setContext(null));
+
+    test('sounds are Sound and PositionalSound, and the context is a Web Audio AudioContext', () {
+      final context = FakeContext();
+      AudioContext.setContext(context);
+      final listener = AudioListener();
+
+      expect(Sound(listener).type, 'Sound');
+      expect(PositionalSound(listener), isA<Sound>());
+      expect(AudioContext.getContext(), same(context));
+      expect(listener.context, isA<AudioContext>());
     });
   });
 }

@@ -12,10 +12,10 @@ final _positionalAudioOrientation = Vector3();
 /// final listener = AudioListener();
 /// camera.add(listener);
 ///
-/// // create the PositionalAudio object (passing in the listener)
-/// final sound = PositionalAudio(listener);
+/// // create the PositionalSound object (passing in the listener)
+/// final sound = PositionalSound(listener);
 ///
-/// // load a sound and set it as the PositionalAudio object's buffer
+/// // load a sound and set it as the PositionalSound object's buffer
 /// final audioLoader = AudioLoader();
 /// audioLoader.load('sounds/song.ogg', (buffer) {
 /// 	sound.setBuffer(buffer);
@@ -32,19 +32,19 @@ final _positionalAudioOrientation = Vector3();
 /// // finally add the sound to the mesh
 /// mesh.add(sound);
 /// ```
-class PositionalAudio extends Audio {
+class PositionalSound extends Sound {
   /// Constructs a positional audio for the global audio [listener].
-  PositionalAudio(super.listener) {
+  PositionalSound(super.listener) {
     panner = context.createPanner();
     panner.panningModel = 'HRTF';
     panner.connect(gain);
   }
 
   /// The panner node represents the location, direction, and behavior of an audio source in 3D space.
-  late final WebAudioPannerNode panner;
+  late final PannerNode panner;
 
   @override
-  PositionalAudio connect() {
+  PositionalSound connect() {
     super.connect();
 
     panner.connect(gain);
@@ -53,7 +53,7 @@ class PositionalAudio extends Audio {
   }
 
   @override
-  PositionalAudio disconnect() {
+  PositionalSound disconnect() {
     super.disconnect();
 
     panner.disconnect(gain);
@@ -62,7 +62,7 @@ class PositionalAudio extends Audio {
   }
 
   @override
-  WebAudioNode getOutput() {
+  AudioNode getOutput() {
     return panner;
   }
 
@@ -73,7 +73,7 @@ class PositionalAudio extends Audio {
 
   /// Defines the reference distance for reducing volume as the audio source moves further from the listener
   /// – i.e. the distance at which the volume reduction starts taking effect.
-  PositionalAudio setRefDistance(double value) {
+  PositionalSound setRefDistance(double value) {
     panner.refDistance = value;
 
     return this;
@@ -85,7 +85,7 @@ class PositionalAudio extends Audio {
   }
 
   /// Defines how quickly the volume is reduced as the source moves away from the listener.
-  PositionalAudio setRolloffFactor(double value) {
+  PositionalSound setRolloffFactor(double value) {
     panner.rolloffFactor = value;
 
     return this;
@@ -100,7 +100,7 @@ class PositionalAudio extends Audio {
   /// listener: `'linear'`, `'inverse'` or `'exponential'`.
   ///
   /// Read [the spec](https://www.w3.org/TR/webaudio-1.1/#enumdef-distancemodeltype) for more details.
-  PositionalAudio setDistanceModel(String value) {
+  PositionalSound setDistanceModel(String value) {
     panner.distanceModel = value;
 
     return this;
@@ -115,7 +115,7 @@ class PositionalAudio extends Audio {
   /// reduced any further.
   ///
   /// This value is used only by the `linear` distance model.
-  PositionalAudio setMaxDistance(double value) {
+  PositionalSound setMaxDistance(double value) {
     panner.maxDistance = value;
 
     return this;
@@ -127,7 +127,7 @@ class PositionalAudio extends Audio {
   /// [coneOuterAngle]: an angle, in degrees, of a cone outside of which the volume will be reduced by a
   /// constant value, defined by [coneOuterGain]: the amount of volume reduction outside the cone defined by
   /// [coneOuterAngle]. When set to `0`, no sound can be heard.
-  PositionalAudio setDirectionalCone(double coneInnerAngle, double coneOuterAngle, double coneOuterGain) {
+  PositionalSound setDirectionalCone(double coneInnerAngle, double coneOuterAngle, double coneOuterGain) {
     panner.coneInnerAngle = coneInnerAngle;
     panner.coneOuterAngle = coneOuterAngle;
     panner.coneOuterGain = coneOuterGain;
@@ -173,8 +173,8 @@ class PositionalAudio extends Audio {
 
   /// Returns a new positional audio for the same listener with copied values from this instance (E-CLONE).
   @override
-  PositionalAudio clone([bool recursive = true]) {
-    return PositionalAudio(listener)..copy(this, recursive);
+  PositionalSound clone([bool recursive = true]) {
+    return PositionalSound(listener)..copy(this, recursive);
   }
 
   @override

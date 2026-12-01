@@ -1,7 +1,7 @@
 # Audio
 
-`ent` has the reference's audio classes (`AudioListener`, `Audio`, `PositionalAudio`, `AudioAnalyser`) over a Web
-Audio surface (`lib/src/audio/audio_context.dart`) that a platform package implements and installs as
+`ent` has audio classes ported from the reference (`AudioListener`, `Sound`, `PositionalSound`, `AudioAnalyser`) over a
+Web Audio surface (`lib/src/audio/audio_context.dart`) that a platform package implements and installs as
 `AudioContext.platform`. This page compares the ways to implement it and records the choice: `ent_audio`, our own
 package on miniaudio (Kai, 2026-11-28).
 
@@ -68,7 +68,7 @@ Chrome's `OfflineAudioContext`.
    its parameter values).
 4. The panner and the listener: equal-power panning, the three distance models, the cone (done: 33 scenarios in
    `fixtures/audio/panner.json`, moving sources and listeners included, equal Chrome's rendering; ent's own
-   `AudioListener`, `Audio` and `PositionalAudio` play on it).
+   `AudioListener`, `Sound` and `PositionalSound` play on it).
 5. The analyser: captured samples, the specification's windowed FFT and smoothing (done: 12 scenarios in
    `fixtures/audio/analyser.json`, FFT sizes from 32 to 32768; `getByteFrequencyData` equals Chrome's byte for byte;
    ent's `AudioAnalyser` finds a tone in its bin).
@@ -151,7 +151,7 @@ that lets a listener tell front from back and up from down. It works best on hea
     node now follows that rule; sources flag silence as Chromium's do.
 - **Cost**: 8 moving sources take 1.1 s of one M1 core per 10 s of audio (equal power: 0.23 s), about 1.4 % per
   source; the FFT is a plain radix-2 one, with room to spare.
-- **Then** ent's `PositionalAudio` uses it; its CPU cost per sound is measured; a release.
+- **Then** ent's `PositionalSound` uses it; its CPU cost per sound is measured; a release.
 
 ## Limits
 

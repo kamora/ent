@@ -1,5 +1,5 @@
 // The reference unit tests of AudioListener, plus Dart tests of the source behaviour (the matrix-world code paths are
-// checked against the reference in audio_test.dart's scenario).
+// checked against the reference in sound_test.dart's scenario).
 
 import 'package:test/test.dart';
 import 'package:ent/ent.dart';

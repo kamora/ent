@@ -1,5 +1,5 @@
-// The reference unit tests of Audio, plus a scenario replaying the call log the reference audio classes produce on a
-// fake Web Audio context in Node (scenario_log.dart).
+// The reference unit tests of Audio (here Sound), plus a scenario replaying the call log the reference audio classes
+// produce on a fake Web Audio context in Node (scenario_log.dart).
 
 import 'package:test/test.dart';
 import 'package:ent/ent.dart';
@@ -9,7 +9,7 @@ import 'scenario_log.dart';
 
 void main() {
   group('Audios', () {
-    group('Audio', () {
+    group('Sound', () {
       late double now;
       final original = performanceNow;
 
@@ -30,22 +30,22 @@ void main() {
       // INHERITANCE
       test('Extending', () {
         final listener = AudioListener();
-        final Object object = Audio(listener);
-        expect(object is Object3D, true, reason: 'Audio extends from Object3D');
+        final Object object = Sound(listener);
+        expect(object is Object3D, true, reason: 'Sound extends from Object3D');
       });
 
       // INSTANCING
       test('Instancing', () {
         final listener = AudioListener();
-        final object = Audio(listener);
-        expect(object, isNotNull, reason: 'Can instantiate an Audio.');
+        final object = Sound(listener);
+        expect(object, isNotNull, reason: 'Can instantiate an Sound.');
       });
 
       // PROPERTIES
       test('type', () {
         final listener = AudioListener();
-        final object = Audio(listener);
-        expect(object.type == 'Audio', isTrue, reason: 'Audio.type should be Audio');
+        final object = Sound(listener);
+        expect(object.type == 'Sound', isTrue, reason: 'Sound.type should be Sound');
       });
 
       // Dart tests of the source behaviour
@@ -54,7 +54,7 @@ void main() {
         final ctx = AudioContext.getContext() as FakeContext;
         final listener = AudioListener();
         listener.setMasterVolume(0.5);
-        final audio = Audio(listener);
+        final audio = Sound(listener);
         audio.setBuffer(FakeBuffer(10));
         audio.setPlaybackRate(2);
         audio.setDetune(100);
@@ -82,7 +82,7 @@ void main() {
         now = 1250;
         listener.updateMatrixWorld();
         audioLog.add('timeDelta ${js(listener.timeDelta)}');
-        final p = PositionalAudio(listener);
+        final p = PositionalSound(listener);
         p.updateMatrixWorld();
         p.setNodeSource(FakeNode('osc1'));
         p.position.set(4, 5, 6);
@@ -113,7 +113,7 @@ void main() {
         listener2.position.set(7, 8, 9);
         now = 1300;
         listener2.updateMatrixWorld();
-        final p2 = PositionalAudio(listener2);
+        final p2 = PositionalSound(listener2);
         p2.setNodeSource(FakeNode('osc2'));
         p2.updateMatrixWorld();
 
@@ -121,7 +121,7 @@ void main() {
       });
 
       test('setNodeSource setMediaElementSource setMediaStreamSource sourceType hasPlaybackControl', () {
-        final audio = Audio(AudioListener());
+        final audio = Sound(AudioListener());
         expect([audio.sourceType, audio.hasPlaybackControl], ['empty', true]);
         audio.setMediaElementSource(Object());
         expect(
@@ -135,11 +135,11 @@ void main() {
         expect(audio.setPlaybackRate(2), isNull);
         expect(audio.setLoop(true), isNull);
         expect(audio.getLoop(), isFalse);
-        expect(audioLog.where((l) => l == 'warn ENT.Audio: this Audio has no playback control.').length, 5);
+        expect(audioLog.where((l) => l == 'warn ENT.Sound: this Sound has no playback control.').length, 5);
       });
 
       test('autoplay onEnded getVolume setVolume getPlaybackRate getDetune', () {
-        final audio = Audio(AudioListener())..autoplay = true;
+        final audio = Sound(AudioListener())..autoplay = true;
         audio.setBuffer(FakeBuffer(3));
         expect(audio.isPlaying, isTrue, reason: 'autoplay starts on setBuffer');
         audio.onEnded();
@@ -153,7 +153,7 @@ void main() {
       });
 
       test('setLoopStart setLoopEnd', () {
-        final audio = Audio(AudioListener())
+        final audio = Sound(AudioListener())
           ..setLoopStart(1)
           ..setLoopEnd(2)
           ..setBuffer(FakeBuffer(3));

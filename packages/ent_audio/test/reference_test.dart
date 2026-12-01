@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:ent/ent.dart';
 import 'package:ent_audio/ent_audio.dart';
 import 'package:test/test.dart';
 
@@ -33,7 +34,7 @@ Future<(List<Float32List>, Set<String>, List<double>, Spectra)> run(
   final context = NativeAudioContext.offline(sampleRate: rate, channels: doc['channels'] as int);
 
   double time(Object? frames) => (frames as num) / rate;
-  final buffers = <String, AudioData>{};
+  final buffers = <String, AudioBuffer>{};
   final nodes = <String, AudioNode>{};
   final ended = <String>{};
   final values = <double>[];
@@ -43,7 +44,7 @@ Future<(List<Float32List>, Set<String>, List<double>, Spectra)> run(
     final b = value as Map<String, dynamic>;
     final buffer = context.createBuffer(b['channels'] as int, b['length'] as int, b['rate'] as int);
 
-    for (var c = 0; c < buffer.channels; c++) {
+    for (var c = 0; c < buffer.numberOfChannels; c++) {
       final data = buffer.getChannelData(c);
 
       for (var i = 0; i < buffer.length; i++) {
@@ -58,26 +59,26 @@ Future<(List<Float32List>, Set<String>, List<double>, Spectra)> run(
 
   AudioParam param(Object? node, Object? name) {
     return switch ((node, name)) {
-      (AudioPanner node, 'positionX') => node.positionX,
-      (AudioPanner node, 'positionY') => node.positionY,
-      (AudioPanner node, 'positionZ') => node.positionZ,
-      (AudioPanner node, 'orientationX') => node.orientationX,
-      (AudioPanner node, 'orientationY') => node.orientationY,
-      (AudioPanner node, 'orientationZ') => node.orientationZ,
-      (NativeAudioListener node, 'positionX') => node.positionX,
-      (NativeAudioListener node, 'positionY') => node.positionY,
-      (NativeAudioListener node, 'positionZ') => node.positionZ,
-      (NativeAudioListener node, 'forwardX') => node.forwardX,
-      (NativeAudioListener node, 'forwardY') => node.forwardY,
-      (NativeAudioListener node, 'forwardZ') => node.forwardZ,
-      (NativeAudioListener node, 'upX') => node.upX,
-      (NativeAudioListener node, 'upY') => node.upY,
-      (NativeAudioListener node, 'upZ') => node.upZ,
-      (AudioGain node, 'gain') => node.gain,
-      (AudioBufferSource node, 'playbackRate') => node.playbackRate,
-      (AudioBufferSource node, 'detune') => node.detune,
+      (PannerNode node, 'positionX') => node.positionX,
+      (PannerNode node, 'positionY') => node.positionY,
+      (PannerNode node, 'positionZ') => node.positionZ,
+      (PannerNode node, 'orientationX') => node.orientationX,
+      (PannerNode node, 'orientationY') => node.orientationY,
+      (PannerNode node, 'orientationZ') => node.orientationZ,
+      (AudioContextListener node, 'positionX') => node.positionX,
+      (AudioContextListener node, 'positionY') => node.positionY,
+      (AudioContextListener node, 'positionZ') => node.positionZ,
+      (AudioContextListener node, 'forwardX') => node.forwardX,
+      (AudioContextListener node, 'forwardY') => node.forwardY,
+      (AudioContextListener node, 'forwardZ') => node.forwardZ,
+      (AudioContextListener node, 'upX') => node.upX,
+      (AudioContextListener node, 'upY') => node.upY,
+      (AudioContextListener node, 'upZ') => node.upZ,
+      (GainNode node, 'gain') => node.gain,
+      (AudioBufferSourceNode node, 'playbackRate') => node.playbackRate,
+      (AudioBufferSourceNode node, 'detune') => node.detune,
       _ => throw ArgumentError('no parameter $name'),
-    };
+    }!;
   }
 
   final channels = <Float32List>[for (var c = 0; c < context.channels; c++) Float32List(scenario['frames'] as int)];
@@ -102,7 +103,7 @@ Future<(List<Float32List>, Set<String>, List<double>, Spectra)> run(
     final name = op[1] as String;
     final args = op.sublist(2);
     final Object? node = name == 'listener' ? context.listener : nodes[name];
-    final source = node is AudioBufferSource ? node : null;
+    final source = node is AudioBufferSourceNode ? node : null;
 
     switch (op[0]) {
       case 'source':
@@ -121,7 +122,7 @@ Future<(List<Float32List>, Set<String>, List<double>, Spectra)> run(
       case 'analyser':
         nodes[name] = context.createAnalyser();
       case 'analyse':
-        final analyser = node! as AudioAnalyserNode;
+        final analyser = node! as AnalyserNode;
         final bytes = Uint8List(analyser.frequencyBinCount);
         final decibels = Float32List(analyser.frequencyBinCount);
 
@@ -131,7 +132,7 @@ Future<(List<Float32List>, Set<String>, List<double>, Spectra)> run(
         spectra.bytes.addAll(bytes);
         spectra.decibels.addAll(decibels);
         spectra.bins.add(analyser.frequencyBinCount);
-      case 'attr' when node is AudioAnalyserNode:
+      case 'attr' when node is AnalyserNode:
         final value = args[1] as num;
 
         switch (args[0]) {
@@ -145,7 +146,7 @@ Future<(List<Float32List>, Set<String>, List<double>, Spectra)> run(
             node.maxDecibels = value.toDouble();
         }
       case 'attr':
-        final panner = node! as AudioPanner;
+        final panner = node! as PannerNode;
         final value = args[1];
 
         switch (args[0]) {

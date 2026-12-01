@@ -22,14 +22,14 @@ void main() {
       // STATIC
       test('getContext', () {
         final context = AudioContext.getContext();
-        expect(context, isA<WebAudioContext>(), reason: 'AudioContext.getContext creates a context.');
+        expect(context, isA<AudioContext>(), reason: 'AudioContext.getContext creates a context.');
         expect(AudioContext.getContext(), same(context), reason: 'created once');
       });
 
       test('setContext', () {
         AudioContext.setContext(FakeContext());
         final context = AudioContext.getContext();
-        expect(context, isA<WebAudioContext>(), reason: 'AudioContext.setContext updates the context.');
+        expect(context, isA<AudioContext>(), reason: 'AudioContext.setContext updates the context.');
       });
 
       // Dart tests of the source behaviour

@@ -1,4 +1,4 @@
-// A tone panned from left to right and back, made in code and played on the output device: ent's Audio classes
+// A tone panned from left to right and back, made in code and played on the output device: ent's Sound classes
 // through NativeAudioContext.
 
 import 'dart:math' as math;
@@ -19,7 +19,7 @@ Future<void> main() async {
   }
 
   final holder = Object3D();
-  final sound = PositionalAudio(listener)
+  final sound = PositionalSound(listener)
     ..setBuffer(buffer)
     ..setLoop(true)
     ..setRefDistance(2);

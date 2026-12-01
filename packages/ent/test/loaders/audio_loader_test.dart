@@ -6,7 +6,7 @@ import 'package:ent/ent.dart';
 import 'support.dart';
 
 /// A context that decodes by echoing the byte count, or fails for empty data.
-class _DecodingContext implements WebAudioContext, WebAudioDecodingContext {
+class _DecodingContext implements AudioContext, AudioDecodingContext {
   final List<int> decoded = [];
 
   @override
@@ -24,7 +24,7 @@ class _DecodingContext implements WebAudioContext, WebAudioDecodingContext {
 }
 
 /// A context without decodeAudioData.
-class _PlainContext implements WebAudioContext {
+class _PlainContext implements AudioContext {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

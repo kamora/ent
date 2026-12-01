@@ -1,5 +1,5 @@
-// The reference unit tests of PositionalAudio, plus Dart tests of the source behaviour (the matrix-world code paths are
-// checked against the reference in audio_test.dart's scenario).
+// The reference unit tests of PositionalAudio (here PositionalSound), plus Dart tests of the source behaviour (the
+// matrix-world code paths are checked against the reference in sound_test.dart's scenario).
 
 import 'package:test/test.dart';
 import 'package:ent/ent.dart';
@@ -8,7 +8,7 @@ import 'fake_web_audio.dart';
 
 void main() {
   group('Audios', () {
-    group('PositionalAudio', () {
+    group('PositionalSound', () {
       setUp(() {
         resetAudioLog();
         AudioContext.setContext(FakeContext());
@@ -22,21 +22,21 @@ void main() {
       // INHERITANCE
       test('Extending', () {
         final listener = AudioListener();
-        final Object object = PositionalAudio(listener);
-        expect(object is Audio, true, reason: 'PositionalAudio extends from Audio');
+        final Object object = PositionalSound(listener);
+        expect(object is Sound, true, reason: 'PositionalSound extends from Sound');
       });
 
       // INSTANCING
       test('Instancing', () {
         final listener = AudioListener();
-        final object = PositionalAudio(listener);
-        expect(object, isNotNull, reason: 'Can instantiate a PositionalAudio.');
+        final object = PositionalSound(listener);
+        expect(object, isNotNull, reason: 'Can instantiate a PositionalSound.');
       });
 
       // Dart tests of the source behaviour
 
       test('panner getOutput connect disconnect', () {
-        final object = PositionalAudio(AudioListener());
+        final object = PositionalSound(AudioListener());
         expect(object.panner.panningModel, 'HRTF');
         expect(object.getOutput(), same(object.panner));
         object.setNodeSource(FakeNode('osc'));
@@ -54,7 +54,7 @@ void main() {
 
       test('getRefDistance setRefDistance getRolloffFactor setRolloffFactor getDistanceModel setDistanceModel '
           'getMaxDistance setMaxDistance setDirectionalCone', () {
-        final object = PositionalAudio(AudioListener())
+        final object = PositionalSound(AudioListener())
           ..setRefDistance(20)
           ..setRolloffFactor(2)
           ..setDistanceModel('exponential')
@@ -71,16 +71,16 @@ void main() {
       });
 
       test('updateMatrixWorld skips a stopped buffer source', () {
-        final object = PositionalAudio(AudioListener())..setBuffer(FakeBuffer(1));
+        final object = PositionalSound(AudioListener())..setBuffer(FakeBuffer(1));
         final before = audioLog.length;
         object.updateMatrixWorld();
         expect(audioLog.length, before);
       });
 
       test('clone', () {
-        final object = PositionalAudio(AudioListener())..setBuffer(FakeBuffer(1));
+        final object = PositionalSound(AudioListener())..setBuffer(FakeBuffer(1));
         final clone = object.clone();
-        expect(clone, isA<PositionalAudio>());
+        expect(clone, isA<PositionalSound>());
         expect(clone.buffer, same(object.buffer));
       });
     });

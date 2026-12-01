@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:ent_audio/ent_audio.dart';
+import 'package:ent_audio/src/buffer.dart';
 import 'package:test/test.dart';
 
 /// A 16-bit PCM WAV file holding [samples], interleaved over [channels].
@@ -37,9 +37,9 @@ void main() {
 
   test('decodes 16-bit samples exactly at the file rate', () {
     final samples = [0, 16384, -16384, 32767, -32768, 1, -1, 1000];
-    final buffer = AudioData.decode(wav(samples, channels: 2, rate: 44100));
+    final buffer = NativeBuffer.decode(wav(samples, channels: 2, rate: 44100));
 
-    expect(buffer.channels, 2);
+    expect(buffer.numberOfChannels, 2);
     expect(buffer.sampleRate, 44100);
     expect(buffer.length, 4);
     expect(buffer.duration, 4 / 44100);
@@ -48,14 +48,14 @@ void main() {
   });
 
   test('converts to the asked rate and keeps the channels', () {
-    final buffer = AudioData.decode(wav(List.filled(24000, 8192)), 48000);
+    final buffer = NativeBuffer.decode(wav(List.filled(24000, 8192)), 48000);
 
-    expect(buffer.channels, 1);
+    expect(buffer.numberOfChannels, 1);
     expect(buffer.sampleRate, 48000);
     expect(buffer.length, 24000);
     expect(buffer.duration, 0.5);
 
-    final low = AudioData.decode(wav(List.filled(24000, 8192)), 24000);
+    final low = NativeBuffer.decode(wav(List.filled(24000, 8192)), 24000);
 
     expect(low.length, 12000);
     // Chrome's sinc resampler passes a constant a little below its level; decode_test.dart compares it exactly.
@@ -63,6 +63,6 @@ void main() {
   });
 
   test('throws on data that is not audio', () {
-    expect(() => AudioData.decode(Uint8List.fromList(List.filled(64, 7))), throwsFormatException);
+    expect(() => NativeBuffer.decode(Uint8List.fromList(List.filled(64, 7))), throwsFormatException);
   });
 }

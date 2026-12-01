@@ -7,10 +7,10 @@ part of '../../ent.dart';
 /// final listener = AudioListener();
 /// camera.add(listener);
 ///
-/// // create an Audio source
-/// final sound = Audio(listener);
+/// // create a Sound source
+/// final sound = Sound(listener);
 ///
-/// // load a sound and set it as the Audio object's buffer
+/// // load a sound and set it as the Sound object's buffer
 /// final audioLoader = AudioLoader();
 /// audioLoader.load('sounds/ambient.ogg', (buffer) {
 /// 	sound.setBuffer(buffer);
@@ -28,7 +28,7 @@ part of '../../ent.dart';
 class AudioAnalyser {
   /// Constructs a new audio analyzer for [audio]. [fftSize] (default `2048`) is the window size in samples
   /// that is used when performing a Fast Fourier Transform (FFT) to get frequency domain data.
-  AudioAnalyser(Audio audio, [int fftSize = 2048]) : analyser = audio.context.createAnalyser() {
+  AudioAnalyser(Sound audio, [int fftSize = 2048]) : analyser = audio.context.createAnalyser() {
     analyser.fftSize = fftSize;
 
     data = Uint8List(analyser.frequencyBinCount);
@@ -37,7 +37,7 @@ class AudioAnalyser {
   }
 
   /// The analyser node.
-  final WebAudioAnalyserNode analyser;
+  final AnalyserNode analyser;
 
   /// Holds the analyzed data.
   late Uint8List data;

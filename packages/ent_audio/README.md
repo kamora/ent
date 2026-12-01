@@ -1,13 +1,13 @@
 # ent_audio
 
-The audio backend of Ent Engine: it plays the engine's `AudioListener`, `Audio`, `PositionalAudio` and
+The audio backend of Ent Engine: it plays the engine's `AudioListener`, `Sound`, `PositionalSound` and
 `AudioAnalyser` on the device's sound output. It is a Web Audio graph in C (buffer sources, gains with parameter
 automation, equal-power panners with distance and cone gains, analysers) on [miniaudio], which plays the device and
 decodes sound files. The C is compiled into the app by the package's build hook; there is nothing to install.
 
 The graph follows Chrome's Web Audio implementation, and its tests compare it with Chrome: the same graphs rendered by
 Chrome's `OfflineAudioContext` and by this package are equal sample for sample, but for HRTF panning, whose FFTs
-round differently (120 dB and more below the signal). `PositionalAudio` pans by HRTF, from Chromium's measured head
+round differently (120 dB and more below the signal). `PositionalSound` pans by HRTF, from Chromium's measured head
 responses, so a sound can be heard in front, behind, above or below; it is clearest on headphones.
 
 ## Use
@@ -24,12 +24,12 @@ void main() {
   final listener = AudioListener();
   camera.add(listener);
 
-  final sound = PositionalAudio(listener);
+  final sound = PositionalSound(listener);
   mesh.add(sound);
 
   AudioLoader().load('sounds/hit.wav', (buffer) {
     sound
-      ..setBuffer(buffer as WebAudioBuffer)
+      ..setBuffer(buffer as AudioBuffer)
       ..setRefDistance(20)
       ..play();
   });
@@ -37,8 +37,9 @@ void main() {
 ```
 
 `NativeAudioContext()` opens the default output device in stereo at its own rate and plays until `close()`.
-`NativeAudioContext.offline()` renders on demand with `render()`, for tests. `AudioData` holds decoded sound:
-`AudioLoader` decodes WAV, FLAC and MP3 through it, at the context's rate.
+`NativeAudioContext.offline()` renders on demand with `render()`, for tests. `createBuffer()` and
+`decodeAudioData()` give Web Audio `AudioBuffer`s; `AudioLoader` decodes WAV, FLAC and MP3 through the context, at
+its rate. The context's `create…()` calls return `ent`'s Web Audio interfaces (`GainNode`, `PannerNode`, …).
 
 ## Platforms
 

@@ -11,7 +11,7 @@ import 'buffer.dart';
 ///
 /// [NativeAudioContext.new] plays on the default output device; [NativeAudioContext.offline] renders on demand with
 /// [render] instead.
-final class NativeAudioContext implements WebAudioContext, WebAudioDecodingContext, Finalizable {
+final class NativeAudioContext implements AudioContext, AudioDecodingContext, Finalizable {
   /// A context playing in stereo on the default output device, at the device's rate, until [close]. Throws a
   /// [StateError] when there is no device to play on.
   ///
@@ -42,8 +42,8 @@ final class NativeAudioContext implements WebAudioContext, WebAudioDecodingConte
 
     sampleRate = native.contextRate(pointer);
     channels = native.contextChannels(pointer);
-    destination = AudioNode._(this, native.contextDestination(pointer), held: false);
-    listener = NativeAudioListener._(AudioNode._(this, native.contextListener(pointer), held: false));
+    destination = NativeNode._(this, native.contextDestination(pointer), held: false);
+    listener = NativeListener._(NativeNode._(this, native.contextListener(pointer), held: false));
   }
 
   /// Makes ent's audio classes play through ent_audio: the first [AudioListener] creates a playing
@@ -72,7 +72,7 @@ final class NativeAudioContext implements WebAudioContext, WebAudioDecodingConte
   late final NativeCallable<Void Function(Int32)> _ended;
 
   /// The sources started and not ended yet, by id: held here so that they play to their end.
-  final Map<int, AudioBufferSource> _playing = {};
+  final Map<int, NativeBufferSource> _playing = {};
 
   bool _closed = false;
 
@@ -83,47 +83,47 @@ final class NativeAudioContext implements WebAudioContext, WebAudioDecodingConte
   double get currentTime => native.contextTime(pointer);
 
   @override
-  late final NativeAudioListener listener;
+  late final AudioContextListener listener;
 
   /// A silent buffer, as Web Audio's `createBuffer`.
-  AudioData createBuffer(int channels, int length, int sampleRate) {
-    return AudioData(channels, length, sampleRate);
+  AudioBuffer createBuffer(int channels, int length, int sampleRate) {
+    return NativeBuffer(channels, length, sampleRate);
   }
 
   @override
-  AudioBufferSource createBufferSource() {
-    return AudioBufferSource._(this);
+  AudioBufferSourceNode createBufferSource() {
+    return NativeBufferSource._(this);
   }
 
   @override
-  AudioGain createGain() {
-    return AudioGain._(this);
+  GainNode createGain() {
+    return NativeGain._(this);
   }
 
   @override
-  AudioPanner createPanner() {
-    return AudioPanner._(this);
+  PannerNode createPanner() {
+    return NativePanner._(this);
   }
 
   @override
-  AudioAnalyserNode createAnalyser() {
-    return AudioAnalyserNode._(this);
+  AnalyserNode createAnalyser() {
+    return NativeAnalyser._(this);
   }
 
   @override
-  WebAudioNode createMediaElementSource(Object mediaElement) {
+  AudioNode createMediaElementSource(Object mediaElement) {
     throw UnsupportedError('ENT.NativeAudioContext: there are no media elements outside a browser.');
   }
 
   @override
-  WebAudioNode createMediaStreamSource(Object mediaStream) {
+  AudioNode createMediaStreamSource(Object mediaStream) {
     throw UnsupportedError('ENT.NativeAudioContext: there are no media streams outside a browser.');
   }
 
   /// Decodes WAV, FLAC or MP3 [data] at the context's rate.
   @override
-  Future<AudioData> decodeAudioData(ByteBuffer data) async {
-    return AudioData.decode(data.asUint8List(), sampleRate);
+  Future<AudioBuffer> decodeAudioData(ByteBuffer data) async {
+    return NativeBuffer.decode(data.asUint8List(), sampleRate);
   }
 
   /// Renders the next [frames] frames, rounded up to whole quanta of 128, and returns each channel's first [frames].
@@ -169,8 +169,8 @@ final class NativeAudioContext implements WebAudioContext, WebAudioDecodingConte
 }
 
 /// A node of a [NativeAudioContext]'s graph.
-class AudioNode implements WebAudioNode, Finalizable {
-  AudioNode._(this.context, this.pointer, {bool held = true}) {
+class NativeNode implements AudioNode, Finalizable {
+  NativeNode._(this.context, this.pointer, {bool held = true}) {
     if (held) {
       _finalizer.attach(this, pointer.cast());
     }
@@ -185,25 +185,25 @@ class AudioNode implements WebAudioNode, Finalizable {
   final Pointer<native.Node> pointer;
 
   @override
-  void connect(WebAudioNode destination) {
-    if (destination is! AudioNode || destination.context != context) {
-      throw ArgumentError('ENT.AudioNode: the destination belongs to another context.');
+  void connect(AudioNode destination) {
+    if (destination is! NativeNode || destination.context != context) {
+      throw ArgumentError('ENT.NativeNode: the destination belongs to another context.');
     }
 
     if (native.nodeConnect(pointer, destination.pointer) != 0) {
-      throw StateError('ENT.AudioNode: out of memory.');
+      throw StateError('ENT.NativeNode: out of memory.');
     }
   }
 
   @override
-  void disconnect([WebAudioNode? destination]) {
+  void disconnect([AudioNode? destination]) {
     if (destination == null) {
       native.nodeDisconnect(pointer, nullptr);
       return;
     }
 
-    if (destination is! AudioNode || destination.context != context) {
-      throw ArgumentError('ENT.AudioNode: the destination belongs to another context.');
+    if (destination is! NativeNode || destination.context != context) {
+      throw ArgumentError('ENT.NativeNode: the destination belongs to another context.');
     }
 
     native.nodeDisconnect(pointer, destination.pointer);
@@ -211,10 +211,10 @@ class AudioNode implements WebAudioNode, Finalizable {
 }
 
 /// A parameter of a node.
-class AudioParam implements WebAudioParam {
-  AudioParam._(this._node, this._index);
+class NativeParam implements AudioParam {
+  NativeParam._(this._node, this._index);
 
-  final AudioNode _node;
+  final NativeNode _node;
   final int _index;
 
   @override
@@ -230,7 +230,7 @@ class AudioParam implements WebAudioParam {
   @override
   void setTargetAtTime(double target, double startTime, double timeConstant) {
     if (startTime < 0 || timeConstant < 0) {
-      throw RangeError('ENT.AudioParam: setTargetAtTime() takes no negative time.');
+      throw RangeError('ENT.NativeParam: setTargetAtTime() takes no negative time.');
     }
 
     _check(native.paramTarget(_node.pointer, _index, target, startTime, timeConstant));
@@ -240,7 +240,7 @@ class AudioParam implements WebAudioParam {
   @override
   void linearRampToValueAtTime(double value, double endTime) {
     if (endTime < 0) {
-      throw RangeError('ENT.AudioParam: linearRampToValueAtTime() takes no negative time.');
+      throw RangeError('ENT.NativeParam: linearRampToValueAtTime() takes no negative time.');
     }
 
     _check(native.paramRamp(_node.pointer, _index, value, endTime));
@@ -253,63 +253,63 @@ class AudioParam implements WebAudioParam {
 
   void _check(int result) {
     if (result != 0) {
-      throw StateError('ENT.AudioParam: out of memory.');
+      throw StateError('ENT.NativeParam: out of memory.');
     }
   }
 }
 
 /// A Web Audio `GainNode`.
-class AudioGain extends AudioNode implements WebAudioGainNode {
-  AudioGain._(NativeAudioContext context) : super._(context, native.gainCreate(context.pointer)) {
-    gain = AudioParam._(this, 0);
+class NativeGain extends NativeNode implements GainNode {
+  NativeGain._(NativeAudioContext context) : super._(context, native.gainCreate(context.pointer)) {
+    gain = NativeParam._(this, 0);
   }
 
   @override
-  late final AudioParam gain;
+  late final NativeParam gain;
 }
 
 /// A Web Audio `AudioBufferSourceNode`.
-class AudioBufferSource extends AudioNode implements WebAudioBufferSourceNode {
-  AudioBufferSource._(NativeAudioContext context) : super._(context, native.sourceCreate(context.pointer)) {
-    playbackRate = AudioParam._(this, 0);
-    detune = AudioParam._(this, 1);
+class NativeBufferSource extends NativeNode implements AudioBufferSourceNode {
+  NativeBufferSource._(NativeAudioContext context) : super._(context, native.sourceCreate(context.pointer)) {
+    playbackRate = NativeParam._(this, 0);
+    detune = NativeParam._(this, 1);
   }
 
   @override
-  late final AudioParam playbackRate;
+  late final NativeParam playbackRate;
 
   @override
-  late final AudioParam detune;
+  late final NativeParam detune;
 
   @override
   void Function()? onended;
 
-  AudioData? _buffer;
+  NativeBuffer? _buffer;
   bool _loop = false;
   double _loopStart = 0;
   double _loopEnd = 0;
   bool _started = false;
 
   @override
-  AudioData? get buffer => _buffer;
+  NativeBuffer? get buffer => _buffer;
 
   /// Web Audio lets a source's buffer be set only once.
   @override
-  set buffer(WebAudioBuffer? value) {
+  set buffer(AudioBuffer? value) {
     if (value == null) {
       if (_buffer != null) {
-        throw StateError('ENT.AudioBufferSource: the buffer cannot be removed once set.');
+        throw StateError('ENT.NativeBufferSource: the buffer cannot be removed once set.');
       }
 
       return;
     }
 
-    if (value is! AudioData) {
-      throw ArgumentError('ENT.AudioBufferSource: the buffer is not an AudioData.');
+    if (value is! NativeBuffer) {
+      throw ArgumentError('ENT.NativeBufferSource: the buffer is not an NativeBuffer.');
     }
 
     if (_buffer != null) {
-      throw StateError('ENT.AudioBufferSource: the buffer can be set only once.');
+      throw StateError('ENT.NativeBufferSource: the buffer can be set only once.');
     }
 
     _buffer = value;
@@ -350,11 +350,11 @@ class AudioBufferSource extends AudioNode implements WebAudioBufferSourceNode {
   @override
   void start([double when = 0, double offset = 0, double? duration]) {
     if (_started) {
-      throw StateError('ENT.AudioBufferSource: start() can be called only once.');
+      throw StateError('ENT.NativeBufferSource: start() can be called only once.');
     }
 
     if (when < 0 || offset < 0 || (duration != null && duration < 0)) {
-      throw RangeError('ENT.AudioBufferSource: start() takes no negative time.');
+      throw RangeError('ENT.NativeBufferSource: start() takes no negative time.');
     }
 
     _started = true;
@@ -365,11 +365,11 @@ class AudioBufferSource extends AudioNode implements WebAudioBufferSourceNode {
   @override
   void stop([double? when]) {
     if (!_started) {
-      throw StateError('ENT.AudioBufferSource: stop() needs start() first.');
+      throw StateError('ENT.NativeBufferSource: stop() needs start() first.');
     }
 
     if (when != null && when < 0) {
-      throw RangeError('ENT.AudioBufferSource: stop() takes no negative time.');
+      throw RangeError('ENT.NativeBufferSource: stop() takes no negative time.');
     }
 
     native.sourceStop(pointer, when ?? 0);
@@ -377,44 +377,44 @@ class AudioBufferSource extends AudioNode implements WebAudioBufferSourceNode {
 }
 
 /// A Web Audio `AudioListener`: where the context's panners are heard from.
-class NativeAudioListener implements WebAudioListener {
-  NativeAudioListener._(AudioNode node)
-    : positionX = AudioParam._(node, 0),
-      positionY = AudioParam._(node, 1),
-      positionZ = AudioParam._(node, 2),
-      forwardX = AudioParam._(node, 3),
-      forwardY = AudioParam._(node, 4),
-      forwardZ = AudioParam._(node, 5),
-      upX = AudioParam._(node, 6),
-      upY = AudioParam._(node, 7),
-      upZ = AudioParam._(node, 8);
+class NativeListener implements AudioContextListener {
+  NativeListener._(NativeNode node)
+    : positionX = NativeParam._(node, 0),
+      positionY = NativeParam._(node, 1),
+      positionZ = NativeParam._(node, 2),
+      forwardX = NativeParam._(node, 3),
+      forwardY = NativeParam._(node, 4),
+      forwardZ = NativeParam._(node, 5),
+      upX = NativeParam._(node, 6),
+      upY = NativeParam._(node, 7),
+      upZ = NativeParam._(node, 8);
 
   @override
-  final AudioParam positionX;
+  final NativeParam positionX;
 
   @override
-  final AudioParam positionY;
+  final NativeParam positionY;
 
   @override
-  final AudioParam positionZ;
+  final NativeParam positionZ;
 
   @override
-  final AudioParam forwardX;
+  final NativeParam forwardX;
 
   @override
-  final AudioParam forwardY;
+  final NativeParam forwardY;
 
   @override
-  final AudioParam forwardZ;
+  final NativeParam forwardZ;
 
   @override
-  final AudioParam upX;
+  final NativeParam upX;
 
   @override
-  final AudioParam upY;
+  final NativeParam upY;
 
   @override
-  final AudioParam upZ;
+  final NativeParam upZ;
 
   /// Sets the position at the current time.
   @override
@@ -437,35 +437,35 @@ class NativeAudioListener implements WebAudioListener {
 }
 
 /// A Web Audio `PannerNode`, panning by equal power or, with [panningModel] `'HRTF'`, by measured head responses.
-class AudioPanner extends AudioNode implements WebAudioPannerNode {
-  AudioPanner._(NativeAudioContext context) : super._(context, native.pannerCreate(context.pointer)) {
-    positionX = AudioParam._(this, 0);
-    positionY = AudioParam._(this, 1);
-    positionZ = AudioParam._(this, 2);
-    orientationX = AudioParam._(this, 3);
-    orientationY = AudioParam._(this, 4);
-    orientationZ = AudioParam._(this, 5);
+class NativePanner extends NativeNode implements PannerNode {
+  NativePanner._(NativeAudioContext context) : super._(context, native.pannerCreate(context.pointer)) {
+    positionX = NativeParam._(this, 0);
+    positionY = NativeParam._(this, 1);
+    positionZ = NativeParam._(this, 2);
+    orientationX = NativeParam._(this, 3);
+    orientationY = NativeParam._(this, 4);
+    orientationZ = NativeParam._(this, 5);
   }
 
   static const _models = ['linear', 'inverse', 'exponential'];
 
   @override
-  late final AudioParam positionX;
+  late final NativeParam positionX;
 
   @override
-  late final AudioParam positionY;
+  late final NativeParam positionY;
 
   @override
-  late final AudioParam positionZ;
+  late final NativeParam positionZ;
 
   @override
-  late final AudioParam orientationX;
+  late final NativeParam orientationX;
 
   @override
-  late final AudioParam orientationY;
+  late final NativeParam orientationY;
 
   @override
-  late final AudioParam orientationZ;
+  late final NativeParam orientationZ;
 
   String _panningModel = 'equalpower';
   String _distanceModel = 'inverse';
@@ -490,7 +490,7 @@ class AudioPanner extends AudioNode implements WebAudioPannerNode {
     }
 
     if (native.pannerModel(pointer, value == 'HRTF' ? 1 : 0) != 0) {
-      throw StateError('ENT.AudioPanner: out of memory.');
+      throw StateError('ENT.NativePanner: out of memory.');
     }
 
     _panningModel = value;
@@ -515,7 +515,7 @@ class AudioPanner extends AudioNode implements WebAudioPannerNode {
   @override
   set refDistance(double value) {
     if (value < 0) {
-      throw RangeError('ENT.AudioPanner: refDistance cannot be negative.');
+      throw RangeError('ENT.NativePanner: refDistance cannot be negative.');
     }
 
     _refDistance = value;
@@ -528,7 +528,7 @@ class AudioPanner extends AudioNode implements WebAudioPannerNode {
   @override
   set maxDistance(double value) {
     if (value <= 0) {
-      throw RangeError('ENT.AudioPanner: maxDistance must be positive.');
+      throw RangeError('ENT.NativePanner: maxDistance must be positive.');
     }
 
     _maxDistance = value;
@@ -541,7 +541,7 @@ class AudioPanner extends AudioNode implements WebAudioPannerNode {
   @override
   set rolloffFactor(double value) {
     if (value < 0) {
-      throw RangeError('ENT.AudioPanner: rolloffFactor cannot be negative.');
+      throw RangeError('ENT.NativePanner: rolloffFactor cannot be negative.');
     }
 
     _rolloffFactor = value;
@@ -572,7 +572,7 @@ class AudioPanner extends AudioNode implements WebAudioPannerNode {
   @override
   set coneOuterGain(double value) {
     if (value < 0 || value > 1) {
-      throw StateError('ENT.AudioPanner: coneOuterGain must be between 0 and 1.');
+      throw StateError('ENT.NativePanner: coneOuterGain must be between 0 and 1.');
     }
 
     _coneOuterGain = value;
@@ -610,8 +610,8 @@ class AudioPanner extends AudioNode implements WebAudioPannerNode {
 }
 
 /// A Web Audio `AnalyserNode`: passes its input through and analyses its frequencies.
-class AudioAnalyserNode extends AudioNode implements WebAudioAnalyserNode {
-  AudioAnalyserNode._(NativeAudioContext context) : super._(context, native.analyserCreate(context.pointer));
+class NativeAnalyser extends NativeNode implements AnalyserNode {
+  NativeAnalyser._(NativeAudioContext context) : super._(context, native.analyserCreate(context.pointer));
 
   int _fftSize = 2048;
   double _smoothingTimeConstant = 0.8;
@@ -625,7 +625,7 @@ class AudioAnalyserNode extends AudioNode implements WebAudioAnalyserNode {
   @override
   set fftSize(int value) {
     if (value < 32 || value > 32768 || value & (value - 1) != 0) {
-      throw RangeError('ENT.AudioAnalyserNode: fftSize must be a power of two from 32 to 32768.');
+      throw RangeError('ENT.NativeAnalyser: fftSize must be a power of two from 32 to 32768.');
     }
 
     _check(native.analyserSize(pointer, value));
@@ -636,33 +636,39 @@ class AudioAnalyserNode extends AudioNode implements WebAudioAnalyserNode {
   int get frequencyBinCount => _fftSize ~/ 2;
 
   /// How much of the previous analysis each new one keeps, from 0 to 1.
+  @override
   double get smoothingTimeConstant => _smoothingTimeConstant;
 
+  @override
   set smoothingTimeConstant(double value) {
     if (value < 0 || value > 1) {
-      throw RangeError('ENT.AudioAnalyserNode: smoothingTimeConstant must be between 0 and 1.');
+      throw RangeError('ENT.NativeAnalyser: smoothingTimeConstant must be between 0 and 1.');
     }
 
     _smoothingTimeConstant = value;
   }
 
   /// The decibels that [getByteFrequencyData] maps to 0.
+  @override
   double get minDecibels => _minDecibels;
 
+  @override
   set minDecibels(double value) {
     if (value >= _maxDecibels) {
-      throw RangeError('ENT.AudioAnalyserNode: minDecibels must be below maxDecibels.');
+      throw RangeError('ENT.NativeAnalyser: minDecibels must be below maxDecibels.');
     }
 
     _minDecibels = value;
   }
 
   /// The decibels that [getByteFrequencyData] maps to 255.
+  @override
   double get maxDecibels => _maxDecibels;
 
+  @override
   set maxDecibels(double value) {
     if (value <= _minDecibels) {
-      throw RangeError('ENT.AudioAnalyserNode: maxDecibels must be above minDecibels.');
+      throw RangeError('ENT.NativeAnalyser: maxDecibels must be above minDecibels.');
     }
 
     _maxDecibels = value;
@@ -680,6 +686,7 @@ class AudioAnalyserNode extends AudioNode implements WebAudioAnalyserNode {
   }
 
   /// Copies the magnitude of each frequency in decibels into [array].
+  @override
   void getFloatFrequencyData(Float32List array) {
     using((arena) {
       final out = arena<Float>(array.length);
@@ -691,7 +698,7 @@ class AudioAnalyserNode extends AudioNode implements WebAudioAnalyserNode {
 
   void _check(int result) {
     if (result != 0) {
-      throw StateError('ENT.AudioAnalyserNode: out of memory.');
+      throw StateError('ENT.NativeAnalyser: out of memory.');
     }
   }
 }

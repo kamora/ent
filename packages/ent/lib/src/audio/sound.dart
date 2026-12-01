@@ -3,7 +3,7 @@ part of '../../ent.dart';
 /// Represents a non-positional ( global ) audio object.
 ///
 /// This and related audio modules make use of the [Web Audio API](https://www.w3.org/TR/webaudio-1.1/),
-/// reached through the [WebAudioContext] a platform package supplies (E-PLATFORM).
+/// reached through the [AudioContext] a platform package supplies (E-PLATFORM).
 ///
 /// ```dart
 /// // create an AudioListener and add it to the camera
@@ -11,9 +11,9 @@ part of '../../ent.dart';
 /// camera.add(listener);
 ///
 /// // create a global audio source
-/// final sound = Audio(listener);
+/// final sound = Sound(listener);
 ///
-/// // load a sound and set it as the Audio object's buffer
+/// // load a sound and set it as the Sound object's buffer
 /// final audioLoader = AudioLoader();
 /// audioLoader.load('sounds/ambient.ogg', (buffer) {
 /// 	sound.setBuffer(buffer);
@@ -22,10 +22,10 @@ part of '../../ent.dart';
 /// 	sound.play();
 /// });
 /// ```
-class Audio extends Object3D {
+class Sound extends Object3D {
   /// Constructs a new audio for the global audio [listener].
-  Audio(this.listener) : context = listener.context {
-    type = 'Audio';
+  Sound(this.listener) : context = listener.context {
+    type = 'Sound';
 
     gain = context.createGain();
     gain.connect(listener.getInput());
@@ -35,16 +35,16 @@ class Audio extends Object3D {
   final AudioListener listener;
 
   /// The audio context.
-  final WebAudioContext context;
+  final AudioContext context;
 
   /// The gain node used for volume control.
-  late final WebAudioGainNode gain;
+  late final GainNode gain;
 
   /// Whether to start playback automatically or not.
   bool autoplay = false;
 
   /// A reference to an audio buffer. Defined via [setBuffer].
-  WebAudioBuffer? buffer;
+  AudioBuffer? buffer;
 
   /// Modify pitch, measured in cents. +/- 100 is a semitone. +/- 1200 is an octave. Defined via [setDetune].
   double detune = 0;
@@ -80,7 +80,7 @@ class Audio extends Object3D {
   /// Holds a reference to the current audio source.
   ///
   /// The property is automatically by one of the `set*()` methods.
-  WebAudioNode? source;
+  AudioNode? source;
 
   /// Defines the source type.
   ///
@@ -100,17 +100,17 @@ class Audio extends Object3D {
   /// `BiquadFilterNode`.
   ///
   /// The property is automatically set by [setFilters].
-  List<WebAudioNode> filters = [];
+  List<AudioNode> filters = [];
 
   /// Returns the output audio node.
-  WebAudioNode getOutput() {
+  AudioNode getOutput() {
     return gain;
   }
 
   /// Sets the given audio node as the source of this instance.
   ///
   /// [sourceType] is set to `audioNode` and [hasPlaybackControl] to `false`.
-  Audio setNodeSource(WebAudioNode audioNode) {
+  Sound setNodeSource(AudioNode audioNode) {
     hasPlaybackControl = false;
     sourceType = 'audioNode';
     source = audioNode;
@@ -122,7 +122,7 @@ class Audio extends Object3D {
   /// Sets the given platform media element as the source of this instance.
   ///
   /// [sourceType] is set to `mediaNode` and [hasPlaybackControl] to `false`.
-  Audio setMediaElementSource(Object mediaElement) {
+  Sound setMediaElementSource(Object mediaElement) {
     hasPlaybackControl = false;
     sourceType = 'mediaNode';
     source = context.createMediaElementSource(mediaElement);
@@ -134,7 +134,7 @@ class Audio extends Object3D {
   /// Sets the given platform media stream as the source of this instance.
   ///
   /// [sourceType] is set to `mediaStreamNode` and [hasPlaybackControl] to `false`.
-  Audio setMediaStreamSource(Object mediaStream) {
+  Sound setMediaStreamSource(Object mediaStream) {
     hasPlaybackControl = false;
     sourceType = 'mediaStreamNode';
     source = context.createMediaStreamSource(mediaStream);
@@ -146,7 +146,7 @@ class Audio extends Object3D {
   /// Sets the given audio buffer as the source of this instance.
   ///
   /// [sourceType] is set to `buffer` and [hasPlaybackControl] to `true`.
-  Audio setBuffer(WebAudioBuffer audioBuffer) {
+  Sound setBuffer(AudioBuffer audioBuffer) {
     buffer = audioBuffer;
     sourceType = 'buffer';
 
@@ -161,14 +161,14 @@ class Audio extends Object3D {
   ///
   /// Can only be used with compatible audio sources that allow playback control. Returns `null` (in the reference:
   /// `undefined`) with a warning when the audio is already playing or has no playback control.
-  Audio? play([double delay = 0]) {
+  Sound? play([double delay = 0]) {
     if (isPlaying == true) {
-      warn('Audio: Audio is already playing.');
+      warn('Sound: Sound is already playing.');
       return null;
     }
 
     if (hasPlaybackControl == false) {
-      warn('Audio: this Audio has no playback control.');
+      warn('Sound: this Sound has no playback control.');
       return null;
     }
 
@@ -196,9 +196,9 @@ class Audio extends Object3D {
   ///
   /// Can only be used with compatible audio sources that allow playback control; otherwise warns and
   /// returns `null`.
-  Audio? pause() {
+  Sound? pause() {
     if (hasPlaybackControl == false) {
-      warn('Audio: this Audio has no playback control.');
+      warn('Sound: this Sound has no playback control.');
       return null;
     }
 
@@ -220,7 +220,7 @@ class Audio extends Object3D {
         }
       }
 
-      final source = this.source as WebAudioBufferSourceNode;
+      final source = this.source as AudioBufferSourceNode;
       source.stop();
       source.onended = null;
 
@@ -234,9 +234,9 @@ class Audio extends Object3D {
   ///
   /// Can only be used with compatible audio sources that allow playback control; otherwise warns and
   /// returns `null`.
-  Audio? stop([double delay = 0]) {
+  Sound? stop([double delay = 0]) {
     if (hasPlaybackControl == false) {
-      warn('Audio: this Audio has no playback control.');
+      warn('Sound: this Sound has no playback control.');
       return null;
     }
 
@@ -245,7 +245,7 @@ class Audio extends Object3D {
     final source = this.source;
 
     if (source != null) {
-      source as WebAudioBufferSourceNode;
+      source as AudioBufferSourceNode;
       source.stop(context.currentTime + delay);
       source.onended = null;
     }
@@ -257,7 +257,7 @@ class Audio extends Object3D {
 
   /// Connects to the audio source. This is used internally on initialisation and when setting / removing
   /// filters.
-  Audio connect() {
+  Sound connect() {
     final source = this.source!;
 
     if (filters.isNotEmpty) {
@@ -279,7 +279,7 @@ class Audio extends Object3D {
 
   /// Disconnects to the audio source. This is used internally on initialisation and when setting / removing filters.
   /// Returns `null` (`undefined` in the reference) when not connected.
-  Audio? disconnect() {
+  Sound? disconnect() {
     if (_connected == false) {
       return null;
     }
@@ -304,12 +304,12 @@ class Audio extends Object3D {
   }
 
   /// Returns the current set filters.
-  List<WebAudioNode> getFilters() {
+  List<AudioNode> getFilters() {
     return filters;
   }
 
   /// Sets an array of filters and connects them with the audio source; `null` clears them.
-  Audio setFilters([List<WebAudioNode>? value]) {
+  Sound setFilters([List<AudioNode>? value]) {
     value ??= [];
 
     if (_connected == true) {
@@ -324,11 +324,11 @@ class Audio extends Object3D {
   }
 
   /// Defines the detuning of oscillation in cents.
-  Audio setDetune(double value) {
+  Sound setDetune(double value) {
     detune = value;
 
     if (isPlaying == true) {
-      final param = (source as WebAudioBufferSourceNode).detune;
+      final param = (source as AudioBufferSourceNode).detune;
 
       if (param != null) {
         param.setTargetAtTime(detune, context.currentTime, 0.01);
@@ -344,13 +344,13 @@ class Audio extends Object3D {
   }
 
   /// Returns the first filter in the list of filters, or `null` (`undefined` in the reference) when there is none.
-  WebAudioNode? getFilter() {
+  AudioNode? getFilter() {
     final filters = getFilters();
     return filters.isEmpty ? null : filters[0];
   }
 
   /// Applies a single filter node to the audio; `null` removes the filters.
-  Audio setFilter([WebAudioNode? filter]) {
+  Sound setFilter([AudioNode? filter]) {
     return setFilters(filter != null ? [filter] : []);
   }
 
@@ -358,16 +358,16 @@ class Audio extends Object3D {
   ///
   /// Can only be used with compatible audio sources that allow playback control; otherwise warns and
   /// returns `null`.
-  Audio? setPlaybackRate(double value) {
+  Sound? setPlaybackRate(double value) {
     if (hasPlaybackControl == false) {
-      warn('Audio: this Audio has no playback control.');
+      warn('Sound: this Sound has no playback control.');
       return null;
     }
 
     playbackRate = value;
 
     if (isPlaying == true) {
-      (source as WebAudioBufferSourceNode).playbackRate.setTargetAtTime(playbackRate, context.currentTime, 0.01);
+      (source as AudioBufferSourceNode).playbackRate.setTargetAtTime(playbackRate, context.currentTime, 0.01);
     }
 
     return this;
@@ -390,7 +390,7 @@ class Audio extends Object3D {
   /// returns `false`.
   bool getLoop() {
     if (hasPlaybackControl == false) {
-      warn('Audio: this Audio has no playback control.');
+      warn('Sound: this Sound has no playback control.');
       return false;
     }
 
@@ -401,30 +401,30 @@ class Audio extends Object3D {
   ///
   /// Can only be used with compatible audio sources that allow playback control; otherwise warns and
   /// returns `null`.
-  Audio? setLoop(bool value) {
+  Sound? setLoop(bool value) {
     if (hasPlaybackControl == false) {
-      warn('Audio: this Audio has no playback control.');
+      warn('Sound: this Sound has no playback control.');
       return null;
     }
 
     loop = value;
 
     if (isPlaying == true) {
-      (source as WebAudioBufferSourceNode).loop = loop;
+      (source as AudioBufferSourceNode).loop = loop;
     }
 
     return this;
   }
 
   /// Sets the loop start value which defines where in the audio buffer the replay should start, in seconds.
-  Audio setLoopStart(double value) {
+  Sound setLoopStart(double value) {
     loopStart = value;
 
     return this;
   }
 
   /// Sets the loop end value which defines where in the audio buffer the replay should stop, in seconds.
-  Audio setLoopEnd(double value) {
+  Sound setLoopEnd(double value) {
     loopEnd = value;
 
     return this;
@@ -436,18 +436,18 @@ class Audio extends Object3D {
   }
 
   /// Sets the volume.
-  Audio setVolume(double value) {
+  Sound setVolume(double value) {
     gain.gain.setTargetAtTime(value, context.currentTime, 0.01);
 
     return this;
   }
 
   @override
-  Audio copy(covariant Audio source, [bool recursive = true]) {
+  Sound copy(covariant Sound source, [bool recursive = true]) {
     super.copy(source, recursive);
 
     if (source.sourceType != 'buffer') {
-      warn('Audio: Audio source type cannot be copied.');
+      warn('Sound: Sound source type cannot be copied.');
 
       return this;
     }
@@ -473,8 +473,8 @@ class Audio extends Object3D {
   /// Returns a new audio for the same listener with copied values from this instance. The reference builds
   /// `new this.constructor( this.listener )`; Dart subclasses override this method (E-CLONE).
   @override
-  Audio clone([bool recursive = true]) {
-    return Audio(listener).copy(this, recursive);
+  Sound clone([bool recursive = true]) {
+    return Sound(listener).copy(this, recursive);
   }
 
   @override
@@ -509,7 +509,7 @@ class Audio extends Object3D {
       case 'autoplay':
         autoplay = value as bool;
       case 'buffer':
-        buffer = value as WebAudioBuffer?;
+        buffer = value as AudioBuffer?;
       case 'detune':
         detune = _jsDouble(value);
       case 'loop':
@@ -529,11 +529,11 @@ class Audio extends Object3D {
       case 'hasPlaybackControl':
         hasPlaybackControl = value as bool;
       case 'source':
-        source = value as WebAudioNode?;
+        source = value as AudioNode?;
       case 'sourceType':
         sourceType = value as String;
       case 'filters':
-        filters = value is List<WebAudioNode> ? value : (value as List).cast<WebAudioNode>();
+        filters = value is List<AudioNode> ? value : (value as List).cast<AudioNode>();
       default:
         super[key] = value;
     }

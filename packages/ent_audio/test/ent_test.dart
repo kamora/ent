@@ -23,7 +23,7 @@ void main() {
     context.close();
   });
 
-  AudioData tone() {
+  AudioBuffer tone() {
     final buffer = context.createBuffer(1, 4800, 48000);
     final data = buffer.getChannelData(0);
 
@@ -34,9 +34,9 @@ void main() {
     return buffer;
   }
 
-  test('Audio plays at its volume and ends', () async {
+  test('Sound plays at its volume and ends', () async {
     final listener = AudioListener();
-    final sound = Audio(listener)
+    final sound = Sound(listener)
       ..setBuffer(tone())
       ..setVolume(0.5)
       ..play();
@@ -51,11 +51,11 @@ void main() {
     expect(sound.isPlaying, isFalse);
   });
 
-  test('PositionalAudio to the listener\'s right is louder on the right', () {
+  test('PositionalSound to the listener\'s right is louder on the right', () {
     final camera = PerspectiveCamera();
     final listener = AudioListener();
     final mesh = Object3D()..position.set(3, 0, -1);
-    final sound = PositionalAudio(listener)..setBuffer(tone());
+    final sound = PositionalSound(listener)..setBuffer(tone());
 
     camera.add(listener);
     mesh.add(sound);
@@ -65,7 +65,7 @@ void main() {
 
     final out = context.render(2048);
 
-    // By HRTF, as PositionalAudio asks: at 440 Hz the head shades the far ear only a little.
+    // By HRTF, as PositionalSound asks: at 440 Hz the head shades the far ear only a little.
     expect(sound.panner.panningModel, 'HRTF');
     expect(rms(out[1].sublist(1024)), greaterThan(rms(out[0].sublist(1024)) * 1.2));
   });
@@ -74,7 +74,7 @@ void main() {
     final camera = PerspectiveCamera()..rotation.y = math.pi;
     final listener = AudioListener();
     final mesh = Object3D()..position.set(3, 0, -1);
-    final sound = PositionalAudio(listener)..setBuffer(tone());
+    final sound = PositionalSound(listener)..setBuffer(tone());
 
     camera.add(listener);
     mesh.add(sound);
@@ -87,12 +87,12 @@ void main() {
     expect(rms(out[0].sublist(1024)), greaterThan(rms(out[1].sublist(1024)) * 1.2));
   });
 
-  test('a distant PositionalAudio is quieter', () {
+  test('a distant PositionalSound is quieter', () {
     final listener = AudioListener();
     final near = Object3D()..position.set(0, 0, -2);
     final far = Object3D()..position.set(0, 0, -20);
-    final a = PositionalAudio(listener)..setBuffer(tone());
-    final b = PositionalAudio(listener)..setBuffer(tone());
+    final a = PositionalSound(listener)..setBuffer(tone());
+    final b = PositionalSound(listener)..setBuffer(tone());
 
     near.add(a);
     far.add(b);
@@ -114,7 +114,7 @@ void main() {
 
   test('AudioAnalyser hears the tone in its frequency bin', () {
     final listener = AudioListener();
-    final sound = Audio(listener)..setBuffer(tone());
+    final sound = Sound(listener)..setBuffer(tone());
     final analyser = AudioAnalyser(sound, 1024);
 
     expect(analyser.getAverageFrequency(), 0);

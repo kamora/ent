@@ -1,5 +1,5 @@
 // AudioAnalyser has no reference test: Dart tests of the source behaviour (the average is checked against the reference
-// in audio_test.dart's scenario).
+// in sound_test.dart's scenario).
 
 import 'package:test/test.dart';
 import 'package:ent/ent.dart';
@@ -17,7 +17,7 @@ void main() {
       tearDown(() => AudioContext.setContext(null));
 
       test('Instancing', () {
-        final audio = Audio(AudioListener());
+        final audio = Sound(AudioListener());
         final object = AudioAnalyser(audio);
         expect(object.analyser.fftSize, 2048);
         expect(object.data.length, 1024);
@@ -25,7 +25,7 @@ void main() {
       });
 
       test('getFrequencyData getAverageFrequency', () {
-        final object = AudioAnalyser(Audio(AudioListener()), 8);
+        final object = AudioAnalyser(Sound(AudioListener()), 8);
         expect(object.getFrequencyData(), [0, 37, 74, 111]);
         expect(identical(object.getFrequencyData(), object.data), isTrue);
         expect(object.getAverageFrequency(), (0 + 37 + 74 + 111) / 4);

@@ -12,6 +12,7 @@ AlwaysCompare
 AlwaysDepth
 AlwaysStencilFunc
 AmbientLight
+AnalyserNode
 AnimationAction
 AnimationClip
 AnimationLoader
@@ -25,11 +26,16 @@ ArcCurve
 ArrayCamera
 ArrowHelper
 AttachedBindMode
-Audio
 AudioAnalyser
+AudioBuffer
+AudioBufferSourceNode
 AudioContext
+AudioContextListener
+AudioDecodingContext
 AudioListener
 AudioLoader
+AudioNode
+AudioParam
 AxesHelper
 BackSide
 BasicDepthPacking
@@ -177,6 +183,7 @@ GLTFParserOptions
 GLTFPluginCallback
 GLTFRefCache
 GLTFRegistry
+GainNode
 Game
 GeometryFromJSON
 GeometryGroup
@@ -344,6 +351,7 @@ OutputMaterial
 OutputPass
 PCFShadowMap
 PCFSoftShadowMap
+PannerNode
 Pass
 Path
 PerspectiveCamera
@@ -357,7 +365,7 @@ Points
 PointsMaterial
 PolarGridHelper
 PolyhedronGeometry
-PositionalAudio
+PositionalSound
 ProgressEvent
 ProjectorLight
 PropertyBinding
@@ -445,6 +453,7 @@ Skeleton
 SkeletonHelper
 SkeletonUtils
 SkinnedMesh
+Sound
 Source
 Sphere
 SphereGeometry
@@ -520,16 +529,6 @@ Voxel
 VoxelDebris
 VoxelHit
 VoxelWorld
-WebAudioAnalyserNode
-WebAudioBuffer
-WebAudioBufferSourceNode
-WebAudioContext
-WebAudioDecodingContext
-WebAudioGainNode
-WebAudioListener
-WebAudioNode
-WebAudioPannerNode
-WebAudioParam
 WebGLCoordinateSystem
 WebGLCubeRenderTarget
 WebGLRenderTarget

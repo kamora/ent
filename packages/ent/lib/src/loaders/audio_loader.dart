@@ -2,7 +2,7 @@ part of '../../ent.dart';
 
 /// An audio context that can decode audio data, the reference's `BaseAudioContext.decodeAudioData()`. The [AudioLoader]
 /// needs the context from [AudioContext.getContext] to implement it (exception E-PLATFORM).
-abstract interface class WebAudioDecodingContext {
+abstract interface class AudioDecodingContext {
   /// Decodes encoded audio [data] into an audio buffer; fails if the data cannot be decoded.
   Future<Object> decodeAudioData(ByteBuffer data);
 }
@@ -48,7 +48,7 @@ class AudioLoader extends Loader<Object> {
 
           final context = AudioContext.getContext();
 
-          if (context is! WebAudioDecodingContext) {
+          if (context is! AudioDecodingContext) {
             throw StateError('ENT.AudioLoader: the audio context cannot decode audio data.');
           }
 
@@ -57,7 +57,7 @@ class AudioLoader extends Loader<Object> {
 
           // The reference passes onLoad as decodeAudioData's success callback: an error it throws is not a decoding
           // error, so it is not caught here either.
-          (context as WebAudioDecodingContext)
+          (context as AudioDecodingContext)
               .decodeAudioData(bufferCopy)
               .then(
                 (audioBuffer) {
