@@ -210,7 +210,6 @@ void main() {
     test('geometry attributes are typed BufferAttributeLike', () {
       final geometry = BufferGeometry()..setAttribute('position', Float32BufferAttribute([0, 0, 0], 3));
       expect(geometry.attributes, isA<Map<String, BufferAttributeLike>>());
-      expect(GLBufferAttribute(Object(), 0, 3, 4, 1), isNot(isA<BufferAttributeLike>()));
     });
   });
 
@@ -232,6 +231,16 @@ void main() {
       expect(PositionalSound(listener), isA<Sound>());
       expect(AudioContext.getContext(), same(context));
       expect(listener.context, isA<AudioContext>());
+    });
+  });
+
+  group('E-WEB', () {
+    test('render targets and coordinate systems carry no web names', () {
+      final cube = CubeRenderTarget(4);
+      expect(cube, isA<RenderTarget>());
+      expect(cube.texture, isA<CubeTexture>());
+      expect([GLCoordinateSystem, GPUCoordinateSystem], [2000, 2001]);
+      expect(PerspectiveCamera().coordinateSystem, GLCoordinateSystem);
     });
   });
 }

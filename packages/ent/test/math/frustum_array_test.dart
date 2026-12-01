@@ -37,7 +37,7 @@ void main() {
     group('FrustumArray', () {
       test('Instancing', () {
         final a = FrustumArray();
-        expect(a.coordinateSystem, WebGLCoordinateSystem);
+        expect(a.coordinateSystem, GLCoordinateSystem);
         expect(a.frustums, isEmpty);
         expect(a.count, 0);
         expect(a.containsPoint(Vector3()), isFalse, reason: 'no frustum in use');
@@ -47,7 +47,7 @@ void main() {
         final cameraL = PerspectiveCamera(90, 1, 1, 100);
         final cameraR = PerspectiveCamera(90, 1, 1, 100)..rotation.y = math.pi;
         final cameraW = PerspectiveCamera(90, 1, 1, 100)
-          ..coordinateSystem = WebGPUCoordinateSystem
+          ..coordinateSystem = GPUCoordinateSystem
           ..updateProjectionMatrix();
 
         for (final c in [cameraL, cameraR, cameraW]) {
@@ -156,12 +156,12 @@ void main() {
       test('copy', () {
         final source = fill(FrustumArray(), [view0, view1]);
         fill(source, [view0]);
-        source.coordinateSystem = WebGPUCoordinateSystem;
+        source.coordinateSystem = GPUCoordinateSystem;
 
         final a = FrustumArray().copy(source);
         expect(a.frustums.length, 1, reason: 'copies only the frustums in use');
         expect(a.count, 1);
-        expect(a.coordinateSystem, WebGPUCoordinateSystem);
+        expect(a.coordinateSystem, GPUCoordinateSystem);
         expect(a.containsPoint(Vector3(0, 0, -50)), isTrue);
         expect(a.containsPoint(Vector3(0, 0, 50)), isFalse);
         expect(identical(a.getFrustum(0), source.getFrustum(0)), isFalse, reason: 'a true copy');

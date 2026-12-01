@@ -676,17 +676,11 @@ const int DynamicCopyUsage = 35050;
 /// times as the source for WebGL drawing and image specification commands.
 const int StreamCopyUsage = 35042;
 
-/// GLSL 1 shader code.
-const String GLSL1 = '100';
-
-/// GLSL 3 shader code.
-const String GLSL3 = '300 es';
-
 /// WebGL coordinate system.
-const int WebGLCoordinateSystem = 2000;
+const int GLCoordinateSystem = 2000;
 
 /// WebGPU coordinate system.
-const int WebGPUCoordinateSystem = 2001;
+const int GPUCoordinateSystem = 2001;
 
 /// Represents the different timestamp query types.
 abstract final class TimestampQuery {

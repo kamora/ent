@@ -247,10 +247,4 @@ abstract class AudioContext {
 
   /// A new analyser node, for frequency data.
   AnalyserNode createAnalyser();
-
-  /// `context.createMediaElementSource( mediaElement )` for a platform media element.
-  AudioNode createMediaElementSource(Object mediaElement);
-
-  /// `context.createMediaStreamSource( mediaStream )` for a platform media stream.
-  AudioNode createMediaStreamSource(Object mediaStream);
 }

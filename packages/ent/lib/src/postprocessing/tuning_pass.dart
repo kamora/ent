@@ -28,19 +28,19 @@ class TuningPass extends Pass {
     var resx = (this.resolution.x / 2).round();
     var resy = (this.resolution.y / 2).round();
 
-    renderTargetBright = WebGLRenderTarget(resx, resy, {'type': HalfFloatType, 'depthBuffer': false});
+    renderTargetBright = RenderTarget(resx, resy, {'type': HalfFloatType, 'depthBuffer': false});
     renderTargetBright.texture.name = 'TuningPass.bright';
     renderTargetBright.texture.generateMipmaps = false;
 
     for (var i = 0; i < nMips; i++) {
-      final horizontal = WebGLRenderTarget(resx, resy, {'type': HalfFloatType, 'depthBuffer': false});
+      final horizontal = RenderTarget(resx, resy, {'type': HalfFloatType, 'depthBuffer': false});
 
       horizontal.texture.name = 'TuningPass.h$i';
       horizontal.texture.generateMipmaps = false;
 
       renderTargetsHorizontal.add(horizontal);
 
-      final vertical = WebGLRenderTarget(resx, resy, {'type': HalfFloatType, 'depthBuffer': false});
+      final vertical = RenderTarget(resx, resy, {'type': HalfFloatType, 'depthBuffer': false});
 
       vertical.texture.name = 'TuningPass.v$i';
       vertical.texture.generateMipmaps = false;
@@ -106,16 +106,16 @@ class TuningPass extends Pass {
   // internals
 
   /// The horizontal blur targets, one per mip.
-  final List<WebGLRenderTarget> renderTargetsHorizontal = [];
+  final List<RenderTarget> renderTargetsHorizontal = [];
 
   /// The vertical blur targets, one per mip.
-  final List<WebGLRenderTarget> renderTargetsVertical = [];
+  final List<RenderTarget> renderTargetsVertical = [];
 
   /// The number of mips.
   final int nMips = 5;
 
   /// The target of the bright areas.
-  late final WebGLRenderTarget renderTargetBright;
+  late final RenderTarget renderTargetBright;
 
   /// The luminosity high pass material.
   final HighPassMaterial materialHighPassFilter = HighPassMaterial();
@@ -152,7 +152,7 @@ class TuningPass extends Pass {
   final FullScreenQuad _fsQuad = FullScreenQuad();
 
   // The input's copy that the final blend draws under the bloom (exception E-POSTPROCESSING), and its material.
-  final WebGLRenderTarget _base = WebGLRenderTarget(1, 1, {'type': HalfFloatType, 'depthBuffer': false})
+  final RenderTarget _base = RenderTarget(1, 1, {'type': HalfFloatType, 'depthBuffer': false})
     ..texture.name = 'TuningPass.base'
     ..texture.generateMipmaps = false;
 
@@ -218,8 +218,8 @@ class TuningPass extends Pass {
   @override
   void render(
     EffectComposerRenderer renderer,
-    WebGLRenderTarget writeBuffer,
-    WebGLRenderTarget readBuffer, [
+    RenderTarget writeBuffer,
+    RenderTarget readBuffer, [
     double? deltaTime,
     bool? maskActive,
   ]) {

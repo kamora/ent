@@ -8,13 +8,13 @@ part of '../../ent.dart';
 class EffectComposer {
   /// Constructs a new effect composer; without [renderTarget], two HalfFloatType targets of the renderer's
   /// drawing-buffer size.
-  EffectComposer(this.renderer, [WebGLRenderTarget? renderTarget]) : _pixelRatio = renderer.getPixelRatio() {
+  EffectComposer(this.renderer, [RenderTarget? renderTarget]) : _pixelRatio = renderer.getPixelRatio() {
     if (renderTarget == null) {
       final size = renderer.getSize(Vector2());
       _width = size.width;
       _height = size.height;
 
-      renderTarget = WebGLRenderTarget((_width * _pixelRatio).toInt(), (_height * _pixelRatio).toInt(), {
+      renderTarget = RenderTarget((_width * _pixelRatio).toInt(), (_height * _pixelRatio).toInt(), {
         'type': HalfFloatType,
       });
       renderTarget.texture.name = 'EffectComposer.rt1';
@@ -41,16 +41,16 @@ class EffectComposer {
   late double _height;
 
   /// A reference to the first internal render target.
-  late WebGLRenderTarget renderTarget1;
+  late RenderTarget renderTarget1;
 
   /// A reference to the second internal render target.
-  late WebGLRenderTarget renderTarget2;
+  late RenderTarget renderTarget2;
 
   /// A reference to the internal write buffer. Passes usually write their result into this buffer.
-  late WebGLRenderTarget writeBuffer;
+  late RenderTarget writeBuffer;
 
   /// A reference to the internal read buffer. Passes usually read the previous render result from this buffer.
-  late WebGLRenderTarget readBuffer;
+  late RenderTarget readBuffer;
 
   /// Whether the final pass is rendered to the screen (default framebuffer) or not.
   bool renderToScreen = true;
@@ -128,7 +128,7 @@ class EffectComposer {
   }
 
   /// Resets the internal state of the EffectComposer.
-  void reset([WebGLRenderTarget? renderTarget]) {
+  void reset([RenderTarget? renderTarget]) {
     if (renderTarget == null) {
       final size = renderer.getSize(Vector2());
       _pixelRatio = renderer.getPixelRatio();

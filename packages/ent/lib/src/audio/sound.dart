@@ -84,8 +84,8 @@ class Sound extends Object3D {
 
   /// Defines the source type.
   ///
-  /// The property is automatically set by one of the `set*()` methods: `'empty'`, `'audioNode'`,
-  /// `'mediaNode'`, `'mediaStreamNode'` or `'buffer'`.
+  /// The property is automatically set by one of the `set*()` methods: `'empty'`, `'audioNode'` or
+  /// `'buffer'`.
   String sourceType = 'empty';
 
   double _startedAt = 0;
@@ -114,30 +114,6 @@ class Sound extends Object3D {
     hasPlaybackControl = false;
     sourceType = 'audioNode';
     source = audioNode;
-    connect();
-
-    return this;
-  }
-
-  /// Sets the given platform media element as the source of this instance.
-  ///
-  /// [sourceType] is set to `mediaNode` and [hasPlaybackControl] to `false`.
-  Sound setMediaElementSource(Object mediaElement) {
-    hasPlaybackControl = false;
-    sourceType = 'mediaNode';
-    source = context.createMediaElementSource(mediaElement);
-    connect();
-
-    return this;
-  }
-
-  /// Sets the given platform media stream as the source of this instance.
-  ///
-  /// [sourceType] is set to `mediaStreamNode` and [hasPlaybackControl] to `false`.
-  Sound setMediaStreamSource(Object mediaStream) {
-    hasPlaybackControl = false;
-    sourceType = 'mediaStreamNode';
-    source = context.createMediaStreamSource(mediaStream);
     connect();
 
     return this;

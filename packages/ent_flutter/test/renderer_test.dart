@@ -1186,7 +1186,7 @@ void main() {
   });
 
   test('render targets: clear color and depth, readRenderTargetPixels rows from the bottom, dispose', () async {
-    final target = WebGLRenderTarget(64, 64);
+    final target = RenderTarget(64, 64);
     final near = Mesh(PlaneGeometry(1, 1), MeshBasicMaterial({'color': 0xff0000}));
     final far = Mesh(PlaneGeometry(1.5, 1.5), MeshBasicMaterial({'color': 0x00ff00}))
       ..position.set(0.5, 0.5, -1)
@@ -1238,7 +1238,7 @@ void main() {
   });
 
   test('render targets: a depthTexture reads the depth, cleared with it; color reads stay; dispose', () async {
-    final target = WebGLRenderTarget(64, 64)..depthTexture = DepthTexture(64, 64);
+    final target = RenderTarget(64, 64)..depthTexture = DepthTexture(64, 64);
     final near = Mesh(PlaneGeometry(1, 1), MeshBasicMaterial({'color': 0xff0000}));
     final far = Mesh(PlaneGeometry(1.5, 1.5), MeshBasicMaterial({'color': 0x00ff00}))
       ..position.set(0.5, 0.5, -1)
@@ -1283,7 +1283,7 @@ void main() {
     expect(renderer.info.memory.textures, textures, reason: 'the depth texture is released with the target');
   });
   // The kinds of pixel of a 64 × 64 target: blue (the clear color), red, green, or (on an edge) a blend.
-  Future<Map<String, int>> kinds(WebGLRenderTarget target) async {
+  Future<Map<String, int>> kinds(RenderTarget target) async {
     final pixels = Uint8List(64 * 64 * 4);
     final counts = <String, int>{};
     await renderer.readRenderTargetPixels(target, 0, 0, 64, 64, pixels);
@@ -1306,7 +1306,7 @@ void main() {
       Scene()..add(Mesh(PlaneGeometry(2, 1), MeshBasicMaterial({'color': 0x00ff00}))..position.set(0, -0.5, -1));
 
   test('render targets with samples: multisampled, resolved into the texture at every render', () async {
-    final target = WebGLRenderTarget(64, 64, {'samples': 4});
+    final target = RenderTarget(64, 64, {'samples': 4});
     final tilted = Mesh(triangle(), MeshBasicMaterial({'color': 0xff0000}))..rotation.z = 0.3;
     addTearDown(target.dispose);
     renderer
@@ -1327,7 +1327,7 @@ void main() {
   // value, transparent black by default), with or without samples, so a render without autoClear does not keep
   // what an earlier render drew into a target (docs/flutter-gpu.md, Render targets with samples).
   test('render targets with samples: a render without autoClear keeps the earlier one', () async {
-    final target = WebGLRenderTarget(64, 64, {'samples': 4});
+    final target = RenderTarget(64, 64, {'samples': 4});
     final tilted = Mesh(triangle(), MeshBasicMaterial({'color': 0xff0000}))..rotation.z = 0.3;
     addTearDown(target.dispose);
     renderer
@@ -1350,7 +1350,7 @@ void main() {
   // The creation probe (a cleared texture loaded by an empty pass) agrees with a render: a red top half, then without
   // autoClear a green bottom half. flutter_tester clears the loaded color (flutter/flutter#196199), Metal keeps it.
   test('loadKeepsColor tells whether a render without autoClear keeps the earlier one', () async {
-    final target = WebGLRenderTarget(64, 64);
+    final target = RenderTarget(64, 64);
     addTearDown(target.dispose);
     renderer
       ..setClearColor(0x0000ff)
@@ -1397,7 +1397,7 @@ void main() {
       final targets = [
         for (var i = 0; i < 16; i++)
           () {
-            final target = WebGLRenderTarget(256, 256);
+            final target = RenderTarget(256, 256);
             material.color.setRGB(i / 15, 1 - i / 15, (i % 2).toDouble());
             renderer
               ..setRenderTarget(target)
@@ -1459,7 +1459,7 @@ void main() {
       expect(blended, greaterThan(20), reason: 'blended edge pixels');
 
       // A render target is not multisampled and reads back; the main frame after it is still antialiased.
-      final target = WebGLRenderTarget(16, 16);
+      final target = RenderTarget(16, 16);
       final pixel = Uint8List(4);
       addTearDown(target.dispose);
       aa

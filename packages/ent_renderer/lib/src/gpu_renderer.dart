@@ -4,7 +4,7 @@
 // does per material, writes the uniforms the reference would refresh and binds geometry and texture buffers.
 //
 // Clip space: Impeller expects depth in [0, 1], like WebGPU, so the renderer switches cameras to
-// WebGPUCoordinateSystem and updates their projection, as the reference's WebGPU renderer does.
+// GPUCoordinateSystem and updates their projection, as the reference's WebGPU renderer does.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -663,10 +663,10 @@ class GpuRenderer implements EffectComposerRenderer {
   void clearStencil() {}
 
   /// The coordinate system of the cameras: Flutter GPU's clip space is WebGPU's (depth 0 to 1, row 0 at NDC +y). The
-  /// reference renderer reports WebGLCoordinateSystem; this renderer converts every camera it draws with, and
+  /// reference renderer reports GLCoordinateSystem; this renderer converts every camera it draws with, and
   /// CubeCamera orients its cameras for WebGPU (docs/flutter-gpu.md, CubeCamera).
   @override
-  int get coordinateSystem => WebGPUCoordinateSystem;
+  int get coordinateSystem => GPUCoordinateSystem;
 
   /// The render target [render] draws into, or `null` for the frame.
   @override
@@ -679,7 +679,7 @@ class GpuRenderer implements EffectComposerRenderer {
   int getActiveMipmapLevel() => 0;
 
   /// Makes [render] draw into [target], or into the frame when it is `null`, into face [activeCubeFace] of a
-  /// WebGLCubeRenderTarget. 3D and array targets and mip levels other than 0 are drawn as a plain target's level 0,
+  /// CubeRenderTarget. 3D and array targets and mip levels other than 0 are drawn as a plain target's level 0,
   /// with one warning.
   @override
   void setRenderTarget(RenderTarget? target, [int activeCubeFace = 0, int activeMipmapLevel = 0]) {
@@ -688,7 +688,7 @@ class GpuRenderer implements EffectComposerRenderer {
     }
 
     _renderTarget = target;
-    _face = target is WebGLCubeRenderTarget ? activeCubeFace : 0;
+    _face = target is CubeRenderTarget ? activeCubeFace : 0;
 
     if (target == null) {
       _currentViewport.copy(_viewport).multiplyScalar(_pixelRatio).floor();
@@ -720,14 +720,12 @@ class GpuRenderer implements EffectComposerRenderer {
     final texture = target.textures[textureIndex];
 
     if (texture.format != RGBAFormat) {
-      error('WebGLRenderer.readRenderTargetPixels: renderTarget is not in RGBA or implementation defined format.');
+      error('$name.readRenderTargetPixels: renderTarget is not in RGBA or implementation defined format.');
       return;
     }
 
     if (texture.type != UnsignedByteType) {
-      error(
-        'WebGLRenderer.readRenderTargetPixels: renderTarget is not in UnsignedByteType or implementation defined type.',
-      );
+      error('$name.readRenderTargetPixels: renderTarget is not in UnsignedByteType or implementation defined type.');
       return;
     }
 
@@ -785,7 +783,7 @@ class GpuRenderer implements EffectComposerRenderer {
     if (target != null) {
       final texture = _frame(scene, camera, target.width, target.height, null, target);
 
-      if (target is! WebGLCubeRenderTarget) {
+      if (target is! CubeRenderTarget) {
         return;
       }
 
@@ -1101,7 +1099,7 @@ class GpuRenderer implements EffectComposerRenderer {
         gpu.ColorAttachment(
           texture: sampled ?? texture,
           resolveTexture: sampled == null ? null : texture,
-          slice: into is WebGLCubeRenderTarget ? _face : 0,
+          slice: into is CubeRenderTarget ? _face : 0,
           loadAction: colorLoad,
           storeAction: switch ((sampled, target)) {
             (null, _) => gpu.StoreAction.store,
@@ -1870,11 +1868,11 @@ class GpuRenderer implements EffectComposerRenderer {
   }
 
   void _prepareCamera(Camera camera) {
-    if (camera.coordinateSystem == WebGPUCoordinateSystem) {
+    if (camera.coordinateSystem == GPUCoordinateSystem) {
       return;
     }
 
-    camera.coordinateSystem = WebGPUCoordinateSystem;
+    camera.coordinateSystem = GPUCoordinateSystem;
 
     if (camera is PerspectiveCamera) {
       camera.updateProjectionMatrix();
@@ -3305,7 +3303,7 @@ class GpuRenderer implements EffectComposerRenderer {
     // targets, which this draw may sample (shadow maps, the transmission target): 1 up, -1 down.
     var rows = -1.0;
 
-    if (_context.rowsUp && _renderTarget is! WebGLCubeRenderTarget) {
+    if (_context.rowsUp && _renderTarget is! CubeRenderTarget) {
       rows = 1;
     }
 

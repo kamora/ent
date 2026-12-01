@@ -1,12 +1,12 @@
 part of '../../ent.dart';
 
-/// A cube render target used in context of the renderer (FlutterGpuRenderer).
+/// A render target of six square faces, a cube texture: CubeCamera draws into one.
 ///
 /// `fromEquirectangularTexture` and `clear` draw with renderer shaders and are not ported: the renderer converts
 /// equirectangular maps itself, and [CubeCamera.update] clears each face as it renders it.
-class WebGLCubeRenderTarget extends WebGLRenderTarget {
+class CubeRenderTarget extends RenderTarget {
   /// Constructs a new cube render target of the given size (default `1`) with the given options.
-  WebGLCubeRenderTarget([int size = 1, Map<String, Object?> options = const {}]) : super(size, size, options) {
+  CubeRenderTarget([int size = 1, Map<String, Object?> options = const {}]) : super(size, size, options) {
     final image = DataImage(width: size, height: size, depth: 1);
 
     // Overwritten with a different texture type.
@@ -20,16 +20,16 @@ class WebGLCubeRenderTarget extends WebGLRenderTarget {
 
     // The engine uses a right-handed coordinate system. So environment maps used in the engine appear to have px and nx
     // swapped and the flag isRenderTargetTexture controls this conversion. The flip is not required when using
-    // WebGLCubeRenderTarget.texture as a cube texture (this is detected when isRenderTargetTexture is set to true for
+    // CubeRenderTarget.texture as a cube texture (this is detected when isRenderTargetTexture is set to true for
     // cube textures).
     texture.isRenderTargetTexture = true;
   }
 
   /// This flag can be used for type testing.
-  bool get isWebGLCubeRenderTarget => true;
+  bool get isCubeRenderTarget => true;
 
   @override
-  WebGLCubeRenderTarget clone() {
-    return WebGLCubeRenderTarget()..copy(this);
+  CubeRenderTarget clone() {
+    return CubeRenderTarget()..copy(this);
   }
 }

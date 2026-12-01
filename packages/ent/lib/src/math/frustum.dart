@@ -38,13 +38,9 @@ class Frustum {
   }
 
   /// Sets the frustum planes from the given projection matrix. [coordinateSystem] is
-  /// [WebGLCoordinateSystem] (default) or [WebGPUCoordinateSystem]; [reversedDepth] says whether the
+  /// [GLCoordinateSystem] (default) or [GPUCoordinateSystem]; [reversedDepth] says whether the
   /// projection uses a reversed depth buffer. Any other coordinate system throws a [EntError].
-  Frustum setFromProjectionMatrix(
-    Matrix4 m, [
-    int coordinateSystem = WebGLCoordinateSystem,
-    bool reversedDepth = false,
-  ]) {
+  Frustum setFromProjectionMatrix(Matrix4 m, [int coordinateSystem = GLCoordinateSystem, bool reversedDepth = false]) {
     final planes = this.planes;
     final me = m.elements;
     final me0 = me[0], me1 = me[1], me2 = me[2], me3 = me[3];
@@ -63,9 +59,9 @@ class Frustum {
     } else {
       planes[4].setComponents(me3 - me2, me7 - me6, me11 - me10, me15 - me14).normalize(); // far
 
-      if (coordinateSystem == WebGLCoordinateSystem) {
+      if (coordinateSystem == GLCoordinateSystem) {
         planes[5].setComponents(me3 + me2, me7 + me6, me11 + me10, me15 + me14).normalize(); // near
-      } else if (coordinateSystem == WebGPUCoordinateSystem) {
+      } else if (coordinateSystem == GPUCoordinateSystem) {
         planes[5].setComponents(me2, me6, me10, me14).normalize(); // near
       } else {
         throw EntError('ENT.Frustum.setFromProjectionMatrix(): Invalid coordinate system: $coordinateSystem');

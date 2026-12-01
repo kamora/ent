@@ -194,7 +194,7 @@ void main() {
 
       test('intersectObject (Perspective, WebGPU coordinate system)', () {
         final camera = PerspectiveCamera(90, 1, 0.1, 100);
-        camera.coordinateSystem = WebGPUCoordinateSystem;
+        camera.coordinateSystem = GPUCoordinateSystem;
         camera.updateProjectionMatrix();
 
         final front = getSphere();
@@ -222,7 +222,7 @@ void main() {
 
       test('intersectObject (Orthographic, WebGPU coordinate system)', () {
         final camera = OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-        camera.coordinateSystem = WebGPUCoordinateSystem;
+        camera.coordinateSystem = GPUCoordinateSystem;
         camera.updateProjectionMatrix();
 
         final front = getSphere();

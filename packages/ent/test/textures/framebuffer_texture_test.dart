@@ -1,4 +1,4 @@
-// The reference unit tests of FramebufferTexture and CanvasTexture, plus Dart tests of the source behaviour and of
+// The reference unit tests of FramebufferTexture, plus Dart tests of the source behaviour and of
 // ExternalTexture (no reference test; expected values printed from the reference source in Node).
 
 import 'package:test/test.dart';
@@ -51,41 +51,6 @@ void main() {
         final image = clone.image as DataImage;
         expect([image.width, image.height, image.depth], [4, 2, null]);
         expect(clone.version, 2);
-      });
-    });
-
-    group('CanvasTexture', () {
-      // INHERITANCE
-      test('Extending', () {
-        final Object object = CanvasTexture();
-        expect(object is Texture, true, reason: 'CanvasTexture extends from Texture');
-      });
-
-      // INSTANCING
-      test('Instancing', () {
-        final object = CanvasTexture();
-        expect(object, isNotNull, reason: 'Can instantiate a CanvasTexture.');
-      });
-
-      // PUBLIC
-      test('isCanvasTexture', () {
-        final object = CanvasTexture();
-        expect(object.isCanvasTexture, isTrue, reason: 'CanvasTexture.isCanvasTexture should be true');
-      });
-
-      // Dart tests of the source behaviour
-
-      test('defaults: needsUpdate image', () {
-        final texture = CanvasTexture();
-        expectTextureState(texture, stateWith({'version': 1}));
-        expect(texture.image, Texture.DEFAULT_IMAGE);
-
-        final canvas = Object();
-        expect(CanvasTexture(canvas).image, same(canvas));
-      });
-
-      test('clone', () {
-        expect(CanvasTexture().clone(), isA<CanvasTexture>());
       });
     });
 

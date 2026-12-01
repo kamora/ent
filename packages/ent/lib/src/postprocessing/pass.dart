@@ -79,8 +79,8 @@ abstract class Pass {
   /// This method holds the render logic of a pass. It must be implemented in all derived classes.
   void render(
     EffectComposerRenderer renderer,
-    WebGLRenderTarget writeBuffer,
-    WebGLRenderTarget readBuffer, [
+    RenderTarget writeBuffer,
+    RenderTarget readBuffer, [
     double? deltaTime,
     bool? maskActive,
   ]) {

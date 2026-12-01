@@ -115,7 +115,7 @@ Object? _apply(OrbitControls controls, Map<String, Object?> op) {
     case 'controlDown':
       controls.interceptControlDown(ControlsKeyEvent(key: 'Control'));
     case 'listenKeys':
-      controls.listenToKeyEvents(controls.domElement! as ControlsElement);
+      controls.listenToKeyEvents(controls.element! as ControlsElement);
     case 'set':
       _set(controls, op['key']! as String, value);
     case 'target':
@@ -214,8 +214,8 @@ void main() {
     expect(controls.keys, {'LEFT': 'ArrowLeft', 'UP': 'ArrowUp', 'RIGHT': 'ArrowRight', 'BOTTOM': 'ArrowDown'});
     expect(controls.mouseButtons, {'LEFT': MOUSE.ROTATE, 'MIDDLE': MOUSE.DOLLY, 'RIGHT': MOUSE.PAN});
     expect(controls.touches, {'ONE': TOUCH.ROTATE, 'TWO': TOUCH.DOLLY_PAN});
-    expect(controls.domElement, isA<ControlsElement>());
-    expect((controls.domElement! as ControlsElement).touchAction, 'none');
+    expect(controls.element, isA<ControlsElement>());
+    expect((controls.element! as ControlsElement).touchAction, 'none');
 
     final map = MapControls(PerspectiveCamera(), ControlsElement());
     expect(map.screenSpacePanning, false);

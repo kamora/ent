@@ -25,7 +25,7 @@ class CubeCamera extends Object3D {
   /// A reference to the cube render target.
   RenderTarget? renderTarget;
 
-  /// The current active coordinate system ([WebGLCoordinateSystem], [WebGPUCoordinateSystem] or `null`).
+  /// The current active coordinate system ([GLCoordinateSystem], [GPUCoordinateSystem] or `null`).
   int? coordinateSystem;
 
   /// The current active mipmap level
@@ -46,7 +46,7 @@ class CubeCamera extends Object3D {
       remove(camera);
     }
 
-    if (coordinateSystem == WebGLCoordinateSystem) {
+    if (coordinateSystem == GLCoordinateSystem) {
       cameraPX!.up.set(0, 1, 0);
       cameraPX.lookAt(1.0, 0.0, 0.0);
 
@@ -64,7 +64,7 @@ class CubeCamera extends Object3D {
 
       cameraNZ!.up.set(0, 1, 0);
       cameraNZ.lookAt(0.0, 0.0, -1.0);
-    } else if (coordinateSystem == WebGPUCoordinateSystem) {
+    } else if (coordinateSystem == GPUCoordinateSystem) {
       cameraPX!.up.set(0, -1, 0);
       cameraPX.lookAt(-1.0, 0.0, 0.0);
 
@@ -168,7 +168,7 @@ class CubeCamera extends Object3D {
 
 /// What [CubeCamera.update] calls on a renderer (the reference passes the renderer itself).
 abstract interface class CubeCameraRenderer {
-  /// The coordinate system the renderer's cameras use ([WebGLCoordinateSystem] or [WebGPUCoordinateSystem]).
+  /// The coordinate system the renderer's cameras use ([GLCoordinateSystem] or [GPUCoordinateSystem]).
   int get coordinateSystem;
 
   /// The current render target, or `null` while drawing to the screen.

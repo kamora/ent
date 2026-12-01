@@ -17,6 +17,12 @@ bool sameEntries(Map<String, Object?> a, Map<Object?, Object?> b) {
   return a.length == b.length && a.entries.every((e) => b.containsKey(e.key) && b[e.key] == e.value);
 }
 
+/// The reference's constants Ent names without a web prefix (E-WEB), by their reference names.
+const renamed = {'WebGLCoordinateSystem': 'GLCoordinateSystem', 'WebGPUCoordinateSystem': 'GPUCoordinateSystem'};
+
+/// The reference's constants Ent leaves out (E-WEB): shader versions of a ShaderMaterial Ent does not have.
+const removed = {'GLSL1', 'GLSL3'};
+
 void main() {
   final file = File('../../fixtures/values/constants.json');
   final expected = (jsonDecode(file.readAsStringSync()) as Map<String, Object?>)['constants'] as Map<String, Object?>;
@@ -38,10 +44,20 @@ void main() {
           continue;
         }
 
-        if (!constants.containsKey(name)) {
-          errors.add('$name: missing (expected a const)');
-        } else if (constants[name] != value) {
-          errors.add('$name: ${constants[name]} != $value');
+        if (removed.contains(name)) {
+          if (constants.containsKey(name)) {
+            errors.add('$name: present (E-WEB leaves it out)');
+          }
+
+          continue;
+        }
+
+        final own = renamed[name] ?? name;
+
+        if (!constants.containsKey(own)) {
+          errors.add('$own: missing (expected a const)');
+        } else if (constants[own] != value) {
+          errors.add('$own: ${constants[own]} != $value');
         }
       }
 

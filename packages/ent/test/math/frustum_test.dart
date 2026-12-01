@@ -223,14 +223,14 @@ void main() {
 
       // Dart-specific: the coordinate system and reversed depth paths of setFromProjectionMatrix.
       test('setFromProjectionMatrix coordinate systems', () {
-        final gpu = Matrix4().makePerspective(-1, 1, 1, -1, 1, 100, WebGPUCoordinateSystem);
-        final a = Frustum().setFromProjectionMatrix(gpu, WebGPUCoordinateSystem);
+        final gpu = Matrix4().makePerspective(-1, 1, 1, -1, 1, 100, GPUCoordinateSystem);
+        final a = Frustum().setFromProjectionMatrix(gpu, GPUCoordinateSystem);
         expect(a.containsPoint(Vector3(0, 0, -1.001)), isTrue);
         expect(!a.containsPoint(Vector3(0, 0, -0.999)), isTrue);
         expect(!a.containsPoint(Vector3(0, 0, -100.1)), isTrue);
 
-        final reversed = Matrix4().makePerspective(-1, 1, 1, -1, 1, 100, WebGPUCoordinateSystem, true);
-        final b = Frustum().setFromProjectionMatrix(reversed, WebGPUCoordinateSystem, true);
+        final reversed = Matrix4().makePerspective(-1, 1, 1, -1, 1, 100, GPUCoordinateSystem, true);
+        final b = Frustum().setFromProjectionMatrix(reversed, GPUCoordinateSystem, true);
         expect(b.containsPoint(Vector3(0, 0, -50)), isTrue);
         expect(!b.containsPoint(Vector3(0, 0, -0.999)), isTrue);
         expect(!b.containsPoint(Vector3(0, 0, -100.1)), isTrue);

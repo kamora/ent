@@ -120,16 +120,12 @@ void main() {
         expect(audioLog, scenarioLog);
       });
 
-      test('setNodeSource setMediaElementSource setMediaStreamSource sourceType hasPlaybackControl', () {
+      test('setNodeSource sourceType hasPlaybackControl', () {
         final audio = Sound(AudioListener());
         expect([audio.sourceType, audio.hasPlaybackControl], ['empty', true]);
-        audio.setMediaElementSource(Object());
-        expect(
-          [audio.sourceType, audio.hasPlaybackControl, (audio.source as FakeNode).id],
-          ['mediaNode', false, 'mediaElement1'],
-        );
-        audio.setMediaStreamSource(Object());
-        expect([audio.sourceType, (audio.source as FakeNode).id], ['mediaStreamNode', 'mediaStream1']);
+        final node = FakeNode('node');
+        audio.setNodeSource(node);
+        expect([audio.sourceType, audio.hasPlaybackControl, audio.source], ['audioNode', false, same(node)]);
         expect(audio.pause(), isNull);
         expect(audio.stop(), isNull);
         expect(audio.setPlaybackRate(2), isNull);

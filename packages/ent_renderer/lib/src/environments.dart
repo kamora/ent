@@ -1,5 +1,5 @@
 // Environment maps as the reference renderer resolves them: a CubeTexture as uploaded, an equirectangular texture
-// converted to a cube render target (WebGLCubeRenderTarget.fromEquirectangularTexture), and either of them
+// converted to a cube render target (CubeRenderTarget.fromEquirectangularTexture), and either of them
 // prefiltered into a PMREM (PMREMGenerator): a cube render target whose mip levels hold the GGX-filtered radiance
 // from a mirror at level 0 to roughness 1. Both run as render-to-texture passes (passes.dart) on Flutter GPU.
 

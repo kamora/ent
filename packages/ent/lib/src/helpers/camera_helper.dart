@@ -162,10 +162,10 @@ class CameraHelper extends LineSegments {
       nearZ = 1;
       farZ = 0;
     } else {
-      if (camera.coordinateSystem == WebGLCoordinateSystem) {
+      if (camera.coordinateSystem == GLCoordinateSystem) {
         nearZ = -1;
         farZ = 1;
-      } else if (camera.coordinateSystem == WebGPUCoordinateSystem) {
+      } else if (camera.coordinateSystem == GPUCoordinateSystem) {
         nearZ = 0;
         farZ = 1;
       } else {

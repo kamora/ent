@@ -1330,7 +1330,7 @@ class _GLTFBinaryExtension {
 /* CONSTANTS */
 
 /// The WebGL constants glTF uses.
-abstract final class _GLTFWebGL {
+abstract final class _GLTFModes {
   static const POINTS = 0;
   static const LINES = 1;
   static const LINE_LOOP = 2;
@@ -2808,11 +2808,11 @@ class GLTFParser extends GLTFLoaderPlugin {
         }
 
         // Convert strip/fan primitives to triangles
-        if (primitive['mode'] == _GLTFWebGL.TRIANGLE_STRIP) {
+        if (primitive['mode'] == _GLTFModes.TRIANGLE_STRIP) {
           geometryPromise = geometryPromise.then(
             (geometry) => BufferGeometryUtils.toTrianglesDrawMode(geometry, TriangleStripDrawMode),
           );
-        } else if (primitive['mode'] == _GLTFWebGL.TRIANGLE_FAN) {
+        } else if (primitive['mode'] == _GLTFModes.TRIANGLE_FAN) {
           geometryPromise = geometryPromise.then(
             (geometry) => BufferGeometryUtils.toTrianglesDrawMode(geometry, TriangleFanDrawMode),
           );
@@ -2867,9 +2867,9 @@ class GLTFParser extends GLTFLoaderPlugin {
         final material = materials[i];
         final mode = primitive['mode'];
 
-        if (mode == _GLTFWebGL.TRIANGLES ||
-            mode == _GLTFWebGL.TRIANGLE_STRIP ||
-            mode == _GLTFWebGL.TRIANGLE_FAN ||
+        if (mode == _GLTFModes.TRIANGLES ||
+            mode == _GLTFModes.TRIANGLE_STRIP ||
+            mode == _GLTFModes.TRIANGLE_FAN ||
             mode == null) {
           final needsSkinning = meshDef['isSkinnedMesh'] == true;
           final hasSkinningAttributes = geometry.hasAttribute('skinIndex') && geometry.hasAttribute('skinWeight');
@@ -2889,13 +2889,13 @@ class GLTFParser extends GLTFLoaderPlugin {
             // normalize skin weights to fix malformed assets (see #15319)
             mesh.normalizeSkinWeights();
           }
-        } else if (mode == _GLTFWebGL.LINES) {
+        } else if (mode == _GLTFModes.LINES) {
           mesh = LineSegments(geometry, material);
-        } else if (mode == _GLTFWebGL.LINE_STRIP) {
+        } else if (mode == _GLTFModes.LINE_STRIP) {
           mesh = Line(geometry, material);
-        } else if (mode == _GLTFWebGL.LINE_LOOP) {
+        } else if (mode == _GLTFModes.LINE_LOOP) {
           mesh = LineLoop(geometry, material);
-        } else if (mode == _GLTFWebGL.POINTS) {
+        } else if (mode == _GLTFModes.POINTS) {
           mesh = Points(geometry, material);
         } else {
           throw EntError('ENT.GLTFLoader: Primitive mode unsupported: $mode');

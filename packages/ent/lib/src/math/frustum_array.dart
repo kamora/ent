@@ -9,7 +9,7 @@ class FrustumArray {
   FrustumArray();
 
   /// The coordinate system to use.
-  int coordinateSystem = WebGLCoordinateSystem;
+  int coordinateSystem = GLCoordinateSystem;
 
   /// A pool of frustum instances. It may hold more entries than are currently in use; surplus instances
   /// are kept for reuse to avoid reallocating when array cameras of different lengths are rendered.

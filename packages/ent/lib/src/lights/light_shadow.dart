@@ -127,7 +127,7 @@ class LightShadow {
     final offsetX = viewport != null ? viewport.x / frameExtents.x : 0.0;
     final offsetY = viewport != null ? viewport.y / frameExtents.y : 0.0;
 
-    if (shadowCamera.coordinateSystem == WebGPUCoordinateSystem || shadowCamera.reversedDepth) {
+    if (shadowCamera.coordinateSystem == GPUCoordinateSystem || shadowCamera.reversedDepth) {
       shadowMatrix.set(
         0.5 * scaleX,
         0.0,

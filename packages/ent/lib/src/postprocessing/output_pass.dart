@@ -15,8 +15,8 @@ class OutputPass extends EffectPass<OutputMaterial> {
   @override
   void render(
     EffectComposerRenderer renderer,
-    WebGLRenderTarget writeBuffer,
-    WebGLRenderTarget readBuffer, [
+    RenderTarget writeBuffer,
+    RenderTarget readBuffer, [
     double? deltaTime,
     bool? maskActive,
   ]) {

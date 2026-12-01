@@ -812,7 +812,7 @@ class Matrix4 {
   ///
   /// `left`, `right`, `top` and `bottom` are the boundaries of the viewing frustum at the near plane; `near`
   /// and `far` the distances from the camera to the near and far planes. `coordinateSystem` is
-  /// [WebGLCoordinateSystem] (default) or [WebGPUCoordinateSystem]; `reversedDepth` (default `false`)
+  /// [GLCoordinateSystem] (default) or [GPUCoordinateSystem]; `reversedDepth` (default `false`)
   /// selects a reversed depth. Throws a [EntError] for any other coordinate system.
   Matrix4 makePerspective(
     double left,
@@ -821,7 +821,7 @@ class Matrix4 {
     double bottom,
     double near,
     double far, [
-    int coordinateSystem = WebGLCoordinateSystem,
+    int coordinateSystem = GLCoordinateSystem,
     bool reversedDepth = false,
   ]) {
     final te = elements;
@@ -838,10 +838,10 @@ class Matrix4 {
       c = near / (far - near);
       d = (far * near) / (far - near);
     } else {
-      if (coordinateSystem == WebGLCoordinateSystem) {
+      if (coordinateSystem == GLCoordinateSystem) {
         c = -(far + near) / (far - near);
         d = (-2 * far * near) / (far - near);
-      } else if (coordinateSystem == WebGPUCoordinateSystem) {
+      } else if (coordinateSystem == GPUCoordinateSystem) {
         c = -far / (far - near);
         d = (-far * near) / (far - near);
       } else {
@@ -874,7 +874,7 @@ class Matrix4 {
   ///
   /// `left`, `right`, `top` and `bottom` are the boundaries of the viewing frustum at the near plane; `near`
   /// and `far` the distances from the camera to the near and far planes. `coordinateSystem` is
-  /// [WebGLCoordinateSystem] (default) or [WebGPUCoordinateSystem]; `reversedDepth` (default `false`)
+  /// [GLCoordinateSystem] (default) or [GPUCoordinateSystem]; `reversedDepth` (default `false`)
   /// selects a reversed depth. Throws a [EntError] for any other coordinate system.
   Matrix4 makeOrthographic(
     double left,
@@ -883,7 +883,7 @@ class Matrix4 {
     double bottom,
     double near,
     double far, [
-    int coordinateSystem = WebGLCoordinateSystem,
+    int coordinateSystem = GLCoordinateSystem,
     bool reversedDepth = false,
   ]) {
     final te = elements;
@@ -900,10 +900,10 @@ class Matrix4 {
       c = 1 / (far - near);
       d = far / (far - near);
     } else {
-      if (coordinateSystem == WebGLCoordinateSystem) {
+      if (coordinateSystem == GLCoordinateSystem) {
         c = -2 / (far - near);
         d = -(far + near) / (far - near);
-      } else if (coordinateSystem == WebGPUCoordinateSystem) {
+      } else if (coordinateSystem == GPUCoordinateSystem) {
         c = -1 / (far - near);
         d = -near / (far - near);
       } else {

@@ -459,7 +459,7 @@ void declare(
           if (data['target'] case final Map pass) {
             final options = {...(pass['options'] as Map).cast<String, Object?>(), if (plain) 'samples': 0};
             final [width, height] = (pass['size'] as List).cast<int>();
-            final target = WebGLRenderTarget(width, height, options);
+            final target = RenderTarget(width, height, options);
             final own = pass['clear'] as List;
             addTearDown(target.dispose);
 
@@ -495,7 +495,7 @@ void declare(
         // A CubeCamera pass (scenes.mjs `cube`): updated once with the meshes marked `userData.cubeTarget` hidden,
         // whose envMap becomes the target's texture, as page.html does.
         if (data['cube'] case final Map pass) {
-          final target = WebGLCubeRenderTarget(pass['size'] as int, (pass['options'] as Map).cast<String, Object?>());
+          final target = CubeRenderTarget(pass['size'] as int, (pass['options'] as Map).cast<String, Object?>());
           final cube = CubeCamera((pass['near'] as num).toDouble(), (pass['far'] as num).toDouble(), target);
           final reflective = <Mesh>[];
           final [x, y, z] = (pass['position'] as List).cast<num>();
@@ -574,7 +574,7 @@ void declare(
                 ? EffectComposer(renderer)
                 : EffectComposer(
                     renderer,
-                    WebGLRenderTarget(size.toInt(), size.toInt(), {'type': HalfFloatType, 'samples': samples}),
+                    RenderTarget(size.toInt(), size.toInt(), {'type': HalfFloatType, 'samples': samples}),
                   );
             effects.addPass(RenderPass(scene, camera));
 

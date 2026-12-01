@@ -136,9 +136,4 @@ void main() {
     expect(() => gain.setTargetAtTime(1, -1, 1), throwsRangeError);
     expect(() => gain.setTargetAtTime(1, 0, -1), throwsRangeError);
   });
-
-  test('media elements and streams are not supported', () {
-    expect(() => context.createMediaElementSource(Object()), throwsUnsupportedError);
-    expect(() => context.createMediaStreamSource(Object()), throwsUnsupportedError);
-  });
 }

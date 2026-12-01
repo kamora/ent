@@ -259,10 +259,4 @@ class FakeContext implements AudioContext {
 
   @override
   AnalyserNode createAnalyser() => FakeAnalyser(_id('analyser'));
-
-  @override
-  AudioNode createMediaElementSource(Object mediaElement) => FakeNode(_id('mediaElement'));
-
-  @override
-  AudioNode createMediaStreamSource(Object mediaStream) => FakeNode(_id('mediaStream'));
 }

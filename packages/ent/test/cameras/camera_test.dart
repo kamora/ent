@@ -62,7 +62,7 @@ void main() {
 
       test('defaults', () {
         final cam = Camera();
-        expect(cam.coordinateSystem, WebGLCoordinateSystem);
+        expect(cam.coordinateSystem, GLCoordinateSystem);
         expect(cam.reversedDepth, isFalse);
         expect(cam.projectionMatrix.equals(Matrix4()), isTrue);
         expect(cam.projectionMatrixInverse.equals(Matrix4()), isTrue);
@@ -70,11 +70,11 @@ void main() {
       });
 
       test('copy', () {
-        final source = Camera()..coordinateSystem = WebGPUCoordinateSystem;
+        final source = Camera()..coordinateSystem = GPUCoordinateSystem;
         source.projectionMatrixInverse.makeScale(2, 3, 4);
 
         final cam = Camera().copy(source);
-        expect(cam.coordinateSystem, WebGPUCoordinateSystem);
+        expect(cam.coordinateSystem, GPUCoordinateSystem);
         expect(cam.projectionMatrixInverse.equals(source.projectionMatrixInverse), isTrue);
         expect(identical(cam.projectionMatrixInverse, source.projectionMatrixInverse), isFalse);
       });
@@ -162,7 +162,7 @@ void main() {
       expect(camera.matrixWorldInverse.elements, identity);
       expect(camera.projectionMatrix.elements, identity);
       expect(camera.projectionMatrixInverse.elements, identity);
-      expect([camera.coordinateSystem, camera.reversedDepth], [WebGLCoordinateSystem, false]);
+      expect([camera.coordinateSystem, camera.reversedDepth], [GLCoordinateSystem, false]);
     });
   });
 }

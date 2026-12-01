@@ -26,9 +26,9 @@ class Camera extends Object3D {
   /// The inverse of the camera's projection matrix.
   Matrix4 projectionMatrixInverse = Matrix4();
 
-  /// The coordinate system in which the camera is used ([WebGLCoordinateSystem] or
-  /// [WebGPUCoordinateSystem]).
-  int coordinateSystem = WebGLCoordinateSystem;
+  /// The coordinate system in which the camera is used ([GLCoordinateSystem] or
+  /// [GPUCoordinateSystem]).
+  int coordinateSystem = GLCoordinateSystem;
 
   // Set by the renderers, which are not ported yet.
   bool _reversedDepth = false;

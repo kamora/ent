@@ -23,7 +23,7 @@ void main() {
 
         expect(controls, isA<EventDispatcher>());
         expect(identical(controls.object, object), isTrue);
-        expect(controls.domElement, isNull);
+        expect(controls.element, isNull);
         expect(controls.enabled, isTrue);
         expect(controls.state, -1);
         expect(controls.keys, isEmpty);
@@ -35,11 +35,11 @@ void main() {
         final controls = _Counting(Object3D());
 
         controls.connect('a');
-        expect(controls.domElement, 'a');
+        expect(controls.element, 'a');
         expect(controls.disconnects, 0);
 
         controls.connect('b');
-        expect(controls.domElement, 'b');
+        expect(controls.element, 'b');
         expect(controls.disconnects, 1);
       });
 
@@ -48,7 +48,7 @@ void main() {
           ..disconnect()
           ..dispose()
           ..update(0.016);
-        expect(controls.domElement, 'element');
+        expect(controls.element, 'element');
       });
     });
   });

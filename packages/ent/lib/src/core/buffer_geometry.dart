@@ -3,9 +3,7 @@ part of '../../ent.dart';
 //
 // Members carry the types the reference's JSDoc declares: `index` and `indirect` are BufferAttributes, and
 // `attributes`/`morphAttributes` hold a BufferAttribute or an InterleavedBufferAttribute, which share the
-// BufferAttributeLike interface (exception E-DUCK). A GLBufferAttribute is not a BufferAttributeLike, so it cannot be
-// stored in `attributes` (exception E-GLATTR); the GLBufferAttribute branches of the bounding computations are kept for
-// a subclass implementing both.
+// BufferAttributeLike interface (exception E-DUCK).
 
 int _bufferGeometryId = 0;
 
@@ -432,17 +430,6 @@ class BufferGeometry extends EventDispatcher {
     final position = attributes['position'];
     final morphAttributesPosition = morphAttributes['position'];
 
-    if (position is GLBufferAttribute) {
-      error('BufferGeometry.computeBoundingBox(): GLBufferAttribute requires a manual bounding box.', [this]);
-
-      box.set(
-        Vector3(double.negativeInfinity, double.negativeInfinity, double.negativeInfinity),
-        Vector3(double.infinity, double.infinity, double.infinity),
-      );
-
-      return;
-    }
-
     if (position != null) {
       box.setFromBufferAttribute(position);
 
@@ -485,14 +472,6 @@ class BufferGeometry extends EventDispatcher {
 
     final position = attributes['position'];
     final morphAttributesPosition = morphAttributes['position'];
-
-    if (position is GLBufferAttribute) {
-      error('BufferGeometry.computeBoundingSphere(): GLBufferAttribute requires a manual bounding sphere.', [this]);
-
-      sphere.set(Vector3(), double.infinity);
-
-      return;
-    }
 
     if (position != null) {
       final attribute = position;

@@ -46,7 +46,7 @@ class _OrbitControlsListenerState extends State<OrbitControlsListener> {
   }
 
   void _connect() {
-    if (_controls.domElement == null) {
+    if (_controls.element == null) {
       _controls.connect(ControlsElement());
     }
   }
@@ -54,7 +54,7 @@ class _OrbitControlsListenerState extends State<OrbitControlsListener> {
   // Keeps the element the size of the child, as the DOM keeps clientWidth and clientHeight.
   void _resize() {
     final size = (context.findRenderObject()! as RenderBox).size;
-    (_controls.domElement! as ControlsElement)
+    (_controls.element! as ControlsElement)
       ..clientWidth = size.width
       ..clientHeight = size.height;
   }

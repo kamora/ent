@@ -1,7 +1,7 @@
 part of '../../ent.dart';
 
 // The DOM side of the controls (exception E-DOM-CONTROLS, docs/compatibility-exceptions.md). The reference's controls
-// read `domElement.clientWidth`, `clientHeight` and `getBoundingClientRect()` and receive DOM events. Here the element
+// read `element.clientWidth`, `clientHeight` and `getBoundingClientRect()` and receive DOM events. Here the element
 // is a `ControlsElement` the platform keeps sized, and the events are plain objects carrying the fields the controls
 // read; a platform adapter (ent_flutter's `OrbitControlsListener`) creates them.
 
@@ -22,10 +22,10 @@ class ControlsElement {
   /// The element's height.
   double clientHeight;
 
-  /// The cursor, as `domElement.style.cursor`: 'auto', 'grab' or 'grabbing'.
+  /// The cursor, as `element.style.cursor`: 'auto', 'grab' or 'grabbing'.
   String cursor = 'auto';
 
-  /// The touch action, as `domElement.style.touchAction`: 'none' while the controls are connected.
+  /// The touch action, as `element.style.touchAction`: 'none' while the controls are connected.
   String touchAction = '';
 
   /// The element's rectangle, as `getBoundingClientRect()` returns it.

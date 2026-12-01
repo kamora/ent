@@ -35,11 +35,11 @@ class ShadowMap {
 void prepareShadow(LightShadow shadow, {bool created = false}) {
   final camera = shadow.camera;
 
-  if (camera.coordinateSystem == WebGPUCoordinateSystem && !created) {
+  if (camera.coordinateSystem == GPUCoordinateSystem && !created) {
     return;
   }
 
-  camera.coordinateSystem = WebGPUCoordinateSystem;
+  camera.coordinateSystem = GPUCoordinateSystem;
 
   if (camera is PerspectiveCamera) {
     camera.updateProjectionMatrix();

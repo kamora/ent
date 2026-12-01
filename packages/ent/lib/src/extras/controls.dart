@@ -2,17 +2,17 @@ part of '../../ent.dart';
 
 /// Abstract base class for controls.
 ///
-/// `domElement` is a platform handle (in the reference: an `HTMLElement`); the platform package that implements a
+/// `element` is a platform handle (in the reference: an `HTMLElement`); the platform package that implements a
 /// concrete control decides its type (exception E-PLATFORM).
 class Controls extends EventDispatcher {
-  /// Constructs a new controls instance for `object`, listening on `domElement` if given.
-  Controls(this.object, [this.domElement]);
+  /// Constructs a new controls instance for `object`, listening on `element` if given.
+  Controls(this.object, [this.element]);
 
   /// The object that is managed by the controls.
   Object3D object;
 
   /// The HTML element used for event listeners (a platform handle).
-  Object? domElement;
+  Object? element;
 
   /// Whether the controls responds to user input or not.
   bool enabled = true;
@@ -34,11 +34,11 @@ class Controls extends EventDispatcher {
   /// Connects the controls to the DOM. This method has so called "side effects" since it adds the module's
   /// event listeners to the DOM.
   void connect(Object? element) {
-    if (domElement != null) {
+    if (this.element != null) {
       disconnect();
     }
 
-    domElement = element;
+    this.element = element;
   }
 
   /// Disconnects the controls from the DOM.

@@ -62,7 +62,7 @@ class _Entry {
 class GpuTarget {
   GpuTarget(this.color, this.depth, this.listener, {this.levels = 1, this.samples, this.depths, this.replay});
 
-  /// A cube texture (six slices) for a WebGLCubeRenderTarget.
+  /// A cube texture (six slices) for a CubeRenderTarget.
   final gpu.Texture color;
 
   /// For a target with `samples`, its 4× multisampled color, stored between renders and resolved into [color] at
@@ -161,7 +161,7 @@ class GpuTextures {
     }
 
     final texture = target.texture;
-    final cube = target is WebGLCubeRenderTarget;
+    final cube = target is CubeRenderTarget;
     final depth = target.depthTexture is DepthTexture && !cube && target.depth == 1;
     var samples = 1;
 
@@ -267,7 +267,7 @@ class GpuTextures {
   /// `renderTarget` set), `null` before the target is first drawn.
   GpuTarget? cube(Texture texture) {
     for (final MapEntry(key: target, value: entry) in _targets.entries) {
-      if (target is WebGLCubeRenderTarget && target.texture == texture) {
+      if (target is CubeRenderTarget && target.texture == texture) {
         return entry;
       }
     }

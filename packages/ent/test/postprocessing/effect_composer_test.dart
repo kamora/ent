@@ -76,7 +76,7 @@ class _Recorder implements EffectComposerRenderer {
   };
 
   @override
-  int get coordinateSystem => WebGLCoordinateSystem;
+  int get coordinateSystem => GLCoordinateSystem;
 
   @override
   int getActiveCubeFace() => 0;
@@ -172,8 +172,8 @@ class _Probe extends Pass {
   @override
   void render(
     EffectComposerRenderer renderer,
-    WebGLRenderTarget writeBuffer,
-    WebGLRenderTarget readBuffer, [
+    RenderTarget writeBuffer,
+    RenderTarget readBuffer, [
     double? deltaTime,
     bool? maskActive,
   ]) {
@@ -330,9 +330,9 @@ final Map<String, List<String> Function()> _scenarios = {
     _targets(composer, renderer);
     composer.reset();
     _targets(composer, renderer);
-    composer.reset(WebGLRenderTarget(5, 7));
+    composer.reset(RenderTarget(5, 7));
     _targets(composer, renderer);
-    _targets(EffectComposer(renderer, WebGLRenderTarget(9, 3)), renderer);
+    _targets(EffectComposer(renderer, RenderTarget(9, 3)), renderer);
     return renderer.log;
   },
   'fxaa': () {

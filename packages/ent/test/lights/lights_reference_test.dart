@@ -75,7 +75,7 @@ void main() {
     test('WebGPU coordinate system', () {
       final w = DirectionalLight();
       final camera = w.shadow.camera as OrthographicCamera;
-      camera.coordinateSystem = WebGPUCoordinateSystem;
+      camera.coordinateSystem = GPUCoordinateSystem;
       camera.updateProjectionMatrix();
       w.position.set(-2, 6, 1);
       w.updateMatrixWorld();

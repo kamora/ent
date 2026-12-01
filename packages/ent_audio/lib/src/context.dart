@@ -110,16 +110,6 @@ final class NativeAudioContext implements AudioContext, AudioDecodingContext, Fi
     return NativeAnalyser._(this);
   }
 
-  @override
-  AudioNode createMediaElementSource(Object mediaElement) {
-    throw UnsupportedError('ENT.NativeAudioContext: there are no media elements outside a browser.');
-  }
-
-  @override
-  AudioNode createMediaStreamSource(Object mediaStream) {
-    throw UnsupportedError('ENT.NativeAudioContext: there are no media streams outside a browser.');
-  }
-
   /// Decodes WAV, FLAC or MP3 [data] at the context's rate.
   @override
   Future<AudioBuffer> decodeAudioData(ByteBuffer data) async {

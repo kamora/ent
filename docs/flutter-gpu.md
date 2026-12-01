@@ -87,7 +87,7 @@ top-left pixel (Apple M1).
 ## Conventions the renderer handles
 
 - **Depth range.** Impeller clip space has z in [0, 1]. The renderer sets `camera.coordinateSystem =
-  WebGPUCoordinateSystem` and calls `updateProjectionMatrix()`, exactly what the reference's WebGPURenderer does,
+  GPUCoordinateSystem` and calls `updateProjectionMatrix()`, exactly what the reference's WebGPURenderer does,
   so projection matrices and frustum culling use the [0, 1] range. Depth clears to 1 and compares with the
   material's `depthFunc`; with `depthTest: false` depth is neither tested nor written, as in GL.
 - **Winding.** Front faces are counter-clockwise (the reference's convention). As `WebGLState.setFlipSided`, the winding
@@ -612,7 +612,7 @@ and Toon ignore rect area lights (the reference defines `RE_Direct_RectArea` onl
 
 ## Render targets
 
-`setRenderTarget(target)` makes `render` draw into a plain 2D `RenderTarget` (`WebGLRenderTarget` is the core
+`setRenderTarget(target)` makes `render` draw into a plain 2D `RenderTarget` (`RenderTarget` is the core
 subclass the reference has); `null` returns to the frame, and `getRenderTarget()` reads it back. Internal targets
 (transmission, PMREM, shadow maps) are described with their features.
 
@@ -699,11 +699,11 @@ The frame (no render target) as the reference draws the default framebuffer:
 
 ## CubeCamera
 
-`CubeCamera.update(renderer, scene)` draws the six faces into a `WebGLCubeRenderTarget` (core, the reference's
+`CubeCamera.update(renderer, scene)` draws the six faces into a `CubeRenderTarget` (core, the reference's
 constructor; E-CUBECAMERA): `setRenderTarget(target, face)` makes `render` draw into that slice of a cube color texture
 (`GpuTextures.target`, one 2D depth buffer for all faces).
 
-- Orientation: the renderer reports WebGPUCoordinateSystem, so the cube camera turns its cameras as for WebGPU and
+- Orientation: the renderer reports GPUCoordinateSystem, so the cube camera turns its cameras as for WebGPU and
   the faces hold a CubeTexture's layout (row 0 at NDC +y, as Flutter GPU stores it). The target's texture is then
   sampled with the x mirror of a CubeTexture (`GpuEnvironment.renderTarget` false, the PMREM's `flip` -1), as
   WebGPURenderer's CubeTextureNode does; WebGL's own orientation without the mirror gives the same texels.
@@ -1133,7 +1133,7 @@ E-ANTIALIAS.
 
 ## Render targets with samples
 
-`WebGLRenderTarget(w, h, {'samples': n})` with `n > 0` is drawn with 4× MSAA, as the reference draws into a multisampled
+`RenderTarget(w, h, {'samples': n})` with `n > 0` is drawn with 4× MSAA, as the reference draws into a multisampled
 renderbuffer and blits it into the target's texture after each render (`updateMultisampleRenderTarget`); exception
 E-ANTIALIAS.
 

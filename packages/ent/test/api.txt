@@ -63,7 +63,6 @@ Cache
 Camera
 CameraHelper
 CameraView
-CanvasTexture
 CapsuleGeometry
 CatmullRomCurve3
 CineonToneMapping
@@ -95,6 +94,7 @@ CubeCameraRenderer
 CubeDepthTexture
 CubeReflectionMapping
 CubeRefractionMapping
+CubeRenderTarget
 CubeTexture
 CubeTextureLoader
 CubicBezierCurve
@@ -171,9 +171,7 @@ FrontSide
 Frustum
 FrustumArray
 FullScreenQuad
-GLBufferAttribute
-GLSL1
-GLSL3
+GLCoordinateSystem
 GLTF
 GLTFLoader
 GLTFLoaderPlugin
@@ -183,6 +181,7 @@ GLTFParserOptions
 GLTFPluginCallback
 GLTFRefCache
 GLTFRegistry
+GPUCoordinateSystem
 GainNode
 Game
 GeometryFromJSON
@@ -197,8 +196,6 @@ GridHelper
 Group
 HDRLoader
 HSL
-HTMLTexture
-HTMLTexturePlatform
 HalfFloatType
 HemisphereLight
 HemisphereLightHelper
@@ -520,19 +517,12 @@ Vector2
 Vector3
 Vector4
 VectorKeyframeTrack
-VideoFrameTexture
-VideoTexture
-VideoTexturePlatform
 VignetteMaterial
 VignettePass
 Voxel
 VoxelDebris
 VoxelHit
 VoxelWorld
-WebGLCoordinateSystem
-WebGLCubeRenderTarget
-WebGLRenderTarget
-WebGPUCoordinateSystem
 WireframeGeometry
 WrapAroundEnding
 ZeroCurvatureEnding

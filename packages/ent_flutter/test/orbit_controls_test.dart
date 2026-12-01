@@ -49,7 +49,7 @@ void main() {
     expect(c.getAzimuthalAngle() - azimuth, closeTo(-2 * math.pi * 45 * 0.7 / height, 1e-12));
     expect(c.getPolarAngle() - polar, closeTo(2 * math.pi * 20 * 0.7 / height, 1e-12));
     expect(c.getDistance(), closeTo(5, 1e-12));
-    expect((c.domElement! as ControlsElement).clientHeight, height);
+    expect((c.element! as ControlsElement).clientHeight, height);
   });
 
   testWidgets('a left mouse drag rotates, a right drag and shift + left drag pan', (tester) async {

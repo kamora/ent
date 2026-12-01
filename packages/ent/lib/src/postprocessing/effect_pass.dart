@@ -18,8 +18,8 @@ class EffectPass<M extends EffectMaterial> extends Pass {
   @override
   void render(
     EffectComposerRenderer renderer,
-    WebGLRenderTarget writeBuffer,
-    WebGLRenderTarget readBuffer, [
+    RenderTarget writeBuffer,
+    RenderTarget readBuffer, [
     double? deltaTime,
     bool? maskActive,
   ]) {

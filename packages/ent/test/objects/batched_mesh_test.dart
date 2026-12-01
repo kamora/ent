@@ -202,17 +202,12 @@ void main() {
         expect(head((indirect.image as DataImage).data, 3), [2, 1, 0]);
       });
 
-      test('onBeforeShadow and a WebGPU renderer', () {
+      test('onBeforeShadow', () {
         final s = batched();
         final camera = PerspectiveCamera(60, 1, 0.1, 100)..updateMatrixWorld();
 
         s.mesh.onBeforeShadow(Object(), null, null, camera, s.mesh.geometry, s.material, null);
         expect(s.mesh.multiDrawCount, 3);
-
-        final indirect = s.mesh.indirectTexture;
-        final version = indirect.version;
-        s.mesh.onBeforeRender(_WebGPURenderer(), null, camera, s.mesh.geometry, s.material, null);
-        expect(indirect.version, version + 1, reason: 'only flags the texture');
       });
 
       test('raycast', () {
@@ -335,8 +330,4 @@ void main() {
       });
     });
   });
-}
-
-class _WebGPURenderer {
-  bool get isWebGPURenderer => true;
 }

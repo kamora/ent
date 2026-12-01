@@ -54,13 +54,13 @@ const _orbitControlsEPS = 0.000001;
 /// - Zoom: middle mouse, or mousewheel / touch: two-finger spread or squish.
 /// - Pan: right mouse, or left mouse + ctrl/meta/shiftKey, or arrow keys / touch: two-finger move.
 ///
-/// `domElement` is a [ControlsElement]; a platform adapter feeds input through [onPointerDown],
+/// `element` is a [ControlsElement]; a platform adapter feeds input through [onPointerDown],
 /// [onPointerMove], [onPointerUp], [onPointerCancel], [onMouseWheel] and [onKeyDown].
 class OrbitControls extends Controls {
   /// Constructs a new controls instance for `object` (a perspective or orthographic camera).
-  OrbitControls(Object3D object, [ControlsElement? domElement])
+  OrbitControls(Object3D object, [ControlsElement? element])
     : _quat = Quaternion().setFromUnitVectors(object.up, Vector3(0, 1, 0)),
-      super(object, domElement) {
+      super(object, element) {
     state = OrbitControlsState.NONE;
     keys = {'LEFT': 'ArrowLeft', 'UP': 'ArrowUp', 'RIGHT': 'ArrowRight', 'BOTTOM': 'ArrowDown'};
     mouseButtons = {'LEFT': MOUSE.ROTATE, 'MIDDLE': MOUSE.DOLLY, 'RIGHT': MOUSE.PAN};
@@ -70,8 +70,8 @@ class OrbitControls extends Controls {
     zoom0 = _zoomOf(object);
     _quatInverse = _quat.clone().invert();
 
-    if (this.domElement != null) {
-      connect(this.domElement);
+    if (this.element != null) {
+      connect(this.element);
     }
 
     update();
@@ -178,7 +178,7 @@ class OrbitControls extends Controls {
   String _cursorStyle = 'auto';
 
   // the target DOM element for key events
-  ControlsElement? _domElementKeyEvents;
+  ControlsElement? _keyElement;
 
   // internals
 
@@ -224,7 +224,7 @@ class OrbitControls extends Controls {
   bool _pointerListening = false;
   bool _keyUpListening = false;
 
-  ControlsElement get _element => domElement! as ControlsElement;
+  ControlsElement get _element => element! as ControlsElement;
 
   /// Defines the visual representation of the cursor: 'auto' or 'grab'.
   set cursorStyle(String type) {
@@ -290,14 +290,14 @@ class OrbitControls extends Controls {
 
   /// Adds key event listeners to the given element. Calling this method is necessary for [onKeyDown] to move
   /// the camera, as the keyboard listener is attached only here.
-  void listenToKeyEvents(ControlsElement domElement) {
-    _domElementKeyEvents = domElement;
+  void listenToKeyEvents(ControlsElement element) {
+    _keyElement = element;
   }
 
   /// Removes the key event listener previously defined with `listenToKeyEvents()`.
   void stopListenToKeyEvents() {
-    if (_domElementKeyEvents != null) {
-      _domElementKeyEvents = null;
+    if (_keyElement != null) {
+      _keyElement = null;
     }
   }
 
@@ -1185,7 +1185,7 @@ class OrbitControls extends Controls {
 
   /// The `keydown` listener `listenToKeyEvents()` attaches.
   void onKeyDown(ControlsKeyEvent event) {
-    if (_domElementKeyEvents == null || enabled == false) {
+    if (_keyElement == null || enabled == false) {
       return;
     }
 

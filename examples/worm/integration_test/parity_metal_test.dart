@@ -69,7 +69,7 @@ Future<void> main() async {
     final results = <String, Map<String, int>>{};
 
     for (final samples in [0, 4]) {
-      final target = WebGLRenderTarget(64, 64, {'samples': samples});
+      final target = RenderTarget(64, 64, {'samples': samples});
       final pixels = Uint8List(64 * 64 * 4);
       addTearDown(target.dispose);
       renderer

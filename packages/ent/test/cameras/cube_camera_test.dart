@@ -62,7 +62,7 @@ void main() {
 
         final fresh = CubeCamera(1, 10);
         final cameras = List.of(fresh.children);
-        fresh.coordinateSystem = WebGLCoordinateSystem;
+        fresh.coordinateSystem = GLCoordinateSystem;
         fresh.updateCoordinateSystem();
         expect(fresh.children, cameras, reason: 'same cameras, same order');
 

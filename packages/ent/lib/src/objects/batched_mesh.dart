@@ -296,21 +296,11 @@ class BatchedMesh extends Mesh {
 
     // The reference declares these as methods; Object3D holds them as replaceable callbacks (exception E-EVENT).
     onBeforeRender = (renderer, scene, camera, geometry, material, group) {
-      if (_batchedMeshIsTrue(renderer, (r) => r.isWebGPURenderer)) {
-        // WebGPU handles the draw parameters itself; only signal the change
-
-        if (_visibilityChanged || perObjectFrustumCulled || sortObjects) {
-          _indirectTexture!.needsUpdate = true;
-        }
-      } else {
-        _updateDrawParameters(camera! as Camera, geometry! as BufferGeometry, material);
-      }
+      _updateDrawParameters(camera! as Camera, geometry! as BufferGeometry, material);
     };
 
     onBeforeShadow = (renderer, object, camera, shadowCamera, geometry, depthMaterial, group) {
-      if (!_batchedMeshIsTrue(renderer, (r) => r.isWebGPURenderer)) {
-        _updateDrawParameters(shadowCamera! as Camera, geometry! as BufferGeometry, depthMaterial);
-      }
+      _updateDrawParameters(shadowCamera! as Camera, geometry! as BufferGeometry, depthMaterial);
     };
   }
 

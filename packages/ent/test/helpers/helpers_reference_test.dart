@@ -116,7 +116,7 @@ void main() {
       perspective.updateMatrixWorld();
       expectCamera(CameraHelper(perspective), 'cameraPerspective');
 
-      final ortho = OrthographicCamera(-2, 3, 4, -1, 0.5, 20)..coordinateSystem = WebGPUCoordinateSystem;
+      final ortho = OrthographicCamera(-2, 3, 4, -1, 0.5, 20)..coordinateSystem = GPUCoordinateSystem;
       ortho.updateProjectionMatrix();
       expectCamera(CameraHelper(ortho), 'cameraOrthoWebGPU');
 
