@@ -86,15 +86,16 @@ EntView(renderer: renderer, scene: scene, camera: camera, onFrame: game.frame);
 ```
 
 - The loop: `Game.update(delta)` advances game time by `delta` real seconds times `timeScale`; nothing moves while
-  `paused`. `Game.frame(elapsed)` does the same from a running total, as `EntView`'s `onFrame` passes it.
-  `Game.mixers` advance by game time, so animations pause and slow down with the game.
+  `paused`. `Game.frame(elapsed)` does the same from a running total, as `EntView`'s `onFrame` passes it, by at most
+  `longest` (0.1 s) a frame, so a long pause doesn't leap the game ahead. `Game.mixers` advance by game time, so
+  animations pause and slow down with the game.
 - Tasks: `after`, `every` and `everyFrame` run code in game time. A task with an `owner` runs while that object is in
   the scene and ends the first frame it is not, so removing an object ends what it scheduled. `Task.cancel` and
-  `Game.cancelAll(owner)` end tasks early; `Task.done` completes `true` when a task ran to its end, `false` otherwise.
-- Tweens: `move`, `turn`, `face`, `resize` (scale), `fade` (a material's opacity) and `tween` (any number) change a
-  value over game time, after an optional `delay`, along an `Ease` curve or your own. Each reads its start value when
-  it starts; a new tween of the same kind on the same target replaces the running one (`turn` and `face` are one
-  kind). `await game.move(...).done` waits for it.
+  `Game.cancelOwned(owner)` end tasks early; `Task.done` completes `true` when a task ran to its end, `false` otherwise.
+- Tweens: `move`, `turn`, `face`, `scale`, `fade` (a material's opacity) and `tween` (any number) change a value over
+  game time, after an optional `delay`, along an `Ease` curve or your own. Each reads its start value when it starts; a
+  new tween of the same kind on the same target replaces the running one (`turn` and `face` are one kind).
+  `await game.move(...).done` waits for it.
 - Input: game code reads actions (`isDown`, `wasPressed`, `wasReleased`) and axes (`axis`, from -1 to 1) by name.
   Sources are names too: keys by their W3C `KeyboardEvent.code` (`'KeyW'`, `'Space'`), gamepad and joystick parts by
   the names an adapter gives them; an adapter reports them with `press`, `release` and `move`. `Game.update` ends the

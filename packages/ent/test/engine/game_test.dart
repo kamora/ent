@@ -26,11 +26,26 @@ void main() {
     test('frame turns a running total into deltas, starting with the first call', () {
       final game = Game(Scene())
         ..frame(const Duration(seconds: 3))
-        ..frame(const Duration(milliseconds: 3250));
-      expect(game.time, 0.25);
+        ..frame(const Duration(milliseconds: 3025));
+      expect(game.time, closeTo(0.025, 1e-12));
 
-      game.frame(const Duration(milliseconds: 3750));
-      expect(game.time, 0.75);
+      game.frame(const Duration(milliseconds: 3100));
+      expect(game.time, closeTo(0.1, 1e-12));
+    });
+
+    test('frame moves the game on by at most longest', () {
+      final game = Game(Scene())
+        ..frame(Duration.zero)
+        ..frame(const Duration(seconds: 100));
+      expect(game.time, closeTo(0.1, 1e-12));
+
+      game
+        ..longest = 1
+        ..frame(const Duration(seconds: 200));
+      expect(game.time, closeTo(1.1, 1e-12));
+
+      game.frame(const Duration(milliseconds: 200500));
+      expect(game.time, closeTo(1.6, 1e-12));
     });
 
     test('after runs once, on the first frame at or past its time', () {
@@ -105,7 +120,7 @@ void main() {
       expect(task.active, isFalse);
     });
 
-    test('cancel and cancelAll end tasks', () {
+    test('cancel and cancelOwned end tasks', () {
       final scene = Scene();
       final object = Object3D();
       scene.add(object);
@@ -120,7 +135,7 @@ void main() {
       game.update(0.1);
       expect(runs, 101);
 
-      game.cancelAll(object);
+      game.cancelOwned(object);
       game.update(0.1);
       expect(runs, 201);
       expect([mine.active, other.active, kept.active], [false, false, true]);

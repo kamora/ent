@@ -19,6 +19,11 @@ class Game {
   /// How fast game time runs against real time: 1 at normal speed, 0.5 at half speed.
   double timeScale = 1;
 
+  /// The longest step one [frame] may move the game on, in real seconds. After a long pause between frames, such as
+  /// while the window was hidden or the app stopped in a debugger, the game goes on from where it stopped rather than
+  /// leaping the whole gap at once.
+  double longest = 0.1;
+
   /// The animation mixers advanced by game time each frame, after the tasks.
   final List<AnimationMixer> mixers = [];
 
@@ -68,11 +73,11 @@ class Game {
   }
 
   /// Advances the game to [elapsed], a running total of real time such as `EntView`'s `onFrame` passes: the first
-  /// call only starts counting, each later one calls [update] with the seconds since the previous. With an `EntView`:
-  /// `onFrame: game.frame`.
+  /// call only starts counting, each later one calls [update] with the seconds since the previous, at most [longest].
+  /// With an `EntView`: `onFrame: game.frame`.
   void frame(Duration elapsed) {
     if (_elapsed case final previous?) {
-      update((elapsed - previous).inMicroseconds / Duration.microsecondsPerSecond);
+      update(math.min((elapsed - previous).inMicroseconds / Duration.microsecondsPerSecond, longest));
     }
 
     _elapsed = elapsed;
@@ -99,7 +104,7 @@ class Game {
   }
 
   /// Ends every task [owner] owns.
-  void cancelAll(Object3D owner) {
+  void cancelOwned(Object3D owner) {
     for (final task in _tasks) {
       if (identical(task.owner, owner)) {
         task.cancel();

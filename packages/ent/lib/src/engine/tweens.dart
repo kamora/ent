@@ -1,9 +1,6 @@
 part of '../../ent.dart';
 
-/// A curve over a tween's progress: from 0 at its start to 1 at its end.
-typedef Easing = double Function(double t);
-
-/// Common easings.
+/// Common easings: curves over a tween's progress, from 0 at its start to 1 at its end.
 abstract final class Ease {
   /// Constant speed.
   static double linear(double t) => t;
@@ -24,13 +21,19 @@ abstract final class Ease {
   }
 }
 
-/// Tweens: properties changed gradually over game time, after an optional delay and along an [Easing]. Each reads its
-/// start value when it starts, after its delay, and returns its [Task], whose [Task.done] completes `true` on arrival.
-/// A tween of an object is owned by that object; a new tween of the same kind on the same target replaces the running
-/// one.
+/// Tweens: properties changed gradually over game time, after an optional delay and along an easing (see [Ease]).
+/// Each reads its start value when it starts, after its delay, and returns its [Task], whose [Task.done] completes
+/// `true` on arrival. A tween of an object is owned by that object; a new tween of the same kind on the same target
+/// replaces the running one.
 extension Tweens on Game {
   /// Moves [object] to the local position [to] over [seconds].
-  Task move(Object3D object, Vector3 to, double seconds, {double delay = 0, Easing easing = Ease.linear}) {
+  Task move(
+    Object3D object,
+    Vector3 to,
+    double seconds, {
+    double delay = 0,
+    double Function(double t) easing = Ease.linear,
+  }) {
     final from = Vector3();
     final target = to.clone();
     return _tween(
@@ -45,7 +48,13 @@ extension Tweens on Game {
   }
 
   /// Turns [object] to the local rotation [to] over [seconds], along the shortest way.
-  Task turn(Object3D object, Euler to, double seconds, {double delay = 0, Easing easing = Ease.linear}) {
+  Task turn(
+    Object3D object,
+    Euler to,
+    double seconds, {
+    double delay = 0,
+    double Function(double t) easing = Ease.linear,
+  }) {
     final from = Quaternion();
     final target = Quaternion().setFromEuler(to);
     return _tween(
@@ -61,7 +70,13 @@ extension Tweens on Game {
 
   /// Turns [object] over [seconds] until it faces [point] (world coordinates), as [Object3D.lookAt] would turn it at
   /// once; cameras and lights face it with their own forward direction.
-  Task face(Object3D object, Vector3 point, double seconds, {double delay = 0, Easing easing = Ease.linear}) {
+  Task face(
+    Object3D object,
+    Vector3 point,
+    double seconds, {
+    double delay = 0,
+    double Function(double t) easing = Ease.linear,
+  }) {
     final from = Quaternion();
     final target = Quaternion();
     final at = point.clone();
@@ -74,11 +89,17 @@ extension Tweens on Game {
   }
 
   /// Scales [object] to [to] over [seconds].
-  Task resize(Object3D object, Vector3 to, double seconds, {double delay = 0, Easing easing = Ease.linear}) {
+  Task scale(
+    Object3D object,
+    Vector3 to,
+    double seconds, {
+    double delay = 0,
+    double Function(double t) easing = Ease.linear,
+  }) {
     final from = Vector3();
     final target = to.clone();
     return _tween(
-      (object, 'resize'),
+      (object, 'scale'),
       seconds,
       delay,
       easing,
@@ -95,7 +116,7 @@ extension Tweens on Game {
     double to,
     double seconds, {
     double delay = 0,
-    Easing easing = Ease.linear,
+    double Function(double t) easing = Ease.linear,
     Object3D? owner,
   }) {
     var from = 0.0;
@@ -118,7 +139,7 @@ extension Tweens on Game {
     double seconds,
     void Function(double value) apply, {
     double delay = 0,
-    Easing easing = Ease.linear,
+    double Function(double t) easing = Ease.linear,
     Object3D? owner,
   }) {
     return _tween(null, seconds, delay, easing, owner, () {}, (t) => apply(from + (to - from) * t));
@@ -130,7 +151,7 @@ extension Tweens on Game {
     (Object, String)? key,
     double seconds,
     double delay,
-    Easing easing,
+    double Function(double t) easing,
     Object3D? owner,
     void Function() start,
     void Function(double t) apply,

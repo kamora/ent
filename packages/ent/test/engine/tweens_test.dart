@@ -59,10 +59,10 @@ void main() {
 
       // Different kinds run side by side.
       final moving = game.move(object, Vector3(0, 0, 0), 1);
-      final resizing = game.resize(object, Vector3(2, 2, 2), 1);
+      final scaling = game.scale(object, Vector3(2, 2, 2), 1);
       game.update(1);
       expect(await moving.done, isTrue);
-      expect(await resizing.done, isTrue);
+      expect(await scaling.done, isTrue);
       expect(object.scale.toArray(), [2, 2, 2]);
     });
 

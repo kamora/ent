@@ -131,7 +131,6 @@ DynamicDrawUsage
 DynamicReadUsage
 Earcut
 Ease
-Easing
 EdgesGeometry
 EffectComposer
 EffectComposerRenderer

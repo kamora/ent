@@ -143,7 +143,6 @@ const List<String> publicNames = [
   'DynamicReadUsage',
   'Earcut',
   'Ease',
-  'Easing',
   'EdgesGeometry',
   'EffectComposer',
   'EffectComposerRenderer',
@@ -1543,7 +1542,7 @@ final Map<String, Map<String, Function Function(Object)>> methods = {
     'after': (o) => (o as Game).after,
     'every': (o) => (o as Game).every,
     'everyFrame': (o) => (o as Game).everyFrame,
-    'cancelAll': (o) => (o as Game).cancelAll,
+    'cancelOwned': (o) => (o as Game).cancelOwned,
   },
   'GeometryGroup': {},
   'GridHelper': {'clone': (o) => (o as GridHelper).clone, 'dispose': (o) => (o as GridHelper).dispose},
@@ -3554,6 +3553,7 @@ final Map<String, Map<String, void Function(Object, Object?)>> setters = {
   'Game': {
     'paused': (o, v) => (o as Game).paused = v as bool,
     'timeScale': (o, v) => (o as Game).timeScale = v as double,
+    'longest': (o, v) => (o as Game).longest = v as double,
   },
   'GeometryGroup': {
     'start': (o, v) => (o as GeometryGroup).start = v as int,
