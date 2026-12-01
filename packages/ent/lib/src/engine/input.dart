@@ -4,11 +4,14 @@ part of '../../ent.dart';
 /// Flutter, the keyboard, gamepads and an on-screen joystick) reports what the sources do through [press], [release]
 /// and [move]; the game asks [isDown], [wasPressed], [wasReleased] and [axis] by action or axis name.
 ///
-/// Sources are names: keyboard keys by their W3C `KeyboardEvent.code` (`'KeyW'`, `'Space'`, `'ArrowLeft'`), gamepad
-/// buttons and sticks and joystick parts by names the adapter gives them (`'GamepadA'`, `'LeftStickX'`). A pointer
-/// (mouse or touch) is the buttons `'Pointer'` (the primary button or a touch), `'PointerSecondary'` and
-/// `'PointerMiddle'`, and the analog sources `'PointerX'` and `'PointerY'`, its position in normalized device
-/// coordinates, -1 to 1 from left to right and from bottom to top, read together as [pointer]. A frame ends with
+/// Sources are names: keyboard keys by their W3C `KeyboardEvent.code` (`'KeyW'`, `'Space'`, `'ArrowLeft'`,
+/// `'Numpad0'`); gamepad buttons as `'GamepadA'`, `'GamepadL1'`, `'GamepadStart'` and the like, its sticks as the
+/// analog sources `'GamepadLeftStickX'`, `'GamepadLeftStickY'`, `'GamepadRightStickX'` and `'GamepadRightStickY'`, and
+/// its triggers, where they report how far they are pressed, as the analog `'GamepadL2'` and `'GamepadR2'`; an
+/// on-screen joystick as `'JoystickX'` and `'JoystickY'`, or names the app gives it. A pointer (mouse or touch) is the
+/// buttons `'Pointer'` (the primary button or a touch), `'PointerSecondary'` and `'PointerMiddle'`, and the analog
+/// sources `'PointerX'` and `'PointerY'`, its position in normalized device coordinates, read together as [pointer].
+/// Every analog source runs from -1 to 1, with right and up positive. A frame ends with
 /// [endFrame], which `Game.update` calls, so [wasPressed] and [wasReleased] hold for one frame.
 class Input {
   /// Analog values within this distance of 0 count as 0, so a resting stick does not drift.

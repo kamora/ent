@@ -79,7 +79,7 @@ game.after(2, () => game.move(door, Vector3(1.2, 0, 0), 1.5, easing: Ease.inOutC
 
 game.input
   ..bind('jump', ['Space', 'GamepadA'])
-  ..bindAxis('moveX', negative: ['KeyA', 'ArrowLeft'], positive: ['KeyD', 'ArrowRight'], analog: ['LeftStickX']);
+  ..bindAxis('moveX', negative: ['KeyA', 'ArrowLeft'], positive: ['KeyD', 'ArrowRight'], analog: ['GamepadLeftStickX']);
 
 // In the widget tree, EntView drives the game:
 EntView(renderer: renderer, scene: scene, camera: camera, onFrame: game.frame);
@@ -97,17 +97,19 @@ EntView(renderer: renderer, scene: scene, camera: camera, onFrame: game.frame);
   new tween of the same kind on the same target replaces the running one (`turn` and `face` are one kind).
   `await game.move(...).done` waits for it.
 - Input: game code reads actions (`isDown`, `wasPressed`, `wasReleased`) and axes (`axis`, from -1 to 1) by name.
-  Sources are names too: keys by their W3C `KeyboardEvent.code` (`'KeyW'`, `'Space'`), gamepad and joystick parts by
-  the names an adapter gives them; an adapter reports them with `press`, `release` and `move`. `Game.update` ends the
-  input frame, also while paused, so `wasPressed` holds for exactly one frame.
+  Sources are names too: keys by their W3C `KeyboardEvent.code` (`'KeyW'`, `'Space'`), gamepad buttons as
+  `'GamepadA'` and the like, its sticks as `'GamepadLeftStickX'`/`'Y'` and `'GamepadRightStickX'`/`'Y'`; an adapter
+  reports them with `press`, `release` and `move`. Every analog source runs from -1 to 1, right and up positive. Names
+  are plain strings, so a misspelt one never fires rather than failing to compile. `Game.update` ends the input
+  frame, also while paused, so `wasPressed` holds for exactly one frame.
 - Pointers: mouse buttons and touches are the sources `'Pointer'` (primary button or touch), `'PointerSecondary'` and
   `'PointerMiddle'`; the position is `'PointerX'` and `'PointerY'` in normalized device coordinates, read together as
   `input.pointer`, so picking is `raycaster.setFromCamera(game.input.pointer!, camera)`, then
   `world.pick(raycaster.ray)` or `raycaster.intersectObjects(...)`.
 - In Flutter, the renderer packages bring the adapter: wrap the view in `KeyboardInput(input: game.input, child: ...)`
   for the keyboard (and gamepad buttons the platform sends as keys) and in `PointerInput(input: game.input, child: ...)`
-  for the mouse and touch, and add a `Joystick` (sources `'JoystickX'` and
-  `'JoystickY'`) or `TouchButton`s on touch screens.
+  for the mouse and touch, and add a `Joystick` (sources `'JoystickX'` and `'JoystickY'`) or `TouchButton`s on touch
+  screens.
 - Voxels: `VoxelWorld` is an object holding palette indices on an unbounded grid, split into chunks (16 voxels a
   side by default), each drawn as one greedy mesh with vertex colors. `setVoxel` marks the chunks a change affects;
   `update` rebuilds them, all at once or within `maxChunks` or a time `budget`, so a large change spreads over

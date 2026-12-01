@@ -55,6 +55,12 @@ void main() {
       expect(keyCode(PhysicalKeyboardKey.f12), 'F12');
       expect(keyCode(PhysicalKeyboardKey.arrowUp), 'ArrowUp');
       expect(keyCode(PhysicalKeyboardKey.shiftRight), 'ShiftRight');
+      expect(keyCode(PhysicalKeyboardKey.delete), 'Delete');
+      expect(keyCode(PhysicalKeyboardKey.pageDown), 'PageDown');
+      expect(keyCode(PhysicalKeyboardKey.numpad0), 'Numpad0');
+      expect(keyCode(PhysicalKeyboardKey.numpad1), 'Numpad1');
+      expect(keyCode(PhysicalKeyboardKey.numpad9), 'Numpad9');
+      expect(keyCode(PhysicalKeyboardKey.numpadEnter), 'NumpadEnter');
       expect(keyCode(PhysicalKeyboardKey.gameButtonA), 'GamepadA');
       expect(keyCode(PhysicalKeyboardKey.gameButtonThumbRight), 'GamepadRightStick');
       expect(keyCode(PhysicalKeyboardKey.audioVolumeUp), isNull);
@@ -98,14 +104,14 @@ void main() {
       expect([input.axis('moveX'), input.axis('moveY')], [0.5, 0]);
 
       await gesture.moveTo(const Offset(50, 0));
-      expect([input.axis('moveX'), input.axis('moveY')], [0, -1], reason: 'up is negative');
+      expect([input.axis('moveX'), input.axis('moveY')], [0, 1], reason: 'up is positive');
 
       await gesture.moveTo(const Offset(250, 50));
       expect([input.axis('moveX'), input.axis('moveY')], [1, 0], reason: 'clamped to the circle');
 
       await gesture.moveTo(const Offset(150, 150));
       expect(input.axis('moveX'), closeTo(0.7071, 1e-4), reason: 'diagonally, to the circle, not the square');
-      expect(input.axis('moveY'), closeTo(0.7071, 1e-4));
+      expect(input.axis('moveY'), closeTo(-0.7071, 1e-4));
 
       await gesture.up();
       expect([input.axis('moveX'), input.axis('moveY')], [0, 0]);

@@ -105,6 +105,21 @@ final Map<int, String> _keyCodes = {
   0x00070050: 'ArrowLeft',
   0x00070051: 'ArrowDown',
   0x00070052: 'ArrowUp',
+  PhysicalKeyboardKey.insert.usbHidUsage: 'Insert',
+  PhysicalKeyboardKey.home.usbHidUsage: 'Home',
+  PhysicalKeyboardKey.pageUp.usbHidUsage: 'PageUp',
+  PhysicalKeyboardKey.delete.usbHidUsage: 'Delete',
+  PhysicalKeyboardKey.end.usbHidUsage: 'End',
+  PhysicalKeyboardKey.pageDown.usbHidUsage: 'PageDown',
+  PhysicalKeyboardKey.numLock.usbHidUsage: 'NumLock',
+  PhysicalKeyboardKey.numpadDivide.usbHidUsage: 'NumpadDivide',
+  PhysicalKeyboardKey.numpadMultiply.usbHidUsage: 'NumpadMultiply',
+  PhysicalKeyboardKey.numpadSubtract.usbHidUsage: 'NumpadSubtract',
+  PhysicalKeyboardKey.numpadAdd.usbHidUsage: 'NumpadAdd',
+  PhysicalKeyboardKey.numpadEnter.usbHidUsage: 'NumpadEnter',
+  for (var i = 0; i < 9; i++) PhysicalKeyboardKey.numpad1.usbHidUsage + i: 'Numpad${i + 1}',
+  PhysicalKeyboardKey.numpad0.usbHidUsage: 'Numpad0',
+  PhysicalKeyboardKey.numpadDecimal.usbHidUsage: 'NumpadDecimal',
   0x000700e0: 'ControlLeft',
   0x000700e1: 'ShiftLeft',
   0x000700e2: 'AltLeft',
@@ -228,7 +243,7 @@ class _PointerInputState extends State<PointerInput> {
 }
 
 /// An on-screen stick that reports its position to an [Input] as two analog sources, [x] and [y], each from -1 to 1:
-/// right and down are positive, as on a gamepad's stick. It springs back to the center, reporting 0, when released.
+/// right and up are positive, as for every analog source. It springs back to the center, reporting 0, when released.
 class Joystick extends StatefulWidget {
   /// A stick [size] logical pixels across, reporting to [input].
   const Joystick({
@@ -278,7 +293,7 @@ class _JoystickState extends State<Joystick> {
     setState(() => _knob = knob);
     widget.input
       ..move(widget.x, knob.dx)
-      ..move(widget.y, knob.dy);
+      ..move(widget.y, -knob.dy);
   }
 
   @override
