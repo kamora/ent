@@ -8,7 +8,7 @@ import 'dart:typed_data';
 
 // ignore: implementation_imports
 import 'package:ent_flutter/src/gpu/backend.dart';
-import 'package:ent_opengl/ent_opengl.dart';
+import 'package:ent_opengl/src/backend.dart';
 import 'package:ent_renderer/gpu.dart' as ent;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_math/vector_math.dart' as vm;
@@ -87,7 +87,7 @@ Future<Uint8List> frame(ent.GpuContext context, ent.ShaderLibrary library) async
 
 void main() {
   test('a frame drawn through GL matches the one drawn through Flutter GPU, byte for byte', () async {
-    final gl = await frame(GlContext(), GlLibrary(bundleBytes()));
+    final gl = await frame(GLContext(), GLLibrary(bundleBytes()));
     final flutter = await frame(FlutterGpuContext.shared, (await FlutterGpuLibrary.fromAsset(bundle))!);
 
     // Not just the clear color: the frame shows black, three of the texture's colors and the blended corner.
@@ -96,8 +96,8 @@ void main() {
   });
 
   test('the bundle\'s member offsets are the ones GL lays out', () {
-    final context = GlContext();
-    final library = GlLibrary(bundleBytes());
+    final context = GLContext();
+    final library = GLLibrary(bundleBytes());
     final shader = library['MeshVertex']!;
     final slot = shader.getUniformSlot('VertInfo');
     final pipeline = context.createRenderPipeline(shader, library['ShadowFragment']!);

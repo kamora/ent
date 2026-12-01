@@ -142,7 +142,8 @@ class _BenchViewState extends State<_BenchView> with SingleTickerProviderStateMi
     final t1 = _watch.elapsedMicroseconds;
     bench.scene.updateMatrixWorld();
     final t2 = _watch.elapsedMicroseconds;
-    final image = widget.renderer.render(bench.scene, bench.camera);
+    widget.renderer.render(bench.scene, bench.camera);
+    final image = widget.renderer.texture!.asImage();
     frames?.add([elapsed.inMicroseconds, t1 - t0, t2 - t1, _watch.elapsedMicroseconds - t2]);
     setState(() {
       _image?.dispose();

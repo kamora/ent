@@ -137,7 +137,7 @@ class _Recorder implements EffectComposerRenderer {
   };
 
   @override
-  Object? render(Object3D scene, Camera camera) {
+  void render(Object3D scene, Camera camera) {
     final state = 'autoClear=$autoClear clear=${_clearColor.getHexString()}/${_js(_clearAlpha)} into=${id(_current)}';
 
     if (scene is Scene) {
@@ -151,8 +151,6 @@ class _Recorder implements EffectComposerRenderer {
         '${[for (final key in uniforms.keys.toList()..sort()) '$key=${_format(uniforms[key])}'].join(' ')} $state',
       );
     }
-
-    return null;
   }
 }
 

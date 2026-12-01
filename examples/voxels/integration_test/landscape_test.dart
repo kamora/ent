@@ -30,7 +30,8 @@ void main() {
           landscape.game.frame(time);
         }
 
-        final image = landscape.renderer.render(landscape.scene, landscape.camera);
+        landscape.renderer.render(landscape.scene, landscape.camera);
+        final image = landscape.renderer.texture!.asImage();
 
         if (name != null) {
           final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;

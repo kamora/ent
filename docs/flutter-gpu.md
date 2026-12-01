@@ -963,7 +963,7 @@ Not run on the iPhone: release or profile builds of the parity suite, the steep-
 ## EntView
 
 `EntView` (`lib/src/ent_view.dart`) renders its scene through its camera on every tick of a `Ticker` and shows
-the returned `ui.Image`. Checked by `test/ent_view_test.dart` (widget tests with a real renderer).
+the renderer's `frame`. Checked by `test/ent_view_test.dart` (widget tests with a real renderer).
 
 - Ownership: the app creates and disposes the renderer. The view never disposes it, so one renderer can be shared
   or outlive the view. Disposing the view stops its ticker and disposes its last image; a render happens only in a

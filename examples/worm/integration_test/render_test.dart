@@ -18,7 +18,8 @@ void main() {
       ..setClearColor(0x202020)
       ..setSize(128, 128);
     final demo = DemoScene()..rotate(0.8);
-    final image = renderer.render(demo.scene, demo.camera);
+    renderer.render(demo.scene, demo.camera);
+    final image = renderer.texture!.asImage();
     await tester.runAsync(renderer.idle);
     final rgba = (await tester.runAsync(() => image.toByteData(format: ui.ImageByteFormat.rawRgba)))!;
 

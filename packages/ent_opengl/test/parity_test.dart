@@ -1,5 +1,5 @@
 // Renderer parity with the reference frames on OpenGL ES (ANGLE on Metal): the scenes and the comparison of
-// ent_flutter's test/parity.dart, drawn by OpenGlRenderer. ANGLE is bundled for macOS only.
+// ent_flutter's test/parity.dart, drawn by OpenGLRenderer. ANGLE is bundled for macOS only.
 @TestOn('mac-os')
 @Timeout(Duration(minutes: 2))
 library;
@@ -22,7 +22,7 @@ void main() {
     (path) async => File('../../$path').readAsBytesSync(),
     skip: skipped,
     failures: Directory('build/parity_failures'),
-    create: OpenGlRenderer.create,
+    create: OpenGLRenderer.create,
     mipmapAllowances: false,
   );
 }

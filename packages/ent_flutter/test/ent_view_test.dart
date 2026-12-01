@@ -15,7 +15,7 @@ const tick = Duration(milliseconds: 16);
 class Counted extends PerspectiveCamera {
   Counted(FlutterGpuRenderer renderer) : super(50, 1, 0.1, 100) {
     position.z = 3;
-    renderer.render(Scene(), this).dispose();
+    renderer.render(Scene(), this);
     updates = 0;
   }
 
@@ -106,7 +106,7 @@ void main() {
   testWidgets('an OrthographicCamera is left to the app', (tester) async {
     view(tester, 200, 100);
     final camera = OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-    renderer.render(Scene(), camera).dispose();
+    renderer.render(Scene(), camera);
     final projection = List.of(camera.projectionMatrix.elements);
     await tester.pumpWidget(EntView(renderer: renderer, scene: Scene(), camera: camera));
     await pumps(tester, 2);

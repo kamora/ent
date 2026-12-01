@@ -8,7 +8,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.view.TextureRegistry
 
-class EntOpenGlPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+class EntOpenGLPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 	private lateinit var channel: MethodChannel
 
 	private lateinit var registry: TextureRegistry

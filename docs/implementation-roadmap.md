@@ -22,7 +22,7 @@ platform parity are reported separately. Where Ent differs from the reference on
 - Metal on the M1 matches except for recorded allowances (`test/parity.dart`: `mipmaps`, `ties`); the iPhone 11 has
   three more (`ios`). Under flutter_tester (Impeller on Vulkan through SwiftShader) scenes that SwiftShader filters or
   rasterizes differently run on Metal only (`swiftShader`).
-- `ent_opengl`: `OpenGlRenderer` on OpenGL ES 3, on ANGLE (the `wrangle` package, on pub.dev) on macOS and the
+- `ent_opengl`: `OpenGLRenderer` on OpenGL ES 3, on ANGLE (the `wrangle` package, on pub.dev) on macOS and the
   system's OpenGL ES on Android (`docs/opengl.md`). It passes the same scenes on the M1 with no `mipmaps` allowances,
   and on a Galaxy S10 differs from the M1 only where Chrome on that phone differs alike.
 - Android: `ent_opengl` draws on OpenGL ES devices (checked on the Galaxy S10). Flutter GPU needs a device where

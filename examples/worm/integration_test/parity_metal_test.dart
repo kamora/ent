@@ -91,8 +91,9 @@ Future<void> main() async {
         ..setSize(64, 64)
         ..setClearColor(0x0000ff)
         ..render(half(0xff0000, 0.5), camera)
-        ..autoClear = false;
-      final frame = await own.render(half(0x00ff00, -0.5), camera).toByteData(format: ui.ImageByteFormat.rawRgba);
+        ..autoClear = false
+        ..render(half(0x00ff00, -0.5), camera);
+      final frame = await own.texture!.asImage().toByteData(format: ui.ImageByteFormat.rawRgba);
       own.autoClear = true;
       results['frame${antialias ? ', antialias' : ''}'] = kinds(frame!.buffer.asUint8List());
     }
@@ -197,10 +198,12 @@ Future<void> main() async {
       'dispersion': 3.0,
     });
 
-    final behind = (await renderer.render(scene, camera).toByteData(format: ui.ImageByteFormat.rawRgba))!;
+    renderer.render(scene, camera);
+    final behind = (await renderer.texture!.asImage().toByteData(format: ui.ImageByteFormat.rawRgba))!;
     scene.add(Mesh(PlaneGeometry(1.5, 1.5), material));
     renderer.recorded = {};
-    final frame = (await renderer.render(scene, camera).toByteData(format: ui.ImageByteFormat.rawRgba))!;
+    renderer.render(scene, camera);
+    final frame = (await renderer.texture!.asImage().toByteData(format: ui.ImageByteFormat.rawRgba))!;
     final keys = renderer.recorded!;
     renderer.recorded = null;
 

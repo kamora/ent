@@ -1,4 +1,4 @@
-// The Android side of ent_opengl: the textures Flutter shows the GL renderer's frames in (EntOpenGlPlugin.kt) and the
+// The Android side of ent_opengl: the textures Flutter shows the GL renderer's frames in (EntOpenGLPlugin.kt) and the
 // native window of each, which only the NDK gives (src/main/cpp/window.c).
 group = "io.kamora.ent_opengl"
 version = "0.1.0"

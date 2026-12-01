@@ -1,4 +1,4 @@
-// Renderer parity with the reference frames on a device, drawn by OpenGlRenderer: the system's OpenGL ES on Android,
+// Renderer parity with the reference frames on a device, drawn by OpenGLRenderer: the system's OpenGL ES on Android,
 // ANGLE on macOS. The scenes and the comparison are ent_flutter's test/parity.dart; the references reach the app as
 // assets (integration_test/fixtures links to the repository's fixtures directory). The skipped scenes run too: one
 // that fails is reported as skipped, with its numbers. A failing frame is saved to parity_failures in the app's
@@ -41,7 +41,7 @@ Future<void> main() async {
     },
     measure: skipped,
     failures: Directory('${Directory.systemTemp.path}/parity_failures'),
-    create: OpenGlRenderer.create,
+    create: OpenGLRenderer.create,
     mipmapAllowances: false,
   );
 }

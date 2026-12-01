@@ -1,6 +1,6 @@
 # ent_opengl
 
-The OpenGL ES renderer of Ent Engine: `OpenGlRenderer` draws through OpenGL ES 3, on ANGLE (Metal) on macOS and on
+The OpenGL ES renderer of Ent Engine: `OpenGLRenderer` draws through OpenGL ES 3, on ANGLE (Metal) on macOS and on
 the system's OpenGL ES on Android. It exports all of [`ent`][ent], `EntView` and `OrbitControlsListener`, so an app
 depends on `ent_opengl` only.
 
@@ -51,7 +51,7 @@ where Impeller falls back to OpenGL ES.
 
    ```dart
    FlutterPlatform.install();
-   final renderer = await OpenGlRenderer.create(antialias: true);
+   final renderer = await OpenGLRenderer.create(antialias: true);
 
    EntView(
      renderer: renderer,

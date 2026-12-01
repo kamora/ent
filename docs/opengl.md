@@ -1,6 +1,6 @@
 # OpenGL ES backend
 
-`ent_opengl`'s `OpenGlRenderer` draws through OpenGL ES 3.0, on ANGLE (Metal) on macOS and on the system's OpenGL ES
+`ent_opengl`'s `OpenGLRenderer` draws through OpenGL ES 3.0, on ANGLE (Metal) on macOS and on the system's OpenGL ES
 on Android. It is the second renderer beside `FlutterGpuRenderer` ([`flutter-gpu.md`](flutter-gpu.md)): both are
 `GpuRenderer`s from `ent_renderer` and differ only in the small GPU interface they implement
 (`package:ent_renderer/gpu.dart`), so everything the renderer core draws, its limits and the compatibility exceptions
@@ -25,9 +25,9 @@ with the `opengl_es` backend only (through `ent_impeller`); the app names its sh
 
 ## How it draws
 
-- `GlContext.shared`: one EGL display, one OpenGL ES 3 context and a 1 × 1 pbuffer per process. Every renderer and
+- `GLContext.shared`: one EGL display, one OpenGL ES 3 context and a 1 × 1 pbuffer per process. Every renderer and
   surface uses it.
-- `GlLibrary` reads the shaders' GLSL ES 3.00 from the bundle (`impellerc --gles-language-version=300`), with their
+- `GLLibrary` reads the shaders' GLSL ES 3.00 from the bundle (`impellerc --gles-language-version=300`), with their
   uniform blocks and member offsets. Nothing compiles at runtime except the driver's own compile of that GLSL when a
   pipeline is first made.
 - Pipelines number their own uniform block binding points and texture units. A render pass records its calls and
@@ -57,7 +57,7 @@ Drawn bottom-up, the GL frames match Chrome on the same phone in those scenes.
 ## Display
 
 `EntView` asks the renderer for a `FrameDisplay` (`GpuRenderer.createDisplay()`). OpenGL ES's display shows each
-frame in a `GlSurface`, a Flutter `Texture` widget at one frame pixel per physical pixel; a new surface is made when
+frame in a `GLSurface`, a Flutter `Texture` widget at one frame pixel per physical pixel; a new surface is made when
 the frame's size changes.
 
 - macOS: an IOSurface (BGRA) in a `CVPixelBuffer`, registered as a Flutter texture by the plugin (Swift; built with

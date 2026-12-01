@@ -1,5 +1,5 @@
-// The renderer on OpenGL ES: ent_renderer's GpuRenderer drawing through a GlContext; an EntView shows its frames
-// through a GlSurface.
+// The renderer on OpenGL ES: ent_renderer's GpuRenderer drawing through a GLContext; an EntView shows its frames
+// through a GLSurface.
 
 import 'dart:async';
 
@@ -12,8 +12,8 @@ import 'package:flutter/widgets.dart' as widgets show Texture;
 import 'backend.dart';
 
 /// Renders an ent scene graph into an OpenGL ES texture, with the reference renderer's method names.
-class OpenGlRenderer extends GpuRenderer {
-  OpenGlRenderer._(
+class OpenGLRenderer extends GpuRenderer {
+  OpenGLRenderer._(
     super.context,
     super.library, {
     super.samples,
@@ -23,13 +23,13 @@ class OpenGlRenderer extends GpuRenderer {
   });
 
   @override
-  String get name => 'OpenGlRenderer';
+  String get name => 'OpenGLRenderer';
 
   /// Loads the shader bundle (this package's asset, which its build hook writes with the `opengl_es` backend only) and
-  /// creates a renderer on the process's [GlContext]. [antialias] is the reference renderer's constructor
+  /// creates a renderer on the process's [GLContext]. [antialias] is the reference renderer's constructor
   /// parameter: the frame is drawn with 4× MSAA and resolved.
-  static Future<OpenGlRenderer> create({bool antialias = false}) async {
-    final context = GlContext.shared;
+  static Future<OpenGLRenderer> create({bool antialias = false}) async {
+    final context = GLContext.shared;
 
     ByteData? bytes;
     Object? error;
@@ -60,11 +60,11 @@ class OpenGlRenderer extends GpuRenderer {
       );
     }
 
-    final library = GlLibrary(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
+    final library = GLLibrary(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
 
     // Outside a try: a shader missing from the bundle throws its own error, naming the shader.
     final passes = GpuPasses(context, library);
-    return OpenGlRenderer._(
+    return OpenGLRenderer._(
       context,
       library,
       samples: antialias ? 4 : 1,
@@ -78,10 +78,10 @@ class OpenGlRenderer extends GpuRenderer {
   FrameDisplay createDisplay() => _SurfaceDisplay();
 }
 
-// Shows each frame in a GlSurface of the frame's size (made again when the size changes), as a Flutter texture at one
+// Shows each frame in a GLSurface of the frame's size (made again when the size changes), as a Flutter texture at one
 // frame pixel per physical pixel from the top left.
 final class _SurfaceDisplay implements FrameDisplay {
-  GlSurface? _surface;
+  GLSurface? _surface;
 
   bool _disposed = false;
 
@@ -91,7 +91,7 @@ final class _SurfaceDisplay implements FrameDisplay {
 
     if (surface == null || surface.width != frame.width || surface.height != frame.height) {
       await surface?.dispose();
-      surface = _surface = await GlSurface.create(GlContext.shared, frame.width, frame.height);
+      surface = _surface = await GLSurface.create(GLContext.shared, frame.width, frame.height);
     }
 
     if (_disposed) {
@@ -99,7 +99,7 @@ final class _SurfaceDisplay implements FrameDisplay {
       return;
     }
 
-    await surface.present(frame as GlTexture);
+    await surface.present(frame as GLTexture);
   }
 
   @override

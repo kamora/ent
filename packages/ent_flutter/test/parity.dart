@@ -166,7 +166,7 @@ const Map<String, ({int wrong, int worst})> ios = {
 // normal-mapped rows, worst 14; they match with every map on LinearFilter, but whether our levels or the GPU's choice
 // of level makes the gap is not separated.
 // They apply only to a renderer that builds mip levels on the CPU (Flutter GPU, which cannot generate them);
-// OpenGlRenderer generates them on the GPU as the reference does, and its parity runs set mipmapAllowances: false.
+// OpenGLRenderer generates them on the GPU as the reference does, and its parity runs set mipmapAllowances: false.
 const Map<String, ({int wrong, int worst})> mipmaps = {
   'khronos_normal_tangent_mirror': (wrong: 202, worst: 18),
   'khronos_alpha_blend_mode': (wrong: 8, worst: 89),
@@ -556,7 +556,7 @@ void declare(
             mixer.setTime(time.toDouble());
             await compare(
               '$name@$time',
-              renderer.draw(scene, camera),
+              _shot(renderer, scene, camera),
               data,
               read,
               failures,
@@ -655,7 +655,7 @@ void declare(
                 renderer.clearDepth();
             }
 
-            image = step['overlay'] == true ? renderer.draw(other, view) : renderer.draw(scene, camera);
+            image = step['overlay'] == true ? _shot(renderer, other, view) : _shot(renderer, scene, camera);
           }
 
           await compare(name, image, data, read, failures, mipmapAllowances: mipmapAllowances);
@@ -671,7 +671,8 @@ void declare(
             renderer.clearDepth();
           }
 
-          final image = renderer.draw(
+          final image = _shot(
+            renderer,
             await ObjectLoader().parseAsync((overlay['scene'] as Map).cast<String, Object?>()),
             ObjectLoader().parse((overlay['camera'] as Map).cast<String, Object?>()) as Camera,
           );
@@ -679,13 +680,13 @@ void declare(
         } else if (antialiased.containsKey(name)) {
           // The same scene without antialias (and a render target pass without samples) marks the geometric edges
           // and shows that MSAA blended them.
-          final image = renderer.draw(scene, camera);
+          final image = _shot(renderer, scene, camera);
           final plain = configured(await create());
           addTearDown(plain.dispose);
           await pass(plain, plain: true);
-          await compareAntialiased(name, image, plain.draw(scene, camera), read, failures);
+          await compareAntialiased(name, image, _shot(plain, scene, camera), read, failures);
         } else {
-          await compare(name, renderer.draw(scene, camera), data, read, failures, mipmapAllowances: mipmapAllowances);
+          await compare(name, _shot(renderer, scene, camera), data, read, failures, mipmapAllowances: mipmapAllowances);
         }
       } on TestFailure catch (e) {
         if (!measure.containsKey(name)) {
@@ -696,4 +697,10 @@ void declare(
       }
     }, skip: skip[name]);
   }
+}
+
+// Renders [scene] as seen by [camera] and returns the frame.
+gpu.Texture _shot(GpuRenderer renderer, Object3D scene, Camera camera) {
+  renderer.render(scene, camera);
+  return renderer.frame!;
 }

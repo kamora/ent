@@ -1,4 +1,4 @@
-// A frame presented to a GlSurface lands in its IOSurface as Flutter reads it: BGRA, row 0 the top. Runs in the
+// A frame presented to a GLSurface lands in its IOSurface as Flutter reads it: BGRA, row 0 the top. Runs in the
 // example app (`flutter test integration_test -d macos`): the plugin's native side does not run under flutter_tester.
 import 'dart:ffi' hide Size;
 import 'dart:io';
@@ -6,6 +6,8 @@ import 'dart:typed_data';
 
 import 'package:ent/ent.dart' as ent;
 import 'package:ent_opengl/ent_opengl.dart' hide Texture;
+// ignore: implementation_imports
+import 'package:ent_opengl/src/backend.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ent_renderer/gpu.dart' as gpu;
 import 'package:flutter_test/flutter_test.dart';
@@ -45,18 +47,18 @@ List<List<int>> rows(Pointer<Void> surface, int width, int height) {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  // An IOSurface backs a GlSurface on macOS only.
+  // An IOSurface backs a GLSurface on macOS only.
   testWidgets('a presented frame is stored as BGRA, top row first', skip: !Platform.isMacOS, (tester) async {
-    final context = GlContext.shared;
+    final context = GLContext.shared;
     final red = [255, 0, 0, 255];
     final blue = [0, 0, 255, 255];
-    final frame = context.createTexture(gpu.StorageMode.hostVisible, 4, 2) as GlTexture
+    final frame = context.createTexture(gpu.StorageMode.hostVisible, 4, 2) as GLTexture
       ..overwrite(
         ByteData.sublistView(
           Uint8List.fromList([for (var i = 0; i < 4; i++) ...red, for (var i = 0; i < 4; i++) ...blue]),
         ),
       );
-    final surface = await GlSurface.create(context, 4, 2);
+    final surface = await GLSurface.create(context, 4, 2);
     addTearDown(surface.dispose);
     await surface.present(frame);
 
@@ -67,7 +69,7 @@ void main() {
   });
 
   testWidgets('an EntView shows the GL frames in a texture of its pixel size, made again on resize', (tester) async {
-    final renderer = await tester.runAsync(() => OpenGlRenderer.create());
+    final renderer = await tester.runAsync(() => OpenGLRenderer.create());
     final scene = ent.Scene()..add(ent.Mesh(ent.BoxGeometry(1, 1, 1), ent.MeshNormalMaterial()));
     final camera = ent.PerspectiveCamera(50, 1, 0.1, 100)..position.z = 3;
     addTearDown(renderer!.dispose);

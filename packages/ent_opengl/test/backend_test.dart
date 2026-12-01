@@ -6,15 +6,15 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:ent_opengl/ent_opengl.dart';
+import 'package:ent_opengl/src/backend.dart';
 import 'package:ent_renderer/gpu.dart' as ent;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
 void main() {
-  late final GlContext context;
+  late final GLContext context;
 
-  setUpAll(() => context = GlContext());
+  setUpAll(() => context = GLContext());
 
   test('a render pass clears a texture, and read returns its pixels', () async {
     final texture = context.createTexture(ent.StorageMode.devicePrivate, 4, 2);

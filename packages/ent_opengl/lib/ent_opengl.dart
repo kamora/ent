@@ -1,4 +1,4 @@
-/// The OpenGL ES renderer of Ent Engine and a widget that shows it, with all of ent: [OpenGlRenderer] draws on ANGLE
+/// The OpenGL ES renderer of Ent Engine and a widget that shows it, with all of ent: [OpenGLRenderer] draws on ANGLE
 /// (Metal) on macOS and on the system's OpenGL ES on Android.
 library;
 
@@ -18,5 +18,4 @@ export 'package:ent_renderer/ent_renderer.dart'
         TouchButton,
         keyCode;
 
-export 'src/backend.dart' show GlContext, GlLibrary, GlShader, GlSurface, GlTexture, memberOffsets;
 export 'src/renderer.dart';

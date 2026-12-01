@@ -184,5 +184,5 @@ abstract interface class CubeCameraRenderer {
   void setRenderTarget(RenderTarget? target, [int activeCubeFace = 0, int activeMipmapLevel = 0]);
 
   /// Draws [scene] as seen by [camera] into the current target.
-  Object? render(Object3D scene, Camera camera);
+  void render(Object3D scene, Camera camera);
 }

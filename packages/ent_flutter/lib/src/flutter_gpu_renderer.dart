@@ -105,15 +105,9 @@ class FlutterGpuRenderer extends GpuRenderer {
     );
   }
 
-  /// The color texture of the last frame, or `null` before the first render.
+  /// The color texture of the last frame, or `null` before the first render: [frame] as Flutter GPU's own texture,
+  /// for `asImage()` or a Flutter GPU pass of the app's. Before reading the image's pixels (`toByteData`), await [idle].
   flutter_gpu.Texture? get texture => (frame as FlutterGpuTexture?)?.texture;
-
-  /// Renders [scene] as seen by [camera] and returns the frame as an image; with a render target set
-  /// ([setRenderTarget]) it draws into the target's texture and returns that texture as an image (for a cube
-  /// target, which Flutter GPU cannot show as an image, a 1 × 1 black one). Before reading the image's pixels
-  /// (`toByteData`), await [idle].
-  @override
-  ui.Image render(Object3D scene, Camera camera) => (draw(scene, camera) as FlutterGpuTexture).texture.asImage();
 
   @override
   FrameDisplay createDisplay() => _ImageDisplay();

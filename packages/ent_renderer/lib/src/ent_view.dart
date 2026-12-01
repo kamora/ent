@@ -159,10 +159,11 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
     final composer = widget.composer;
 
     if (composer == null) {
-      return widget.renderer.draw(widget.scene, widget.camera);
+      widget.renderer.render(widget.scene, widget.camera);
+    } else {
+      composer.render();
     }
 
-    composer.render();
     return widget.renderer.frame!;
   }
 

@@ -9,7 +9,7 @@ An app does not depend on this package directly. It depends on a renderer packag
 from here:
 
 - [`ent_flutter`][ent_flutter]: `FlutterGpuRenderer`, on Flutter GPU (Impeller).
-- [`ent_opengl`][ent_opengl]: `OpenGlRenderer`, on OpenGL ES 3.
+- [`ent_opengl`][ent_opengl]: `OpenGLRenderer`, on OpenGL ES 3.
 
 ## For renderer packages
 

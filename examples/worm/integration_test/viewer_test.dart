@@ -51,7 +51,8 @@ void main() {
 
     Future<ByteData> shot(double time, [String? name]) async {
       viewer.mixer.setTime(time);
-      final image = renderer.render(viewer.scene, viewer.camera);
+      renderer.render(viewer.scene, viewer.camera);
+      final image = renderer.texture!.asImage();
 
       if (name != null) {
         final path = '${Directory.systemTemp.path}/$name.png';
@@ -220,7 +221,7 @@ void main() {
 
     for (var i = 0; i < 60; i++) {
       viewer.frame(Duration.zero);
-      renderer.render(viewer.scene, viewer.camera).dispose();
+      renderer.render(viewer.scene, viewer.camera);
     }
 
     // ignore: avoid_print

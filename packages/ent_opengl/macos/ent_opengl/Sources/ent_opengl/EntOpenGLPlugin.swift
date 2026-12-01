@@ -6,7 +6,7 @@ import CoreVideo
 import FlutterMacOS
 import IOSurface
 
-public class EntOpenGlPlugin: NSObject, FlutterPlugin {
+public class EntOpenGLPlugin: NSObject, FlutterPlugin {
 	private let registry: FlutterTextureRegistry
 
 	private var surfaces: [Int64: Surface] = [:]
@@ -17,7 +17,7 @@ public class EntOpenGlPlugin: NSObject, FlutterPlugin {
 
 	public static func register(with registrar: FlutterPluginRegistrar) {
 		let channel = FlutterMethodChannel(name: "ent_opengl", binaryMessenger: registrar.messenger)
-		registrar.addMethodCallDelegate(EntOpenGlPlugin(registry: registrar.textures), channel: channel)
+		registrar.addMethodCallDelegate(EntOpenGLPlugin(registry: registrar.textures), channel: channel)
 	}
 
 	public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {

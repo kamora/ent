@@ -31,7 +31,8 @@ void main() {
       ..add(cube)
       ..add(triangle);
 
-    final image = renderer.render(scene, camera);
+    renderer.render(scene, camera);
+    final image = renderer.texture!.asImage();
     final actual = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
     final file = File('../../fixtures/rendering/flutter_gpu_scene.png');
 

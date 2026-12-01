@@ -76,7 +76,7 @@ class RendererInfo {
 }
 
 /// Renders an ent scene graph into a texture of [gpu.GpuContext], with the reference renderer's method names. A
-/// renderer package creates it with what it learned about the device and shows what [draw] returns.
+/// renderer package creates it with what it learned about the device and shows its [frame].
 class GpuRenderer implements EffectComposerRenderer {
   /// A renderer drawing through [context] with the shaders of [library]. The rest describes the device: [samples] is
   /// the frame's sample count (4 with antialias, else 1), and [loadKeepsColor], [filtersFloat] and [readsDepth] are
@@ -745,17 +745,13 @@ class GpuRenderer implements EffectComposerRenderer {
     }
   }
 
-  /// What [draw] returns.
-  @override
-  Object? render(Object3D scene, Camera camera) => draw(scene, camera);
-
   /// What shows this renderer's frames in an [EntView]; each renderer package provides its own.
   FrameDisplay createDisplay() => throw UnsupportedError('ENT.GpuRenderer: this renderer has no display for EntView.');
 
-  /// Renders [scene] as seen by [camera] and returns the frame's texture; with a render target set ([setRenderTarget])
-  /// it draws into the target's texture and returns that texture (for a cube target, a 1 × 1 black one). Before
-  /// reading its pixels, await [idle].
-  gpu.Texture draw(Object3D scene, Camera camera) {
+  /// Renders [scene] as seen by [camera]: into the frame, which [frame] then holds, or with a render target set
+  /// ([setRenderTarget]) into the target's texture. Before reading pixels, await [idle].
+  @override
+  void render(Object3D scene, Camera camera) {
     _prepareCamera(camera);
 
     if (scene.matrixWorldAutoUpdate) {
@@ -790,7 +786,7 @@ class GpuRenderer implements EffectComposerRenderer {
       final texture = _frame(scene, camera, target.width, target.height, null, target);
 
       if (target is! WebGLCubeRenderTarget) {
-        return texture;
+        return;
       }
 
       // The mip chain is filled after the last face CubeCamera draws, as the reference does.
@@ -800,18 +796,15 @@ class GpuRenderer implements EffectComposerRenderer {
         _environments.mipmaps(texture, target.width, gpuTarget.levels);
       }
 
-      return _textures.fallback;
+      return;
     }
 
-    final texture = _frame(
+    _texture = _frame(
       scene,
       camera,
       (_width * _pixelRatio).floor().clamp(1, 16384),
       (_height * _pixelRatio).floor().clamp(1, 16384),
     );
-    _texture = texture;
-
-    return texture;
   }
 
   /// Prepares the programs [scene]'s materials need before the first render, as the reference's `compile`, with the

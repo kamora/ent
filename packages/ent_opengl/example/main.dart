@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart' hide Color, Texture;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final renderer = await OpenGlRenderer.create(antialias: true);
+  final renderer = await OpenGLRenderer.create(antialias: true);
   final camera = PerspectiveCamera(60, 1, 0.1, 100)
     ..position.set(0, 1.5, 4)
     ..lookAt(Vector3(0, 0, 0));

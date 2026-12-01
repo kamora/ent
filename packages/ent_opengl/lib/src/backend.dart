@@ -1,7 +1,7 @@
 /// The renderer core's GPU interface on OpenGL ES 3. Command buffers record their passes and run them on submit, as
 /// Flutter GPU's do; a render pass binds a framebuffer of its attachments and clears what its load actions ask.
 /// Textures keep GL's memory order: row 0 is the first row [ent.Texture.overwrite] writes and [ent.Texture.read]
-/// returns. Shaders are the GLSL ES 3.00 of a shader bundle's `opengl_es` backend ([GlLibrary]).
+/// returns. Shaders are the GLSL ES 3.00 of a shader bundle's `opengl_es` backend ([GLLibrary]).
 library;
 
 import 'dart:async';
@@ -46,13 +46,13 @@ void _check(String what) {
 }
 
 /// An OpenGL ES 3 context of its own (EGL, a 1 × 1 pbuffer), made current on the thread that calls it.
-final class GlContext implements ent.GpuContext {
-  GlContext._(this._display, this._config, this._surface, this._context);
+final class GLContext implements ent.GpuContext {
+  GLContext._(this._display, this._config, this._surface, this._context);
 
   /// Creates the context: EGL's default display (ANGLE on Metal on macOS, the system's on Android) with an OpenGL ES 3
   /// config, which on Android also takes window surfaces. Throws a
   /// [StateError] naming the EGL call that failed.
-  factory GlContext() {
+  factory GLContext() {
     return using((arena) {
       final display = eglGetDisplay(nullptr);
 
@@ -90,12 +90,12 @@ final class GlContext implements ent.GpuContext {
         throw StateError('ent_opengl: no OpenGL ES 3 context (EGL error 0x${eglGetError().toRadixString(16)}).');
       }
 
-      return GlContext._(display, config.value, surface, context).._current();
+      return GLContext._(display, config.value, surface, context).._current();
     });
   }
 
   /// One context for the process, shared by every renderer, so the checks of ent_renderer run once.
-  static final GlContext shared = GlContext();
+  static final GLContext shared = GLContext();
 
   final Pointer<Void> _display;
 
@@ -141,10 +141,10 @@ final class GlContext implements ent.GpuContext {
     }
   }
 
-  // Blits [frame] into [surface], a GlSurface's EGL surface. An IOSurface's pbuffer keeps the frame's rows (row 0 the
+  // Blits [frame] into [surface], a GLSurface's EGL surface. An IOSurface's pbuffer keeps the frame's rows (row 0 the
   // top) and is finished before Flutter reads it; a [window] surface's row 0 is its bottom, and swapping the buffers
   // hands it to Flutter. The frame is turned over where its rows run the other way.
-  void _present(Pointer<Void> surface, GlTexture frame, int width, int height, {required bool window}) {
+  void _present(Pointer<Void> surface, GLTexture frame, int width, int height, {required bool window}) {
     if (eglMakeCurrent(_display, surface, surface, _context) == 0) {
       throw StateError(
         'ent_opengl: the surface cannot be made current (EGL error 0x${eglGetError().toRadixString(16)}).',
@@ -173,7 +173,7 @@ final class GlContext implements ent.GpuContext {
       glBindFramebuffer(glFramebuffer, 0);
       glDeleteFramebuffers(1, framebuffer);
     });
-    _check('GlSurface.present');
+    _check('GLSurface.present');
 
     if (window) {
       eglSwapBuffers(_display, surface);
@@ -259,7 +259,7 @@ final class GlContext implements ent.GpuContext {
     ent.VertexLayout? vertexLayout,
   }) {
     _current();
-    return _Pipeline(vertexShader as GlShader, fragmentShader as GlShader, vertexLayout);
+    return _Pipeline(vertexShader as GLShader, fragmentShader as GLShader, vertexLayout);
   }
 
   // GL sampler objects, one per distinct set of options.
@@ -336,7 +336,7 @@ final class GlContext implements ent.GpuContext {
       glRenderbufferStorageMultisample(glRenderbuffer, sampleCount, layout.$1, width, height);
       glBindRenderbuffer(glRenderbuffer, 0);
       _check('createTexture($format, $width × $height, $sampleCount samples)');
-      return GlTexture._(this, name, width, height, 1, format, false, multisampled: true);
+      return GLTexture._(this, name, width, height, 1, format, false, multisampled: true);
     }
 
     final cube = textureType == ent.TextureType.textureCube;
@@ -352,7 +352,7 @@ final class GlContext implements ent.GpuContext {
     glTexParameteri(target, glTextureMagFilter, glNearest);
     glBindTexture(target, 0);
     _check('createTexture($format, $width × $height)');
-    return GlTexture._(this, name, width, height, mipLevelCount, format, cube);
+    return GLTexture._(this, name, width, height, mipLevelCount, format, cube);
   }
 }
 
@@ -362,9 +362,9 @@ int _wrap(ent.SamplerAddressMode mode) => switch (mode) {
   ent.SamplerAddressMode.mirror => glMirroredRepeat,
 };
 
-/// A texture of a [GlContext]: its GL [name] and size.
-final class GlTexture implements ent.Texture {
-  GlTexture._(
+/// A texture of a [GLContext]: its GL [name] and size.
+final class GLTexture implements ent.Texture {
+  GLTexture._(
     this._context,
     this.name,
     this.width,
@@ -383,7 +383,7 @@ final class GlTexture implements ent.Texture {
   // Whether the texture was last drawn with its first row at the bottom (GpuContext.rowsUp), so [read] turns it over.
   bool _up = false;
 
-  final GlContext _context;
+  final GLContext _context;
 
   /// The texture's GL name.
   final int name;
@@ -526,7 +526,7 @@ final class _Buffer implements ent.DeviceBuffer {
     _context._dropBuffer.attach(this, _name);
   }
 
-  final GlContext _context;
+  final GLContext _context;
 
   late final int _name;
 
@@ -557,7 +557,7 @@ final class _Buffer implements ent.DeviceBuffer {
 final class _Commands implements ent.CommandBuffer {
   _Commands(this._context);
 
-  final GlContext _context;
+  final GLContext _context;
 
   // What submit runs, in order: each pass's begin, its draws and its end.
   final List<void Function()> _steps = [];
@@ -612,27 +612,27 @@ final class _Commands implements ent.CommandBuffer {
 }
 
 /// The shaders of a bundle's OpenGL ES backend (GLSL ES 3.00), read by `readBundle` of ent_impeller.
-final class GlLibrary implements ent.ShaderLibrary {
+final class GLLibrary implements ent.ShaderLibrary {
   /// The shaders of [bundle], an `ent.shaderbundle` that keeps the `opengl_es` backend.
-  GlLibrary(Uint8List bundle) : _shaders = readBundle(bundle, 'opengl_es');
+  GLLibrary(Uint8List bundle) : _shaders = readBundle(bundle, 'opengl_es');
 
   final Map<String, BundledShader> _shaders;
 
-  final Map<String, GlShader> _handles = {};
+  final Map<String, GLShader> _handles = {};
 
   @override
   String get package => 'ent_opengl';
 
   @override
-  GlShader? operator [](String shaderName) {
+  GLShader? operator [](String shaderName) {
     final shader = _shaders[shaderName];
-    return shader == null ? null : _handles[shaderName] ??= GlShader._(shaderName, shader);
+    return shader == null ? null : _handles[shaderName] ??= GLShader._(shaderName, shader);
   }
 }
 
-/// A shader of a [GlLibrary], compiled when a pipeline first uses it.
-final class GlShader implements ent.Shader {
-  GlShader._(this.name, this._source);
+/// A shader of a [GLLibrary], compiled when a pipeline first uses it.
+final class GLShader implements ent.Shader {
+  GLShader._(this.name, this._source);
 
   final String name;
 
@@ -680,13 +680,13 @@ final class GlShader implements ent.Shader {
 final class _Slot implements ent.UniformSlot {
   _Slot(this._shader, this.uniformName);
 
-  final GlShader _shader;
+  final GLShader _shader;
 
   @override
   final String uniformName;
 
   // The key of the slot's binding point or texture unit in a pipeline.
-  (GlShader, String) get _key => (_shader, uniformName);
+  (GLShader, String) get _key => (_shader, uniformName);
 
   @override
   int? get sizeInBytes => _shader._source.blocks[uniformName]?.size;
@@ -765,17 +765,17 @@ final class _Pipeline implements ent.RenderPipeline {
     _check('createRenderPipeline(${vertex.name}, ${fragment.name})');
   }
 
-  final GlShader vertex;
+  final GLShader vertex;
 
-  final GlShader fragment;
+  final GLShader fragment;
 
   final ent.VertexLayout? layout;
 
   final int program;
 
-  final Map<(GlShader, String), int> points = {};
+  final Map<(GLShader, String), int> points = {};
 
-  final Map<(GlShader, String), int> units = {};
+  final Map<(GLShader, String), int> units = {};
 
   int flip = -1;
 
@@ -823,7 +823,7 @@ int _compare(ent.CompareFunction function) => switch (function) {
 final class _Pass implements ent.RenderPass {
   _Pass(this._context, this._target, this._steps);
 
-  final GlContext _context;
+  final GLContext _context;
 
   final ent.RenderTarget _target;
 
@@ -844,9 +844,9 @@ final class _Pass implements ent.RenderPass {
 
   (ent.BufferView, ent.IndexType)? _index;
 
-  final Map<(GlShader, String), ent.BufferView> _uniforms = {};
+  final Map<(GLShader, String), ent.BufferView> _uniforms = {};
 
-  final Map<(GlShader, String), (GlTexture, ent.SamplerOptions?)> _textures = {};
+  final Map<(GLShader, String), (GLTexture, ent.SamplerOptions?)> _textures = {};
 
   bool _blend = false;
 
@@ -876,15 +876,15 @@ final class _Pass implements ent.RenderPass {
     });
     glBindFramebuffer(glFramebuffer, _framebuffer);
     var mask = 0;
-    _up = !_target.colorAttachments.any((color) => (color.texture as GlTexture)._cube);
+    _up = !_target.colorAttachments.any((color) => (color.texture as GLTexture)._cube);
 
     for (final color in _target.colorAttachments) {
-      (color.texture as GlTexture)._up = _up;
-      (color.resolveTexture as GlTexture?)?._up = _up;
+      (color.texture as GLTexture)._up = _up;
+      (color.resolveTexture as GLTexture?)?._up = _up;
     }
 
     for (final (index, color) in _target.colorAttachments.indexed) {
-      final texture = color.texture as GlTexture;
+      final texture = color.texture as GLTexture;
       _attach(glFramebuffer, glColorAttachment0 + index, texture, color.slice, color.mipLevel);
       _size = (
         (texture.width >> color.mipLevel).clamp(1, texture.width),
@@ -901,7 +901,7 @@ final class _Pass implements ent.RenderPass {
     final depth = _target.depthStencilAttachment;
 
     if (depth != null) {
-      _attach(glFramebuffer, glDepthStencilAttachment, depth.texture as GlTexture, depth.slice, depth.mipLevel);
+      _attach(glFramebuffer, glDepthStencilAttachment, depth.texture as GLTexture, depth.slice, depth.mipLevel);
 
       if (depth.depthLoadAction == ent.LoadAction.clear) {
         glClearDepthf(depth.depthClearValue);
@@ -932,7 +932,7 @@ final class _Pass implements ent.RenderPass {
   }
 
   // Attaches [texture] (a renderbuffer when multisampled) at [point] of the framebuffer bound to [target].
-  static void _attach(int target, int point, GlTexture texture, int slice, int level) {
+  static void _attach(int target, int point, GLTexture texture, int slice, int level) {
     if (texture.multisampled) {
       glFramebufferRenderbuffer(target, point, glRenderbuffer, texture.name);
       return;
@@ -951,7 +951,7 @@ final class _Pass implements ent.RenderPass {
   // drops the framebuffer.
   void _end() {
     for (final (index, color) in _target.colorAttachments.indexed) {
-      final resolve = color.resolveTexture as GlTexture?;
+      final resolve = color.resolveTexture as GLTexture?;
 
       if (resolve == null) {
         continue;
@@ -997,7 +997,7 @@ final class _Pass implements ent.RenderPass {
 
   @override
   void bindTexture(ent.UniformSlot slot, ent.Texture texture, {ent.SamplerOptions? sampler}) {
-    _record(() => _textures[(slot as _Slot)._key] = (texture as GlTexture, sampler));
+    _record(() => _textures[(slot as _Slot)._key] = (texture as GLTexture, sampler));
   }
 
   @override

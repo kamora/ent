@@ -1,10 +1,10 @@
-// A turning cube drawn by OpenGlRenderer (OpenGL ES on ANGLE) in an EntView.
+// A turning cube drawn by OpenGLRenderer (OpenGL ES on ANGLE) in an EntView.
 import 'package:ent_opengl/ent_opengl.dart';
 import 'package:flutter/widgets.dart' hide Color, Texture;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(Example(await OpenGlRenderer.create(antialias: true)));
+  runApp(Example(await OpenGLRenderer.create(antialias: true)));
 }
 
 class Example extends StatelessWidget {
@@ -12,7 +12,7 @@ class Example extends StatelessWidget {
     scene.add(cube);
   }
 
-  final OpenGlRenderer renderer;
+  final OpenGLRenderer renderer;
 
   final scene = Scene()..background = Color(0x203040);
 

@@ -1,4 +1,4 @@
-// OpenGlRenderer's own behaviour, beyond the parity scenes. ANGLE is bundled for macOS only.
+// OpenGLRenderer's own behaviour, beyond the parity scenes. ANGLE is bundled for macOS only.
 @TestOn('mac-os')
 library;
 
@@ -20,10 +20,10 @@ void main() {
       scene.add(PointLight(0xffffff, 0.15, 0, 0)..position.set(0, 0, 1));
     }
 
-    (await OpenGlRenderer.create())
+    (await OpenGLRenderer.create())
       ..setSize(8, 8)
-      ..draw(scene, OrthographicCamera(-1, 1, 1, -1, 0.1, 10)..position.set(0, 0, 5));
+      ..render(scene, OrthographicCamera(-1, 1, 1, -1, 0.1, 10)..position.set(0, 0, 5));
 
-    expect(messages, contains(startsWith('ENT.OpenGlRenderer: more than 8 PointLights')));
+    expect(messages, contains(startsWith('ENT.OpenGLRenderer: more than 8 PointLights')));
   });
 }

@@ -1,5 +1,5 @@
 name: cube
-description: Shows a scene drawn by ent_opengl's OpenGlRenderer in a macOS window.
+description: Shows a scene drawn by ent_opengl's OpenGLRenderer in a macOS window.
 publish_to: none
 version: 1.0.0
 
