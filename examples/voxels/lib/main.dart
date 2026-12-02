@@ -440,7 +440,7 @@ class _AppState extends State<App> {
   @override
   Widget build(BuildContext context) {
     // The touch controls lie above the view, outside its pointer and orbit listeners, so a touch on them neither
-    // turns the camera nor fires.
+    // turns the camera nor fires; they go while the Game Over screen shows.
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Stack(
@@ -462,7 +462,16 @@ class _AppState extends State<App> {
                           onFrame: landscape.game.frame,
                         ),
                       ),
-                      Positioned(left: 16, top: 16, child: HealthBar(landscape.character.health)),
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        child: SafeArea(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: HealthBar(landscape.character.health),
+                          ),
+                        ),
+                      ),
                       ValueListenableBuilder<double>(
                         valueListenable: landscape.character.health,
                         builder: (context, health, _) {
@@ -481,7 +490,17 @@ class _AppState extends State<App> {
               ),
             ),
           ),
-          if (touch) Positioned.fill(child: TouchControls(landscape.game.input)),
+          if (touch)
+            ValueListenableBuilder<double>(
+              valueListenable: landscape.character.health,
+              builder: (context, health, _) {
+                if (health <= 0) {
+                  return const SizedBox.shrink();
+                }
+
+                return Positioned.fill(child: TouchControls(landscape.game.input));
+              },
+            ),
         ],
       ),
     );

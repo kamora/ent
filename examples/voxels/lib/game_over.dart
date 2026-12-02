@@ -47,34 +47,43 @@ class GameOver extends StatelessWidget {
             stops: [0, 0.6, 1],
           ),
         ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'GAME OVER',
-                style: TextStyle(
-                  color: blood,
-                  fontSize: 72,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 10,
-                  shadows: [
-                    Shadow(color: Color(0xffff2020), blurRadius: 24),
-                    Shadow(color: Color(0xcc000000), offset: Offset(0, 4), blurRadius: 6),
+        // On a narrow screen, such as a phone held upright, the title and the buttons shrink to fit.
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'GAME OVER',
+                      style: TextStyle(
+                        color: blood,
+                        fontSize: 72,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 10,
+                        shadows: [
+                          Shadow(color: Color(0xffff2020), blurRadius: 24),
+                          Shadow(color: Color(0xcc000000), offset: Offset(0, 4), blurRadius: 6),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(width: 360, height: 2, color: const Color(0x99d01818)),
+                    const SizedBox(height: 36),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _button('Play again', onRestart, fill: const Color(0xff5a0808)),
+                        if (onExit case final exit?) ...[const SizedBox(width: 20), _button('Exit', exit)],
+                      ],
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
-              Container(width: 360, height: 2, color: const Color(0x99d01818)),
-              const SizedBox(height: 36),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _button('Play again', onRestart, fill: const Color(0xff5a0808)),
-                  if (onExit case final exit?) ...[const SizedBox(width: 20), _button('Exit', exit)],
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),

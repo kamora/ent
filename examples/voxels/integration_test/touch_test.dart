@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:ent_flutter/ent_flutter.dart' show Joystick, Vector3;
+import 'package:ent_flutter/ent_flutter.dart' show Joystick, TouchButton, Vector3;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' hide Color, Texture;
 import 'package:flutter_test/flutter_test.dart';
@@ -70,7 +70,7 @@ void main() {
     final from = landscape.character.position.y;
     final look = view();
     var peak = from;
-    final button = await tester.startGesture(tester.getCenter(find.text('Jump')));
+    final button = await tester.startGesture(tester.getCenter(find.byType(TouchButton)));
 
     await settle(tester, () => peak = math.max(peak, landscape.character.position.y));
     await button.up();
