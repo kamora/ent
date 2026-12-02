@@ -85,18 +85,18 @@ packages:
     dependency: "direct main"
     description:
       name: ent_renderer
-      sha256: "94d1ca4e39a8ec91fd1ead78c2b0fd4b61068c5f7beb3a44bda675a0952425f7"
+      sha256: b8e54b9a151c02fe62b2a6dd693ed4c6f3112cc89c0974eee8edf9b9e0a13ea8
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0-dev.6"
+    version: "0.1.0-dev.7"
   ent_shaders:
     dependency: "direct dev"
     description:
       name: ent_shaders
-      sha256: fde93c28adc4474f11276946fec14af58fd527e2140ffad531933b80e983c33c
+      sha256: "70be0512d653077b032968799614bcf22bf8c17ec14c7213da7c34a2a56af19c"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0-dev.2"
+    version: "0.1.0-dev.3"
   fake_async:
     dependency: transitive
     description:
