@@ -1,3 +1,7 @@
+## 0.1.0-dev.7
+
+- Needs `ent_renderer` 0.1.0-dev.7, whose shadow maps share one atlas, and compiles `ent_shaders` 0.1.0-dev.3.
+
 ## 0.1.0-dev.6
 
 - Needs `ent_renderer` 0.1.0-dev.6 and `ent` 0.1.0-dev.7, with their renamed API. `FlutterGpuRenderer.render` returns

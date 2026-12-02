@@ -1,3 +1,10 @@
+## 0.1.0-dev.7
+
+- Needs `ent_shaders` 0.1.0-dev.3. Every shadow map is copied after the shadow pass into one shadow atlas, which the
+  lit programs read through one sampler: the voxels demo draws a frame in 102 ms instead of 236 ms on a Galaxy S10
+  (Mali-G76, OpenGL ES). The maps keep their own targets, so a light that does not update keeps its map. A frame holds
+  at most 5 spot light maps (shadow maps no longer share their slots).
+
 ## 0.1.0-dev.6
 
 - Needs `ent` 0.1.0-dev.7. `GpuRenderer.render` returns nothing and `draw` is gone: the last frame is `frame`, and

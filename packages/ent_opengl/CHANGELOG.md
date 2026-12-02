@@ -1,3 +1,8 @@
+## 0.1.0-dev.7
+
+- Needs `ent_renderer` 0.1.0-dev.7, whose shadow maps share one atlas (`ent_shaders` 0.1.0-dev.3): the lit programs
+  read them through one sampler, which Mali GPUs draw much faster.
+
 ## 0.1.0-dev.6
 
 - Needs `ent_renderer` 0.1.0-dev.6 and `ent` 0.1.0-dev.7, with their renamed API; `render` returns nothing.

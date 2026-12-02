@@ -1,3 +1,12 @@
+## 0.1.0-dev.3
+
+- **Breaking for renderers:** the lit and shadow shaders read every shadow map from one shadow atlas, light texture 0,
+  each light's map in its own region (LightInfo's `shadow_atlas`, the regions in `directional_shadow_size` and
+  `spot_shadow_size`, and `point_shadow_origin`); light textures 1 to 5 hold the spot light maps, each named by
+  `spot_cone.z`. A shadow read no longer chooses its sampler at run time, which made each of the physical program's 50
+  reads a branch over six samplers. The new fixed shader `ShadowAtlasFragment` copies a map into its region. Needs a
+  renderer that fills the atlas: `ent_renderer` 0.1.0-dev.7.
+
 ## 0.1.0-dev.2
 
 - **Breaking:** the package holds only what every renderer shares: the GLSL, the list of fixed shaders and the variant

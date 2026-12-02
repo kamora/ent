@@ -14,8 +14,8 @@ From the committed tree (it refuses uncommitted changes under `packages/`), the 
 
 1. starts `server/`, a local pub repository on port 8099 that stores uploads and forwards every other package to
    pub.dev, with its own `HOME` and pub cache, so the real pub credentials and cache are never touched;
-2. publishes `ent`, `ent_renderer`, `ent_flutter`, `ent_opengl` and `ent_audio` to it, in that order, and restores each
-   package's lockfile afterwards;
+2. publishes `ent`, `ent_shaders`, `ent_renderer`, `ent_flutter`, `ent_opengl` and `ent_audio` to it, in that order,
+   and restores each package's lockfile afterwards;
 3. compares each archive with the commit, file for file (pub leaves out `pubspec.lock` and `.gitignore` files);
 4. creates three fresh apps from Flutter's templates and `apps/`, which depend on our packages by version (`any`: the
    local repository holds only the new versions):

@@ -2,7 +2,7 @@ name: ent_shaders
 description: >-
   The shaders of Ent Engine, written once for every renderer: the GLSL of the fixed shaders and the materials, and the
   variant scheme that turns the material setups an app lists into shader sources.
-version: 0.1.0-dev.2
+version: 0.1.0-dev.3
 repository: https://github.com/kamora/ent/tree/master/packages/ent_shaders
 issue_tracker: https://github.com/kamora/ent/issues
 topics:
