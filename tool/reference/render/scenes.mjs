@@ -2886,6 +2886,46 @@ export default {
 
 	},
 
+	// Shadow maps that border each other in Ent's shadow atlas (ShadowAtlas packs the 256 map in a row of its own
+	// and the two 64 maps side by side below it): two bars in a cross cut all four edges of the second light's
+	// small map near the middle of the frame, while the third light's map, wide enough to hold the bars whole, stays
+	// empty at its edges, and the first map's columns next to the second are empty too. Which of the second map's
+	// top and bottom edges borders the first map depends on the renderer's row order, so all four edges are in view.
+	// The second light's PCF samples, two texels wide, reach past its map's edge, where the reference reads the edge
+	// texel (ClampToEdgeWrapping), not the neighbour.
+	shadow_atlas_edge() {
+
+		const { scene, light, camera } = shadowed( new THREE.MeshLambertMaterial( { color: 0xcccccc } ), new THREE.MeshLambertMaterial( { color: 0xdd8855 } ) );
+		light.intensity = 0.8;
+
+		const second = new THREE.DirectionalLight( 0xffeecc, 1.6 );
+		second.position.set( 1, 3, 0.8 );
+		second.castShadow = true;
+		second.shadow.mapSize.set( 64, 64 );
+		second.shadow.radius = 2;
+		Object.assign( second.shadow.camera, { left: - 0.8, right: 0.8, top: 0.8, bottom: - 0.8, near: 0.5, far: 8 } );
+
+		const third = new THREE.DirectionalLight( 0xccddff, 0.8 );
+		third.position.set( 0.4, 3, - 1.2 );
+		third.castShadow = true;
+		third.shadow.mapSize.set( 64, 64 );
+		Object.assign( third.shadow.camera, { left: - 3, right: 3, top: 3, bottom: - 3, near: 0.5, far: 8 } );
+
+		for ( const [ x, z ] of [ [ 5, 0.3 ], [ 0.3, 5 ] ] ) {
+
+			const bar = new THREE.Mesh( new THREE.BoxGeometry( x, 0.08, z ), new THREE.MeshLambertMaterial( { color: 0x6688cc } ) );
+			bar.position.y = 0.35;
+			bar.castShadow = true;
+			scene.add( bar );
+
+		}
+
+		scene.add( second, third );
+
+		return { scene, camera, clear: [ 0x000000, 1 ], renderer: { shadowMap: { enabled: true, type: THREE.PCFShadowMap } } };
+
+	},
+
 	// ShadowMaterial: the floor shows only the boxes' shadows, its color at opacity 0.5 over a blue clear color
 	// (PCF, radius 1.5), faded by Fog with the Lambert boxes.
 	shadow_material_directional() {

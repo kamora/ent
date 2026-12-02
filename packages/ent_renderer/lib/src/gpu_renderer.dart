@@ -118,14 +118,7 @@ class GpuRenderer implements EffectComposerRenderer {
          'specular_map',
          'env_map',
        }),
-       _shadow = Program(context, library, 'ShadowMaterial', 'MeshVertex', 'ShadowFragment', {
-         'light_texture_0',
-         'light_texture_1',
-         'light_texture_2',
-         'light_texture_3',
-         'light_texture_4',
-         'light_texture_5',
-       }),
+       _shadow = Program(context, library, 'ShadowMaterial', 'MeshVertex', 'ShadowFragment', {'light_texture_0'}),
        _toon = Program(context, library, 'MeshToonMaterial', 'MeshVertex', 'toon', {..._lit, 'gradient_map'}),
        _physical = Program(context, library, 'MeshStandardMaterial', 'MeshVertex', 'physical', {
          ..._lit,
@@ -203,7 +196,7 @@ class GpuRenderer implements EffectComposerRenderer {
   }
 
   // The fragment samplers the lit kinds share (Lambert, Phong, Toon and Physical extend it), with the
-  // shadow maps and spot light maps of shaders/lights.glsl.
+  // shadow atlas and spot light maps of shaders/lights.glsl.
   static const Set<String> _lit = {
     'map',
     'alpha_map',
@@ -419,6 +412,9 @@ class GpuRenderer implements EffectComposerRenderer {
   // The shadow map of each light shadow, kept across frames (the reference's `shadow.map`), and the depth material the
   // casters are drawn with; while [_shadowing] it writes the depth itself.
   final Expando<ShadowTarget> _shadowTargets = Expando();
+
+  // Every light's shadow map, copied in after the shadow pass: what the lit programs read.
+  late final ShadowAtlas _atlas = ShadowAtlas(_context);
 
   final MeshDepthMaterial _shadowDepth = MeshDepthMaterial();
 
@@ -967,7 +963,7 @@ class GpuRenderer implements EffectComposerRenderer {
         VSMShadowMap => 2,
         _ => 1,
       }
-      ..setup(_list.lights, camera, _shadowMapOf);
+      ..setup(_list.lights, camera, shadowMap.enabled ? _atlas : null);
 
     final depth = _depthBuffer;
 
@@ -1499,11 +1495,71 @@ class GpuRenderer implements EffectComposerRenderer {
 
         shadow.needsUpdate = false;
       }
+
+      _fillAtlas(settings.type == VSMShadowMap);
     } finally {
       _shadowing = false;
     }
 
     settings.needsUpdate = false;
+  }
+
+  // The shadow atlas: every shadow-casting light's map (the blurred one for VSM) copied into its region, in one pass.
+  // A region's viewport counts rows from the target's top; ShadowAtlas counts them in memory, which runs up on GL.
+  void _fillAtlas(bool vsm) {
+    final maps = <(LightShadow, gpu.Texture)>[];
+
+    for (final light in _list.shadows) {
+      final shadow = _shadowOf(light);
+      final target = shadow == null ? null : _shadowTargets[shadow];
+
+      if (shadow != null && target != null && (target.map != null) == vsm) {
+        maps.add((shadow, target.map ?? target.texture));
+      }
+    }
+
+    if (maps.isEmpty) {
+      return;
+    }
+
+    final origins = _atlas.place([for (final (shadow, map) in maps) (shadow, map.width, map.height)], vsm: vsm);
+    final atlas = _atlas.texture!;
+    final commands = _context.createCommandBuffer();
+    final pass = commands.createRenderPass(
+      gpu.RenderTarget.singleColor(gpu.ColorAttachment(texture: atlas, clearValue: vm.Vector4(1, 1, 1, 1))),
+    );
+
+    for (var i = 0; i < maps.length; i++) {
+      final (_, map) = maps[i];
+      final origin = origins[i];
+
+      if (origin == null) {
+        warnOnce(
+          '$name: the shadow maps do not fit in ${ShadowAtlas.maxSize} × ${ShadowAtlas.maxSize} texels; '
+          'some lights cast none.',
+        );
+        continue;
+      }
+
+      final (x, y) = origin;
+      final top = _context.rowsUp ? atlas.height - y - map.height : y;
+      pass
+        ..setViewport(gpu.Viewport(x: x, y: top, width: map.width, height: map.height))
+        ..setScissor(gpu.Scissor(x: x, y: top, width: map.width, height: map.height));
+      _passes.draw(
+        pass,
+        'ShadowAtlasFragment',
+        _buffers,
+        blocks: {
+          'AtlasInfo': (block) => block
+            ..floats('origin', [x.toDouble(), y.toDouble()])
+            ..floats('size', [map.width.toDouble(), map.height.toDouble()]),
+        },
+        textures: {'shadow_map': PassTexture(map, ShadowTarget.sampler)},
+      );
+    }
+
+    _buffers.submit(commands);
   }
 
   // VSMPass: the depth in [target] blurred vertically into its pass target, then horizontally into its map, each
@@ -1691,15 +1747,6 @@ class GpuRenderer implements EffectComposerRenderer {
 
   // The shadow map of a shadow-casting light, `null` when shadows are not drawn; a light whose map was never rendered
   // reads the default texture.
-  gpu.Texture? _shadowMapOf(Light light) {
-    if (!shadowMap.enabled) {
-      return null;
-    }
-
-    final target = _shadowTargets[_shadowOf(light)!];
-    return target?.map ?? target?.texture ?? _textures.fallback;
-  }
-
   // The shadow of a light whose shadows are drawn.
   static LightShadow? _shadowOf(Light light) {
     return switch (light) {
@@ -2352,6 +2399,10 @@ class GpuRenderer implements EffectComposerRenderer {
             );
           case final Texture map:
             _bindTexture(pass, variant, _lightTextures[i], map);
+
+          // Slot 0 without an atlas, kept for the spot light maps after it: a slotted stage binds every slot it keeps.
+          case null when i < textures.length:
+            variant.bindTexture(pass, _lightTextures[i], _textures.fallback, ShadowTarget.sampler);
           default:
             _bindTexture(pass, variant, _lightTextures[i], null);
         }

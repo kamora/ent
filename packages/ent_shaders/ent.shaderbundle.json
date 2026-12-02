@@ -91,6 +91,10 @@
 		"type": "fragment",
 		"file": "shaders/vsm.frag"
 	},
+	"ShadowAtlasFragment": {
+		"type": "fragment",
+		"file": "shaders/shadow_atlas.frag"
+	},
 	"MipFragment": {
 		"type": "fragment",
 		"file": "shaders/mip.frag"

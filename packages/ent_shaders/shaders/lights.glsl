@@ -40,7 +40,8 @@ uniform LightInfo {
 	vec4 point_position[MAX_POINT_LIGHTS];
 	vec4 point_color[MAX_POINT_LIGHTS];
 
-	// position: xyz and distance in w; direction: xyz and decay in w; cone: coneCos, penumbraCos.
+	// position: xyz and distance in w; direction: xyz and decay in w; cone: coneCos, penumbraCos, and the light
+	// texture of its SpotLight.map (−1 for none; the reference's SPOT_LIGHT_MAP_INDEX).
 	vec4 spot_position[MAX_SPOT_LIGHTS];
 	vec4 spot_direction[MAX_SPOT_LIGHTS];
 	vec4 spot_color[MAX_SPOT_LIGHTS];
@@ -63,54 +64,61 @@ uniform LightInfo {
 	// in GL's orientation) and HAS_NORMAL.
 	vec4 shadow_info;
 
-	// directionalShadowMatrix, and per light shadowIntensity, shadowBias, shadowNormalBias, shadowRadius;
-	// shadowMapSize in xy and the map's light texture in z.
+	// The shadow atlas's width and height in texels (light texture 0, which holds every shadow map).
+	vec4 shadow_atlas;
+
+	// directionalShadowMatrix, and per light shadowIntensity, shadowBias, shadowNormalBias, shadowRadius; the
+	// map's region of the atlas: shadowMapSize in xy, its first texel in zw (shadowRegion).
 	mat4 directional_shadow_matrix[MAX_DIRECTIONAL_LIGHTS];
 	vec4 directional_shadow[MAX_DIRECTIONAL_LIGHTS];
 	vec4 directional_shadow_size[MAX_DIRECTIONAL_LIGHTS];
 
-	// NUM_SPOT_LIGHT_SHADOWS (the first spot lights cast them), spotLightMatrix per spot light, the shadows as
-	// directional_shadow, and per spot light shadowMapSize in xy, the shadow map's light texture in z and its
-	// SpotLight.map's in w (−1 for none; the reference's SPOT_LIGHT_MAP_INDEX).
+	// NUM_SPOT_LIGHT_SHADOWS (the first spot lights cast them), spotLightMatrix per spot light, and the shadows
+	// and their regions as directional_shadow and directional_shadow_size.
 	float spot_shadows;
 	mat4 spot_light_matrix[MAX_SPOT_LIGHTS];
 	vec4 spot_shadow[MAX_SPOT_LIGHTS];
 	vec4 spot_shadow_size[MAX_SPOT_LIGHTS];
 
 	// NUM_POINT_LIGHT_SHADOWS (the first point lights cast them), the shadows as directional_shadow; per light
-	// shadowMapSize.x in x, the map's light texture in y, shadowCameraNear and shadowCameraFar in z and w; and the
-	// light's world position (pointShadowMatrix is the translation to it).
+	// shadowMapSize.x in x, shadowCameraNear and shadowCameraFar in z and w; the light's world position
+	// (pointShadowMatrix is the translation to it); and the first texel of its six faces' region of the atlas in xy.
 	float point_shadows;
 	vec4 point_shadow[MAX_POINT_LIGHTS];
 	vec4 point_shadow_size[MAX_POINT_LIGHTS];
 	vec4 point_shadow_position[MAX_POINT_LIGHTS];
+	vec4 point_shadow_origin[MAX_POINT_LIGHTS];
 } light_info;
 
-// directionalShadowMap and spotShadowMap: the depth of each shadow map in r (a float target; Flutter GPU has no
-// comparison samplers), read with nearest filtering; and spotLightMap, the textures spot lights project. One pool
-// of slots for both, at most MAX_LIGHT_TEXTURES together (a Metal fragment stage binds 31 textures, which the
-// physical program reaches with these), each light naming its slots. Separate samplers: an array of them is not
-// portable through impellerc.
+// Light texture 0 is the shadow atlas: every shadow map of the frame (directional, spot and point lights) in its own
+// region of one texture, the depth in r (a float target; Flutter GPU has no comparison samplers), read with nearest
+// filtering; for VSMShadowMap the blurred mean and standard deviation in rg, read with linear filtering. One texture,
+// so a lookup names no sampler at run time: choosing one of several for every read made each read a branch over all
+// of them, and the shadow filters read up to 20 texels. The others are spotLightMap, the textures spot lights
+// project, each light naming its slot (a Metal fragment stage binds 31 textures, which the physical program reaches
+// with these). Separate samplers: an array of them is not portable through impellerc.
 #define MAX_LIGHT_TEXTURES 6
 
-// A stage that reads its textures through slots (slots.glsl, the physical one) reads light texture k from slot_k, so
-// it declares none of these: the compiler would drop them, its reflection would keep them all at binding 0, and a
-// Vulkan descriptor layout that repeats a binding hung the Galaxy S10 (Mali-G76).
+// A stage declares only the light textures it reads: the compiler drops an unread one while its reflection keeps it
+// at binding 0, and a Vulkan descriptor layout that repeats a binding hung the Galaxy S10 (Mali-G76). So a stage that
+// reads its textures through slots (slots.glsl, the physical one), reading light texture k from slot_k, declares none
+// of these, and one without LIGHT_MATERIAL (shaders/shadow.glsl), which projects no spot light maps, only the atlas.
 #ifndef TEXTURE_SLOTS
 uniform sampler2D light_texture_0;
+#ifdef LIGHT_MATERIAL
 uniform sampler2D light_texture_1;
 uniform sampler2D light_texture_2;
 uniform sampler2D light_texture_3;
 uniform sampler2D light_texture_4;
 uniform sampler2D light_texture_5;
 #endif
+#endif
 
-// Light texture [slot] at [uv], in uniform control flow wherever the texture has mipmaps.
+#ifdef LIGHT_MATERIAL
+
+// SpotLight.map texture [slot] (1 to 5; 0 is the shadow atlas) at [uv], in uniform control flow wherever the
+// texture has mipmaps.
 vec4 lightTexture(int slot, vec2 uv) {
-	if (slot == 0) {
-		return texture(light_texture_0, uv);
-	}
-
 	if (slot == 1) {
 		return texture(light_texture_1, uv);
 	}
@@ -129,6 +137,7 @@ vec4 lightTexture(int slot, vec2 uv) {
 
 	return texture(light_texture_5, uv);
 }
+#endif
 
 // The irradiance (radiance convolved with the cosine lobe) at [normal] (unit length) on the unit sphere.
 vec3 shGetIrradianceAt(vec3 normal) {
@@ -230,25 +239,30 @@ vec2 windowGL() {
 	return vec2(gl_FragCoord.x, output_info.rows < 0.0 ? light_info.shadow_info.z - gl_FragCoord.y : gl_FragCoord.y);
 }
 
+// The value at [texel] of the shadow map in [region] of the atlas (shadowMapSize in xy, its first texel in zw), the
+// texel counted in the map's own rows and clamped to its edge, as ClampToEdgeWrapping reads a map of its own.
+vec4 atlasTexel(vec4 region, vec2 texel) {
+	vec2 c = clamp(texel, vec2(0.0), region.xy - 1.0);
+	return texture(light_texture_0, (region.zw + c + 0.5) / light_info.shadow_atlas.xy);
+}
+
 // A sampler2DShadow lookup with LessEqualCompare and LinearFilter: the four nearest texels compared with
 // [depth], weighted bilinearly, as the hardware filters comparisons. [uv] is in the map's GL orientation (v up);
 // where rendered maps have their first row at the top (output_info.target_rows -1), v is mirrored.
-float shadowCompare(int shadowMap, vec2 shadowMapSize, vec2 uv, float depth) {
-	vec2 p = shadowUv(uv) * shadowMapSize - 0.5;
+float shadowCompare(vec4 region, vec2 uv, float depth) {
+	vec2 p = shadowUv(uv) * region.xy - 0.5;
 	vec2 f = fract(p);
-	vec2 c = (floor(p) + 0.5) / shadowMapSize;
-	vec2 t = 1.0 / shadowMapSize;
+	vec2 c = floor(p);
 	return mix(
-		mix(step(depth, lightTexture(shadowMap, c).r), step(depth, lightTexture(shadowMap, c + vec2(t.x, 0.0)).r), f.x),
-		mix(step(depth, lightTexture(shadowMap, c + vec2(0.0, t.y)).r), step(depth, lightTexture(shadowMap, c + t).r), f.x),
+		mix(step(depth, atlasTexel(region, c).r), step(depth, atlasTexel(region, c + vec2(1.0, 0.0)).r), f.x),
+		mix(step(depth, atlasTexel(region, c + vec2(0.0, 1.0)).r), step(depth, atlasTexel(region, c + 1.0).r), f.x),
 		f.y
 	);
 }
 
 // getShadow of shadowmap_pars_fragment for SHADOWMAP_TYPE_VSM (type 2), SHADOWMAP_TYPE_PCF (type 1) and
-// SHADOWMAP_TYPE_BASIC (type 0).
-float getShadow(int shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius,
-		vec4 shadowCoord) {
+// SHADOWMAP_TYPE_BASIC (type 0), for the map in [region] of the atlas.
+float getShadow(vec4 region, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord) {
 	float shadow = 1.0;
 	shadowCoord.xyz /= shadowCoord.w;
 	shadowCoord.z += shadowBias;
@@ -258,9 +272,11 @@ float getShadow(int shadowMap, vec2 shadowMapSize, float shadowIntensity, float 
 			&& shadowCoord.z <= 1.0) {
 		if (light_info.shadow_info.y > 1.5) {
 
-			// SHADOWMAP_TYPE_VSM: the blurred mean and standard deviation (LinearFilter), Chebyshev's upper bound
-			// on the lit fraction, light bleeding reduced by remapping [0.3, 0.95] to [0, 1].
-			vec2 distribution = lightTexture(shadowMap, shadowUv(shadowCoord.xy)).rg;
+			// SHADOWMAP_TYPE_VSM: the blurred mean and standard deviation (LinearFilter, the sample point kept half a
+			// texel inside the region, as ClampToEdgeWrapping filters at a map's edge), Chebyshev's upper bound on
+			// the lit fraction, light bleeding reduced by remapping [0.3, 0.95] to [0, 1].
+			vec2 p = clamp(shadowUv(shadowCoord.xy) * region.xy, vec2(0.5), region.xy - 0.5);
+			vec2 distribution = texture(light_texture_0, (region.zw + p) / light_info.shadow_atlas.xy).rg;
 			float mean = distribution.x;
 			float variance = distribution.y * distribution.y;
 			float hard_shadow = step(shadowCoord.z, mean);
@@ -277,18 +293,18 @@ float getShadow(int shadowMap, vec2 shadowMapSize, float shadowIntensity, float 
 		} else if (light_info.shadow_info.y > 0.5) {
 
 			// Hardware PCF with LinearFilter: 4 taps per sample, 5 samples on a Vogel disk rotated per pixel by IGN.
-			vec2 radius = shadowRadius / shadowMapSize;
+			vec2 radius = shadowRadius / region.xy;
 			float phi = interleavedGradientNoise(windowGL()) * PI2;
 
 			shadow = (
-				shadowCompare(shadowMap, shadowMapSize, shadowCoord.xy + vogelDiskSample(0, 5, phi) * radius, shadowCoord.z)
-					+ shadowCompare(shadowMap, shadowMapSize, shadowCoord.xy + vogelDiskSample(1, 5, phi) * radius, shadowCoord.z)
-					+ shadowCompare(shadowMap, shadowMapSize, shadowCoord.xy + vogelDiskSample(2, 5, phi) * radius, shadowCoord.z)
-					+ shadowCompare(shadowMap, shadowMapSize, shadowCoord.xy + vogelDiskSample(3, 5, phi) * radius, shadowCoord.z)
-					+ shadowCompare(shadowMap, shadowMapSize, shadowCoord.xy + vogelDiskSample(4, 5, phi) * radius, shadowCoord.z)
+				shadowCompare(region, shadowCoord.xy + vogelDiskSample(0, 5, phi) * radius, shadowCoord.z)
+					+ shadowCompare(region, shadowCoord.xy + vogelDiskSample(1, 5, phi) * radius, shadowCoord.z)
+					+ shadowCompare(region, shadowCoord.xy + vogelDiskSample(2, 5, phi) * radius, shadowCoord.z)
+					+ shadowCompare(region, shadowCoord.xy + vogelDiskSample(3, 5, phi) * radius, shadowCoord.z)
+					+ shadowCompare(region, shadowCoord.xy + vogelDiskSample(4, 5, phi) * radius, shadowCoord.z)
 			) * 0.2;
 		} else {
-			shadow = step(shadowCoord.z, lightTexture(shadowMap, shadowUv(shadowCoord.xy)).r);
+			shadow = step(shadowCoord.z, atlasTexel(region, floor(shadowUv(shadowCoord.xy) * region.xy)).r);
 		}
 	}
 
@@ -309,7 +325,7 @@ float getDirectionalShadow(int i) {
 	vec4 shadow = light_info.directional_shadow[i];
 	vec4 coord = light_info.directional_shadow_matrix[i] * vec4(v_world_position + shadowWorldNormal() * shadow.z, 1.0);
 	vec4 size = light_info.directional_shadow_size[i];
-	return getShadow(int(size.z), size.xy, shadow.x, shadow.y, shadow.w, coord);
+	return getShadow(size, shadow.x, shadow.y, shadow.w, coord);
 }
 
 // vSpotLightCoord[i] of shadowmap_vertex, computed here from the interpolated world position (the same value,
@@ -319,6 +335,8 @@ vec4 spotLightCoord(int i, bool shadowed) {
 	return light_info.spot_light_matrix[i] * vec4(v_world_position + offset, 1.0);
 }
 
+#ifdef LIGHT_MATERIAL
+
 // The color the SpotLight.map in light texture [slot] projects at [coord] (lights_fragment_begin): white outside
 // the shadow camera's frustum.
 vec3 spotLightMapColor(int slot, vec4 coord) {
@@ -326,12 +344,13 @@ vec3 spotLightMapColor(int slot, vec4 coord) {
 	vec3 color = lightTexture(slot, spotCoord.xy).rgb;
 	return all(lessThan(abs(spotCoord * 2.0 - 1.0), vec3(1.0))) ? color : vec3(1.0);
 }
+#endif
 
 // The shadow of spot light [i] at [coord] (getShadow with spotShadowMap[i]).
 float getSpotShadow(int i, vec4 coord) {
 	vec4 shadow = light_info.spot_shadow[i];
 	vec4 size = light_info.spot_shadow_size[i];
-	return getShadow(int(size.z), size.xy, shadow.x, shadow.y, shadow.w, coord);
+	return getShadow(size, shadow.x, shadow.y, shadow.w, coord);
 }
 
 // The face of a cube map that direction [d] selects and its (s, t) in [0, 1], by the GL cube map table (the major
@@ -353,13 +372,13 @@ vec3 cubeFace(vec3 d) {
 		: vec3(5.0, 0.5 - 0.5 * d.x / a.z, 0.5 - 0.5 * d.y / a.z);
 }
 
-// The depth stored at [texel] (t up, clamped to the face's edge) of face [face] of the point shadow map in light
-// texture [slot]: the faces lie side by side, each [size] texels square, its row t the map's row t where rows run up
-// (output_info.target_rows 1) and the mirrored one where they run down.
-float pointDepth(int slot, float size, float face, vec2 texel) {
+// The depth stored at [texel] (t up, clamped to the face's edge) of face [face] of the point shadow map whose region
+// of the atlas starts at texel [origin]: the faces lie side by side, each [size] texels square, its row t the map's
+// row t where rows run up (output_info.target_rows 1) and the mirrored one where they run down.
+float pointDepth(vec2 origin, float size, float face, vec2 texel) {
 	vec2 c = clamp(texel, 0.0, size - 1.0);
 	float row = output_info.target_rows < 0.0 ? size - c.y - 0.5 : c.y + 0.5;
-	return lightTexture(slot, vec2(face * size + c.x + 0.5, row) / vec2(6.0 * size, size)).r;
+	return texture(light_texture_0, (origin + vec2(face * size + c.x + 0.5, row)) / light_info.shadow_atlas.xy).r;
 }
 
 // The direction of the cube map point at (s, t) of face [face] (cubeFace's inverse; s and t may lie outside [0, 1],
@@ -388,28 +407,28 @@ vec3 cubeDirection(float face, vec2 st) {
 
 // The depth of texel [texel] of face [face] as seamless cube sampling reads it: a texel past the face's edge is
 // taken from the neighbouring face, where the direction of its centre falls.
-float pointTexel(int slot, float size, float face, vec2 texel) {
+float pointTexel(vec2 origin, float size, float face, vec2 texel) {
 	vec3 f = cubeFace(cubeDirection(face, (texel + 0.5) / size));
-	return pointDepth(slot, size, f.x, floor(f.yz * size));
+	return pointDepth(origin, size, f.x, floor(f.yz * size));
 }
 
 // A samplerCubeShadow lookup with LessEqualCompare and LinearFilter in direction [d]: the four nearest texels of
 // the face [d] selects compared with [depth], weighted bilinearly, those past its edge read from the neighbouring
 // faces (WebGL 2's cube maps are always seamless).
-float pointCompare(int slot, float size, vec3 d, float depth) {
+float pointCompare(vec2 origin, float size, vec3 d, float depth) {
 	vec3 f = cubeFace(d);
 	vec2 p = f.yz * size - 0.5;
 	vec2 w = fract(p);
 	vec2 c = floor(p);
 	return mix(
 		mix(
-			step(depth, pointTexel(slot, size, f.x, c)),
-			step(depth, pointTexel(slot, size, f.x, c + vec2(1.0, 0.0))),
+			step(depth, pointTexel(origin, size, f.x, c)),
+			step(depth, pointTexel(origin, size, f.x, c + vec2(1.0, 0.0))),
 			w.x
 		),
 		mix(
-			step(depth, pointTexel(slot, size, f.x, c + vec2(0.0, 1.0))),
-			step(depth, pointTexel(slot, size, f.x, c + 1.0)),
+			step(depth, pointTexel(origin, size, f.x, c + vec2(0.0, 1.0))),
+			step(depth, pointTexel(origin, size, f.x, c + 1.0)),
 			w.x
 		),
 		w.y
@@ -451,14 +470,15 @@ float getPointShadow(int i) {
 				vec2 offset = vogelDiskSample(k, 5, phi);
 				vec3 direction = bd3D + (tangent * offset.x + bitangent * offset.y) * texelSize;
 				vec3 d = abs(direction);
-				result += pointCompare(int(size.y), size.x, direction, depthA + depthB / max(max(d.x, d.y), d.z));
+				float depth = depthA + depthB / max(max(d.x, d.y), d.z);
+				result += pointCompare(light_info.point_shadow_origin[i].xy, size.x, direction, depth);
 			}
 
 			result *= 0.2;
 		} else {
 			float dp = (far * (viewSpaceZ - near)) / (viewSpaceZ * (far - near)) + shadow.y;
 			vec3 f = cubeFace(bd3D);
-			result = step(dp, pointDepth(int(size.y), size.x, f.x, floor(f.yz * size.x)));
+			result = step(dp, pointDepth(light_info.point_shadow_origin[i].xy, size.x, f.x, floor(f.yz * size.x)));
 		}
 	}
 
@@ -499,7 +519,7 @@ void directLights(vec3 geometryPosition, vec3 geometryNormal, vec3 viewDir, LIGH
 
 		// The projected map, then the shadow, through the shared spotLightMatrix.
 		bool shadowed = float(i) < light_info.spot_shadows;
-		int slot = int(light_info.spot_shadow_size[i].w);
+		int slot = int(light_info.spot_cone[i].z);
 
 		if (shadowed || slot >= 0) {
 			vec4 coord = spotLightCoord(i, shadowed);

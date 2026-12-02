@@ -4,7 +4,9 @@
 // fragment's depth (MeshDepthMaterial with packing 0, shaders/depth.glsl), drawn with a depth buffer, and
 // shaders/lights.glsl filters the comparisons itself. A VSMShadowMap blurs that depth (shaders/vsm.frag) into two
 // more targets, [ShadowTarget.pass] and [ShadowTarget.map] (the reference's `shadow.mapPass` and `shadow.map`), RGBA
-// half floats where the reference's are RG ones; the receivers read [ShadowTarget.map], one light texture slot.
+// half floats where the reference's are RG ones. The receivers read every light's map from one [ShadowAtlas].
+
+import 'dart:math' as math;
 
 import 'package:ent_renderer/gpu.dart' as gpu;
 import 'package:ent/ent.dart';
@@ -104,5 +106,107 @@ class ShadowTarget {
       gpu.ColorAttachment(texture: texture, clearValue: vm.Vector4(1, 1, 1, 1)),
       depthStencilAttachment: gpu.DepthStencilAttachment(texture: _depth, depthClearValue: 1),
     );
+  }
+}
+
+/// Every shadow map of a frame in one texture, each light's in its own region, so the shaders read them all through
+/// one sampler (shaders/lights.glsl): with a sampler per map, every read chose among them at run time, a branch the
+/// Galaxy S10's Mali-G76 paid for at each of the 50 reads in the physical program (236 ms a frame in the voxels demo,
+/// 105 ms with one sampler). The maps keep their own targets and are copied in after the shadow pass, so a light
+/// that does not update keeps its map. The regions are counted in rows of memory, as the shaders count them.
+class ShadowAtlas {
+  ShadowAtlas(this._context);
+
+  /// The atlas's largest side, a limit chosen, not measured: phones' GPUs take textures at least this wide.
+  static const int maxSize = 8192;
+
+  final gpu.GpuContext _context;
+
+  /// The atlas: depth in r, or for VSMShadowMap ([vsm]) the blurred mean and standard deviation in rg.
+  gpu.Texture? texture;
+
+  bool vsm = false;
+
+  final Map<LightShadow, List<double>> _regions = {};
+
+  /// [shadow]'s map in the atlas: its width and height, then its first texel; `null` when it has none.
+  List<double>? regionOf(LightShadow shadow) => _regions[shadow];
+
+  /// Places [maps] (each a light's shadow and its map's width and height), makes the atlas texture to hold them, and
+  /// returns each one's first texel, or `null` for one that does not fit.
+  List<(int, int)?> place(List<(LightShadow, int, int)> maps, {required bool vsm}) {
+    final (width, height, origins) = pack([for (final (_, w, h) in maps) (w, h)]);
+    final format = vsm ? gpu.PixelFormat.r16g16b16a16Float : gpu.PixelFormat.r32Float;
+    final old = texture;
+    _regions.clear();
+
+    if (old == null || old.width != width || old.height != height || this.vsm != vsm) {
+      texture = _context.createTexture(
+        gpu.StorageMode.devicePrivate,
+        width,
+        height,
+        format: format,
+        enableRenderTargetUsage: true,
+        enableShaderReadUsage: true,
+      );
+      this.vsm = vsm;
+    }
+
+    for (var i = 0; i < maps.length; i++) {
+      final (shadow, w, h) = maps[i];
+      final origin = origins[i];
+
+      if (origin == null) {
+        continue;
+      }
+
+      _regions[shadow] = [w.toDouble(), h.toDouble(), origin.$1.toDouble(), origin.$2.toDouble()];
+    }
+
+    return origins;
+  }
+
+  /// The atlas's width and height for [sizes] and each one's first texel (`null` where it does not fit): rows of
+  /// maps, the tallest first, as wide as the widest map, twice as wide while the rows would pass [maxSize].
+  static (int, int, List<(int, int)?>) pack(List<(int, int)> sizes) {
+    final order = [for (var i = 0; i < sizes.length; i++) i]
+      ..sort((a, b) {
+        final c = sizes[b].$2 - sizes[a].$2;
+        return c != 0 ? c : a - b;
+      });
+    var width = math.min(sizes.fold(1, (w, s) => math.max(w, s.$1)), maxSize);
+
+    while (true) {
+      final origins = List<(int, int)?>.filled(sizes.length, null);
+      var height = 1;
+      var x = 0;
+      var y = 0;
+      var row = 0;
+
+      for (final i in order) {
+        final (w, h) = sizes[i];
+
+        if (x + w > width) {
+          y += row;
+          x = 0;
+          row = 0;
+        }
+
+        if (w > width || y + h > maxSize) {
+          continue;
+        }
+
+        origins[i] = (x, y);
+        x += w;
+        row = math.max(row, h);
+        height = math.max(height, y + h);
+      }
+
+      if (!origins.contains(null) || width >= maxSize) {
+        return (width, height, origins);
+      }
+
+      width = math.min(width * 2, maxSize);
+    }
   }
 }

@@ -57,6 +57,7 @@ const Map<String, String> swiftShader = {
   'shadow_vsm_spot': 'SwiftShader differs (44 wrong, 14/255, spot map silhouette texels); checked on Metal',
   'point_shadow_pcf': 'SwiftShader differs (penumbra 3–9/255); checked on Metal',
   'point_shadow_pcf_radius': 'SwiftShader differs (penumbra 3–9/255); checked on Metal',
+  'shadow_atlas_edge': 'SwiftShader differs (penumbra, 28 wrong, 12/255, as before the atlas); checked on Metal',
   'hdr_environment_mirror': 'SwiftShader differs (7 wrong, 6/255, low-roughness rims); checked on Metal',
   'khronos_texture_coordinate': 'SwiftShader differs (161 wrong, 11/255, textured faces); checked on Metal',
   'khronos_texture_transform': 'SwiftShader differs (312 wrong, 122/255); checked on Metal',

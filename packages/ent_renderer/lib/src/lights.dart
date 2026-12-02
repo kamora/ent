@@ -6,7 +6,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:ent_renderer/gpu.dart' as gpu;
 import 'package:ent/ent.dart';
 
 import 'ltc_data.dart';
@@ -47,9 +46,9 @@ final List<DataTexture> ltcTextures = [
       ..needsUpdate = true,
 ];
 
-/// The shadow maps and spot light maps a lit program samples, together, as `MAX_LIGHT_TEXTURES` in
-/// shaders/lights.glsl: MeshPhysicalMaterial's program reaches the 31 textures a Metal fragment stage binds with
-/// six of them.
+/// The light textures a lit program samples, as `MAX_LIGHT_TEXTURES` in shaders/lights.glsl: the shadow atlas, then
+/// the spot light maps. MeshPhysicalMaterial's program reaches the 31 textures a Metal fragment stage binds with six
+/// of them.
 const int maxLightTextures = 6;
 
 /// The lights of one frame, as the shaders' LightInfo block reads them.
@@ -99,8 +98,8 @@ class LightState {
   final List<double> rectColor = [];
 
   /// The shadows of the first directional lights (shadow-casting lights sort first): per light the shadow
-  /// matrix (16 floats), intensity, bias, normalBias, radius, and the map size with the map's slot in
-  /// [textures] (4 floats).
+  /// matrix (16 floats), intensity, bias, normalBias, radius, and the map's region of the atlas (4 floats,
+  /// ShadowAtlas.regionOf).
   final List<double> shadowMatrix = [];
 
   final List<double> shadow = [];
@@ -110,8 +109,8 @@ class LightState {
   int directionalShadows = 0;
 
   /// Per spot light its spotLightMatrix (16 floats; the shadow camera's, for a shadow or a map); for the first
-  /// ones (shadow-casting lights sort first) intensity, bias, normalBias and radius; per spot light the map size,
-  /// the shadow map's slot in [textures] and its SpotLight.map's slot (−1 for none).
+  /// ones (shadow-casting lights sort first) intensity, bias, normalBias and radius; per spot light the shadow map's
+  /// region of the atlas (its size and a first texel of 0 without one). Its SpotLight.map's slot is in [spotCone].
   final List<double> spotMatrix = [];
 
   final List<double> spotShadow = [];
@@ -121,19 +120,25 @@ class LightState {
   int spotShadows = 0;
 
   /// For the first point lights (shadow-casting lights sort first) intensity, bias, normalBias and radius; the
-  /// map size (mapSize.x, a cube face's), the map's slot in [textures], the shadow camera's near and far; and the
-  /// light's world position (the reference's pointShadowMatrix, a translation to it).
+  /// map size (mapSize.x, a cube face's), the shadow camera's near and far; the light's world position (the
+  /// reference's pointShadowMatrix, a translation to it); and the first texel of the map's region of the atlas.
   final List<double> pointShadow = [];
 
   final List<double> pointShadowSize = [];
 
   final List<double> pointShadowPosition = [];
 
+  final List<double> pointShadowOrigin = [];
+
   int pointShadows = 0;
 
-  /// The shadow maps (`gpu.Texture`) and spot light maps ([Texture]) the lit programs sample, in their slots
-  /// `light_texture_0` … (at most [maxLightTextures]).
-  final List<Object> textures = [];
+  /// The textures the lit programs sample in their slots `light_texture_0` …: the shadow atlas (`gpu.Texture`), then
+  /// the spot light maps ([Texture]), at most [maxLightTextures] in all. Empty without either, so a physical draw
+  /// keeps every slot for its maps; `null` in slot 0 when spot light maps come without an atlas.
+  final List<Object?> textures = [];
+
+  /// The shadow atlas's width and height.
+  final List<double> atlas = [1, 1, 0, 0];
 
   /// The shadow map type the shaders filter with: 0 BasicShadowMap, 1 PCFShadowMap, 2 VSMShadowMap.
   int shadowType = 1;
@@ -156,9 +161,9 @@ class LightState {
 
   int get rectArea => rectColor.length ~/ 4;
 
-  /// Sets up the uniforms for [lights] (the render list's, in scene order) seen by [camera], as the reference does.
-  /// [map] returns a shadow-casting light's shadow map, or `null` when shadows are not drawn.
-  void setup(List<Light> lights, Camera camera, gpu.Texture? Function(Light light) map) {
+  /// Sets up the uniforms for [lights] (the render list's, in scene order) seen by [camera], as the reference does,
+  /// with the shadow maps of [shadows], `null` when shadows are not drawn.
+  void setup(List<Light> lights, Camera camera, ShadowAtlas? shadows) {
     ambient.fillRange(0, 3, 0);
     probe.fillRange(0, 27, 0);
     probes = 0;
@@ -188,11 +193,20 @@ class LightState {
       pointShadow,
       pointShadowSize,
       pointShadowPosition,
+      pointShadowOrigin,
     ]) {
       list.clear();
     }
 
+    final texture = shadows?.texture;
     textures.clear();
+
+    if (texture != null) {
+      textures.add(texture);
+    }
+    atlas
+      ..[0] = (texture?.width ?? 1).toDouble()
+      ..[1] = (texture?.height ?? 1).toDouble();
     directionalShadows = 0;
     spotShadows = 0;
     pointShadows = 0;
@@ -226,13 +240,13 @@ class LightState {
         _direction(light, light.target, view);
         directionalDirection.addAll([_vector.x, _vector.y, _vector.z, 0]);
 
-        final texture = light.castShadow ? map(light) : null;
+        final region = light.castShadow ? shadows?.regionOf(light.shadow) : null;
 
-        if (texture != null && _slot(texture) >= 0) {
+        if (region != null) {
           final s = light.shadow;
           shadowMatrix.addAll(s.matrix.elements);
           shadow.addAll([s.intensity, s.bias, s.normalBias, s.radius]);
-          shadowSize.addAll([s.mapSize.x, s.mapSize.y, textures.length - 1, 0]);
+          shadowSize.addAll(region);
           directionalShadows++;
         }
       } else if (light is SpotLight) {
@@ -245,12 +259,11 @@ class LightState {
         _direction(light, light.target, view);
         spotDirection.addAll([_vector.x, _vector.y, _vector.z, light.decay]);
         spotColor.addAll([color.r * intensity, color.g * intensity, color.b * intensity, 0]);
-        spotCone.addAll([math.cos(light.angle), math.cos(light.angle * (1 - light.penumbra)), 0, 0]);
 
         // The projected map needs the shadow camera's matrices, updated here as the reference does (the shadow
         // pass has updated those of a shadow-casting light).
         final s = light.shadow;
-        final texture = light.castShadow ? map(light) : null;
+        final region = light.castShadow ? shadows?.regionOf(s) : null;
         final projected = light.map;
 
         if (projected != null) {
@@ -258,16 +271,16 @@ class LightState {
           s.updateMatrices(light);
         }
 
-        final shadowed = texture != null && _slot(texture) >= 0;
-        spotMatrix.addAll(s.matrix.elements);
-        spotShadowSize.addAll([
-          s.mapSize.x,
-          s.mapSize.y,
-          shadowed ? textures.length - 1 : -1,
+        spotCone.addAll([
+          math.cos(light.angle),
+          math.cos(light.angle * (1 - light.penumbra)),
           projected != null ? _slot(projected).toDouble() : -1,
+          0,
         ]);
+        spotMatrix.addAll(s.matrix.elements);
+        spotShadowSize.addAll(region ?? [s.mapSize.x, s.mapSize.y, 0, 0]);
 
-        if (shadowed) {
+        if (region != null) {
           spotShadow.addAll([s.intensity, s.bias, s.normalBias, s.radius]);
           spotShadows++;
         }
@@ -280,15 +293,16 @@ class LightState {
         pointPosition.addAll([_vector.x, _vector.y, _vector.z, light.distance]);
         pointColor.addAll([color.r * intensity, color.g * intensity, color.b * intensity, light.decay]);
 
-        final texture = light.castShadow ? map(light) : null;
+        final region = light.castShadow ? shadows?.regionOf(light.shadow) : null;
 
-        if (texture != null && _slot(texture) >= 0) {
+        if (region != null) {
           final s = light.shadow;
           final camera = s.camera as PerspectiveCamera;
           pointShadow.addAll([s.intensity, s.bias, s.normalBias, s.radius]);
-          pointShadowSize.addAll([s.mapSize.x, textures.length - 1, camera.near, camera.far]);
+          pointShadowSize.addAll([s.mapSize.x, 0, camera.near, camera.far]);
           _vector.setFromMatrixPosition(light.matrixWorld);
           pointShadowPosition.addAll([_vector.x, _vector.y, _vector.z, 0]);
+          pointShadowOrigin.addAll([region[2], region[3], 0, 0]);
           pointShadows++;
         }
       } else if (light is HemisphereLight) {
@@ -348,6 +362,7 @@ class LightState {
       ..floats('rect_half_width', rectHalfWidth)
       ..floats('rect_half_height', rectHalfHeight)
       ..floats('rect_color', rectColor)
+      ..floats('shadow_atlas', atlas)
       ..floats('shadow_info', [
         directionalShadows.toDouble(),
         shadowType.toDouble(),
@@ -364,7 +379,8 @@ class LightState {
       ..float('point_shadows', pointShadows.toDouble())
       ..floats('point_shadow', pointShadow)
       ..floats('point_shadow_size', pointShadowSize)
-      ..floats('point_shadow_position', pointShadowPosition);
+      ..floats('point_shadow_position', pointShadowPosition)
+      ..floats('point_shadow_origin', pointShadowOrigin);
   }
 
   // The view-space direction from the light's target to the light.
@@ -376,14 +392,18 @@ class LightState {
 
   // Puts [texture] in the next slot of [textures] and returns the slot, or −1 with a warning when they are full.
   int _slot(Object texture) {
+    if (textures.isEmpty) {
+      textures.add(null);
+    }
+
     if (textures.length < maxLightTextures) {
       textures.add(texture);
       return textures.length - 1;
     }
 
     warnOnce(
-      '$name: more than $maxLightTextures shadow maps and spot light maps; the shaders hold '
-      '$maxLightTextures (exception E-SHADERS), the others are ignored.',
+      '$name: more than ${maxLightTextures - 1} spot light maps; the shaders hold ${maxLightTextures - 1} '
+      '(exception E-SHADERS), the others are ignored.',
     );
     return -1;
   }
