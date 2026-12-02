@@ -1,13 +1,13 @@
 // A voxel landscape to blast apart: rolling terrain built from a generated heightmap, with trees, rocks and a lake,
 // under a sky with drifting clouds, in sunlight that casts shadows and fades into fog. A character of voxels walks it
-// (WASD or the arrows, Space to jump onto anything higher) while the camera follows, turned with OrbitControls (drag
-// to turn, pinch or scroll to zoom). A click or tap on the ground fires a rocket at it from the launcher on the
-// character's back: it rises straight out of the barrel, then turns to the spot, trailing smoke, and blows a crater
-// where it comes down: the voxels fly out as debris, down to the bottom layer, which is bedrock, in fire and smoke with
-// a flash that shakes the view, and the sound of the blast from where it opens; KeyR raises a fresh landscape. The
-// character has health, shown as a bar in the corner: falls of more than 3 voxels, blasts within 10 and more than 3
-// seconds in the water hurt it, and once it is gone the game is over, until Play again (or Enter) starts a fresh one,
-// or Exit closes the app.
+// (WASD or the arrows, Space to jump onto anything higher; on phones a joystick and a Jump button) while the camera
+// follows, turned with OrbitControls (drag to turn, pinch or scroll to zoom). A click or tap on the ground fires a
+// rocket at it from the launcher on the character's back: it rises straight out of the barrel, then turns to the spot,
+// trailing smoke, and blows a crater where it comes down: the voxels fly out as debris, down to the bottom layer, which
+// is bedrock, in fire and smoke with a flash that shakes the view, and the sound of the blast from where it opens; KeyR
+// raises a fresh landscape. The character has health, shown as a bar in the corner: falls of more than 3 voxels, blasts
+// within 10 and more than 3 seconds in the water hurt it, and once it is gone the game is over, until Play again (or
+// Enter) starts a fresh one, or Exit closes the app.
 
 import 'dart:io';
 import 'dart:math' as math;
@@ -27,6 +27,7 @@ import 'health_bar.dart';
 import 'nature.dart';
 import 'rocket.dart';
 import 'sound.dart';
+import 'touch_controls.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -92,9 +93,9 @@ class Landscape {
       ..input.bind('blast', ['Pointer'])
       ..input.bind('raise', ['KeyR'])
       ..input.bind('restart', ['Enter'])
-      ..input.bind('jump', ['Space'])
-      ..input.bindAxis('forward', negative: ['KeyS', 'ArrowDown'], positive: ['KeyW', 'ArrowUp'])
-      ..input.bindAxis('side', negative: ['KeyA', 'ArrowLeft'], positive: ['KeyD', 'ArrowRight'])
+      ..input.bind('jump', ['Space', 'TouchJump'])
+      ..input.bindAxis('forward', negative: ['KeyS', 'ArrowDown'], positive: ['KeyW', 'ArrowUp'], analog: ['JoystickY'])
+      ..input.bindAxis('side', negative: ['KeyA', 'ArrowLeft'], positive: ['KeyD', 'ArrowRight'], analog: ['JoystickX'])
       ..everyFrame(frame);
     game
       ..everyFrame(debris.update)
@@ -438,41 +439,50 @@ class _AppState extends State<App> {
 
   @override
   Widget build(BuildContext context) {
+    // The touch controls lie above the view, outside its pointer and orbit listeners, so a touch on them neither
+    // turns the camera nor fires.
     return Directionality(
       textDirection: TextDirection.ltr,
-      child: KeyboardInput(
-        input: landscape.game.input,
-        child: PointerInput(
-          input: landscape.game.input,
-          child: OrbitControlsListener(
-            controls: landscape.controls,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: EntView(
-                    renderer: landscape.renderer,
-                    scene: landscape.scene,
-                    camera: landscape.camera,
-                    onFrame: landscape.game.frame,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: KeyboardInput(
+              input: landscape.game.input,
+              child: PointerInput(
+                input: landscape.game.input,
+                child: OrbitControlsListener(
+                  controls: landscape.controls,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: EntView(
+                          renderer: landscape.renderer,
+                          scene: landscape.scene,
+                          camera: landscape.camera,
+                          onFrame: landscape.game.frame,
+                        ),
+                      ),
+                      Positioned(left: 16, top: 16, child: HealthBar(landscape.character.health)),
+                      ValueListenableBuilder<double>(
+                        valueListenable: landscape.character.health,
+                        builder: (context, health, _) {
+                          if (health > 0) {
+                            return const SizedBox.shrink();
+                          }
+
+                          return Positioned.fill(
+                            child: GameOver(onRestart: landscape.playAgain, onExit: quitter()),
+                          );
+                        },
+                      ),
+                    ],
                   ),
                 ),
-                Positioned(left: 16, top: 16, child: HealthBar(landscape.character.health)),
-                ValueListenableBuilder<double>(
-                  valueListenable: landscape.character.health,
-                  builder: (context, health, _) {
-                    if (health > 0) {
-                      return const SizedBox.shrink();
-                    }
-
-                    return Positioned.fill(
-                      child: GameOver(onRestart: landscape.playAgain, onExit: quitter()),
-                    );
-                  },
-                ),
-              ],
+              ),
             ),
           ),
-        ),
+          if (touch) Positioned.fill(child: TouchControls(landscape.game.input)),
+        ],
       ),
     );
   }

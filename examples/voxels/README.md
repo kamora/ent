@@ -19,7 +19,9 @@ GPU must be enabled on Apple platforms: `macos/Runner/Info.plist` and `ios/Runne
 flutter run -d macos
 ```
 
-On a phone, pass its id from `flutter devices` to `-d`. Phones have no touch controls for the character yet.
+On a phone, pass its id from `flutter devices` to `-d`. Phones show touch controls (`lib/touch_controls.dart`): a
+`Joystick` in the bottom left corner walks the character, a Jump button in the bottom right makes it jump, and a tap
+on the ground fires.
 
 On a fresh checkout or after `flutter clean`, build the app once (`flutter build macos --debug`, or any `flutter run`)
 before the device test: it looks for the shader bundle before the build hook has made it.
@@ -28,6 +30,7 @@ before the device test: it looks for the shader bundle before the build hook has
 flutter test integration_test/landscape_test.dart -d macos
 flutter test integration_test/sound_test.dart -d macos
 flutter test integration_test/character_test.dart -d macos
+flutter test integration_test/touch_test.dart -d macos
 ```
 
 The same tests run on a phone with its id in place of `macos`; run them one file at a time.
