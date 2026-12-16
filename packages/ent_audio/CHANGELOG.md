@@ -1,3 +1,9 @@
+## 0.1.0-dev.4
+
+- The build hook returns at once when Flutter runs it for a build that collects no code assets, such as
+  `flutter run`'s asset pass, instead of throwing "HookConfig.code should only be accessed when building code
+  assets": an app depending on ent_audio runs again under `flutter run`.
+
 ## 0.1.0-dev.3
 
 - Needs `ent` 0.1.0-dev.7: plays `Sound` and `PositionalSound`. The package exports only `NativeAudioContext`, whose
