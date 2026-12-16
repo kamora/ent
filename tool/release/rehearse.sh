@@ -43,6 +43,8 @@ for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
 done
 
 home=$HOME
+cache=${PUB_CACHE-}
+hosted=${PUB_HOSTED_URL-}
 export HOME=$work/home PUB_HOSTED_URL=http://localhost:$port PUB_CACHE=$work/pubcache
 echo local | dart pub token add "$PUB_HOSTED_URL" > /dev/null 2>&1
 
@@ -51,6 +53,27 @@ for p in $packages; do
 
 	# Publishing resolves the package against the local repository; its committed lockfile stays as it was.
 	git -C "$repo" checkout -- "packages/$p/pubspec.lock" 2>/dev/null
+done
+
+# Publishing also left each package's .dart_tool pointing into this rehearsal's pub cache, which is gone once the work
+# directory is: resolves each package again from its restored lockfile, with the real HOME, pub cache and pub server.
+restore() (
+	cd "$repo/packages/$1" || exit 1
+	export HOME="$home"
+	unset PUB_CACHE PUB_HOSTED_URL
+	if [ -n "$cache" ]; then
+		export PUB_CACHE="$cache"
+	fi
+
+	if [ -n "$hosted" ]; then
+		export PUB_HOSTED_URL="$hosted"
+	fi
+
+	flutter pub get
+)
+
+for p in $packages; do
+	step "restore-$p" restore "$p"
 done
 
 # Each archive against the commit, file for file; pub leaves out pubspec.lock and .gitignore files.
