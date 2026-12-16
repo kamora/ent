@@ -5,6 +5,12 @@ import 'package:native_toolchain_c/native_toolchain_c.dart';
 /// Compiles miniaudio and ent_audio's own C into one library for the target platform.
 void main(List<String> args) async {
   await build(args, (input, output) async {
+    // Flutter also runs the hook for builds that collect no code assets, such as `flutter run`'s asset pass, where
+    // `input.config.code` throws: there is nothing to compile then.
+    if (!input.config.buildCodeAssets) {
+      return;
+    }
+
     final os = input.config.code.targetOS;
     final apple = os == OS.macOS || os == OS.iOS;
 
