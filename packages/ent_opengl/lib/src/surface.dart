@@ -99,14 +99,27 @@ final class GLSurface {
   /// The IOSurface on macOS, for tests that read its pixels.
   Pointer<Void> get ioSurface => _native;
 
-  /// Draws [frame] (a texture of this surface's size, row 0 the top, as the renderer draws it) into the surface once
-  /// the GPU has finished, and tells Flutter the texture changed.
-  Future<void> present(GLTexture frame) async {
+  bool _disposed = false;
+
+  /// Draws [frame] (a texture of this surface's size, row 0 the top, as the renderer draws it) into the surface
+  /// without waiting for the GPU. The future completes once the GPU has finished it and Flutter has been told the
+  /// texture changed, the same on every platform.
+  Future<void> present(GLTexture frame) {
     _context._present(_surface, frame, width, height, window: Platform.isAndroid);
-    await _channel.invokeMethod<void>('frame', {'texture': textureId});
+    final shown = Completer<void>();
+    _context._fence(() {
+      if (_disposed) {
+        shown.complete();
+        return;
+      }
+
+      shown.complete(_channel.invokeMethod<void>('frame', {'texture': textureId}));
+    });
+    return shown.future;
   }
 
   Future<void> dispose() async {
+    _disposed = true;
     eglDestroySurface(_context._display, _surface);
     await _channel.invokeMethod<void>('dispose', {'texture': textureId});
   }

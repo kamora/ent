@@ -118,6 +118,43 @@ final class GLContext implements ent.GpuContext {
 
   late final Finalizer<int> _dropBuffer = Finalizer(_buffers.add);
 
+  // Fences after submits that wait to hear of their completion, oldest first, with whom to tell.
+  final List<(Pointer<Void>, void Function())> _fences = [];
+
+  Timer? _poll;
+
+  // Calls [done] once the GPU has finished every command issued so far, without waiting for it.
+  void _fence(void Function() done) {
+    _fences.add((glFenceSync(glSyncGpuCommandsComplete, 0), done));
+    glFlush();
+    _poll ??= Timer.periodic(const Duration(milliseconds: 1), (_) => _signal());
+  }
+
+  // Tells those whose fences the GPU has passed, in order, and stops polling once none is left.
+  void _signal() {
+    _current();
+
+    while (_fences.isNotEmpty) {
+      final (fence, done) = _fences.first;
+      final status = glClientWaitSync(fence, 0, 0);
+
+      if (status == glTimeoutExpired) {
+        return;
+      }
+
+      if (status == glWaitFailed) {
+        throw StateError('ent_opengl: a fence cannot be waited on (GL error 0x${glGetError().toRadixString(16)}).');
+      }
+
+      glDeleteSync(fence);
+      _fences.removeAt(0);
+      done();
+    }
+
+    _poll?.cancel();
+    _poll = null;
+  }
+
   void _current() {
     if (eglMakeCurrent(_display, _surface, _surface, _context) == 0) {
       throw StateError(
@@ -141,9 +178,9 @@ final class GLContext implements ent.GpuContext {
     }
   }
 
-  // Blits [frame] into [surface], a GLSurface's EGL surface. An IOSurface's pbuffer keeps the frame's rows (row 0 the
-  // top) and is finished before Flutter reads it; a [window] surface's row 0 is its bottom, and swapping the buffers
-  // hands it to Flutter. The frame is turned over where its rows run the other way.
+  // Blits [frame] into [surface], a GLSurface's EGL surface, without waiting for the GPU. An IOSurface's pbuffer keeps
+  // the frame's rows (row 0 the top); a [window] surface's row 0 is its bottom, and swapping the buffers hands it to
+  // the system. The frame is turned over where its rows run the other way.
   void _present(Pointer<Void> surface, GLTexture frame, int width, int height, {required bool window}) {
     if (eglMakeCurrent(_display, surface, surface, _context) == 0) {
       throw StateError(
@@ -177,8 +214,6 @@ final class GLContext implements ent.GpuContext {
 
     if (window) {
       eglSwapBuffers(_display, surface);
-    } else {
-      glFinish();
     }
 
     _current();
@@ -606,8 +641,7 @@ final class _Commands implements ent.CommandBuffer {
     }
 
     // Completion is reported once the GPU has finished, asynchronously as Flutter GPU reports it.
-    glFinish();
-    Timer.run(() => completionCallback(true));
+    _context._fence(() => completionCallback(true));
   }
 }
 

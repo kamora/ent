@@ -79,11 +79,15 @@ class OpenGLRenderer extends GpuRenderer {
 }
 
 // Shows each frame in a GLSurface of the frame's size (made again when the size changes), as a Flutter texture at one
-// frame pixel per physical pixel from the top left.
+// frame pixel per physical pixel from the top left. At most two frames are in flight: show completes once the frame
+// before this one is on screen, so EntView skips ticks rather than the CPU running ahead of the GPU.
 final class _SurfaceDisplay implements FrameDisplay {
   GLSurface? _surface;
 
   bool _disposed = false;
+
+  // The last frame presented, until it is on screen.
+  Future<void>? _shown;
 
   @override
   Future<void> show(gpu.Texture frame) async {
@@ -99,7 +103,9 @@ final class _SurfaceDisplay implements FrameDisplay {
       return;
     }
 
-    await surface.present(frame as GLTexture);
+    final previous = _shown;
+    _shown = surface.present(frame as GLTexture);
+    await previous;
   }
 
   @override

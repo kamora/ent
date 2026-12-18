@@ -52,10 +52,41 @@ void main() {
     var done = false;
     commands.submit(completionCallback: (success) => done = success);
     expect(done, isFalse, reason: 'reported asynchronously');
-    await Future<void>.delayed(Duration.zero);
+
+    for (var i = 0; i < 1000; i++) {
+      if (done) {
+        break;
+      }
+
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+
     expect(done, isTrue);
     expect((await texture.read()).buffer.asUint8List().sublist(0, 4), [0, 0, 255, 255]);
     expect(commands.submit, throwsStateError);
+  });
+
+  test('submits report their completion in order, after they return', () async {
+    final texture = context.createTexture(ent.StorageMode.devicePrivate, 2, 2);
+    final order = <int>[];
+    final watch = Stopwatch()..start();
+
+    for (var i = 0; i < 3; i++) {
+      final commands = context.createCommandBuffer();
+      commands.createRenderPass(
+        ent.RenderTarget.singleColor(ent.ColorAttachment(texture: texture, clearValue: vm.Vector4(1, 0, 0, 1))),
+      );
+      commands.submit(completionCallback: (_) => order.add(i));
+    }
+
+    expect(order, isEmpty, reason: 'reported asynchronously');
+
+    while (order.length < 3) {
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+
+    expect(order, [0, 1, 2]);
   });
 
   test('overwrite writes a level, row 0 first, and refuses the wrong size', () async {

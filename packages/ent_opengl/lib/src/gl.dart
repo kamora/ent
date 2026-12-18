@@ -165,7 +165,19 @@ final glBufferData = _gles
 final glBufferSubData = _gles
     .lookupFunction<Void Function(Uint32, IntPtr, IntPtr, _Ptr), void Function(int, int, int, _Ptr)>('glBufferSubData');
 final glFlush = _gles.lookupFunction<Void Function(), void Function()>('glFlush');
-final glFinish = _gles.lookupFunction<Void Function(), void Function()>('glFinish');
+
+// Fences.
+const int glSyncGpuCommandsComplete = 0x9117;
+const int glTimeoutExpired = 0x911B;
+const int glWaitFailed = 0x911D;
+final glFenceSync = _gles.lookupFunction<Pointer<Void> Function(Uint32, Uint32), Pointer<Void> Function(int, int)>(
+  'glFenceSync',
+);
+final glClientWaitSync = _gles
+    .lookupFunction<Uint32 Function(Pointer<Void>, Uint32, Uint64), int Function(Pointer<Void>, int, int)>(
+      'glClientWaitSync',
+    );
+final glDeleteSync = _gles.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('glDeleteSync');
 final glGetString = _gles.lookupFunction<Pointer<Utf8> Function(Uint32), Pointer<Utf8> Function(int)>('glGetString');
 
 // Programs, state and draws.
