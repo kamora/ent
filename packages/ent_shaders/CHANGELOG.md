@@ -1,3 +1,9 @@
+## 0.1.0-dev.4
+
+- `"quality": true` in a shader registry adds the `lambert` variant of each `physical` one (with the flags lambert
+  has), which renderers draw standard and physical materials with below `Quality.high`. Any other value than `true`
+  or `false` is a `FormatException`.
+
 ## 0.1.0-dev.3
 
 - **Breaking for renderers:** the lit and shadow shaders read every shadow map from one shadow atlas, light texture 0,

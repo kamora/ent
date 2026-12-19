@@ -1,3 +1,11 @@
+## 0.1.0-dev.8
+
+- Needs `ent_renderer` 0.1.0-dev.8: exports `Quality`, the renderer's quality levels. A frame drawn below the screen's
+  pixel ratio is scaled up with filtering.
+- The renderer no longer waits for the GPU: a submit used to call `glFinish`. Completion is reported by a fence, and
+  presenting completes once the GPU has drawn the frame, on macOS and Android alike; `EntView` keeps at most two
+  frames in flight. On a Galaxy A22 the voxels demo's Dart work per frame drops from about 250-300 ms to about 65 ms.
+
 ## 0.1.0-dev.7
 
 - Needs `ent_renderer` 0.1.0-dev.7, whose shadow maps share one atlas (`ent_shaders` 0.1.0-dev.3): the lit programs

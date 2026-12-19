@@ -1,3 +1,14 @@
+## 0.1.0-dev.8
+
+- Needs `ent_shaders` 0.1.0-dev.4. `renderer.quality`: `Quality.high` draws everything the scene asks; `medium` draws
+  at most 1 pixel per logical pixel (`drawingPixelRatio`; `EntView` scales the frame up) and standard and physical
+  materials as lambert, without transmission; `low` is medium without shadows. Lower levels need the registry's
+  `"quality": true`; a missing lambert variant draws its material as at high, with one warning.
+- `chooseQuality(scene, camera)` renders the scene at medium and, if it fits the frame budget (30 fps by default), at
+  high, and keeps the best level that fits. With `autoQuality` (off by default) `EntView` runs it before its first
+  frame. On a Galaxy A22 the voxels demo gets low in 2.8 s and runs at about 18 fps instead of 4.
+- `renderer.info.gpu` reports how long the GPU took per frame: `last`, and `average` over the last 30 frames.
+
 ## 0.1.0-dev.7
 
 - Needs `ent_shaders` 0.1.0-dev.3. Every shadow map is copied after the shadow pass into one shadow atlas, which the

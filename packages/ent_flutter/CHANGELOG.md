@@ -1,3 +1,8 @@
+## 0.1.0-dev.8
+
+- Needs `ent_renderer` 0.1.0-dev.8 and compiles `ent_shaders` 0.1.0-dev.4: exports `Quality`, the renderer's quality
+  levels. A frame drawn below the screen's pixel ratio is scaled up with filtering.
+
 ## 0.1.0-dev.7
 
 - Needs `ent_renderer` 0.1.0-dev.7, whose shadow maps share one atlas, and compiles `ent_shaders` 0.1.0-dev.3.
