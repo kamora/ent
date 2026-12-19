@@ -69,10 +69,10 @@ packages:
     dependency: "direct dev"
     description:
       name: ent_flutter
-      sha256: "9f16b54fb4e09ebd0a1cac856a88d64486c48badc9d3bebd79a3c8e95eb01756"
+      sha256: "37966f6b2f5995bc0213b32e3fb4f717a2b0ea410bd9c12cc74dd25d6377c5b8"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0-dev.7"
+    version: "0.1.0-dev.8"
   ent_impeller:
     dependency: transitive
     description:
@@ -85,26 +85,26 @@ packages:
     dependency: "direct main"
     description:
       name: ent_opengl
-      sha256: b79df9a7d632731d6b1a8774ee121861c547898053faf291a0c8bf029e37c614
+      sha256: "3bfc8519651b56b893356baac26e0399dbaa1e01f1d0d777979b1fa2bc98a2b2"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0-dev.7"
+    version: "0.1.0-dev.8"
   ent_renderer:
     dependency: "direct main"
     description:
       name: ent_renderer
-      sha256: b8e54b9a151c02fe62b2a6dd693ed4c6f3112cc89c0974eee8edf9b9e0a13ea8
+      sha256: "850c9ee640e769275dcfbe9b40cf654ed3ec2b5060cbc6a3782a219fa070e24f"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0-dev.7"
+    version: "0.1.0-dev.8"
   ent_shaders:
     dependency: transitive
     description:
       name: ent_shaders
-      sha256: "70be0512d653077b032968799614bcf22bf8c17ec14c7213da7c34a2a56af19c"
+      sha256: "587d9b43d8df4f8020c527fedd91bff5e16ab6f49aa1bbf9b14fc942b6858593"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0-dev.3"
+    version: "0.1.0-dev.4"
   fake_async:
     dependency: transitive
     description:
