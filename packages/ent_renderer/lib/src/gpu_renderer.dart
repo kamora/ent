@@ -25,6 +25,7 @@ import 'host_buffers.dart';
 import 'lights.dart';
 import 'passes.dart';
 import 'programs.dart';
+import 'quality.dart';
 import 'render_list.dart';
 import 'shadows.dart';
 import 'textures.dart';
@@ -550,7 +551,7 @@ class GpuRenderer implements EffectComposerRenderer {
   /// The color texture of the last frame, or `null` before the first render.
   gpu.Texture? get frame => _texture;
 
-  /// The device pixel ratio used to size the drawing buffer.
+  /// The device pixel ratio set by [setPixelRatio]; below [Quality.high] the drawing buffer uses at most 1.
   @override
   double getPixelRatio() => _pixelRatio;
 
@@ -558,6 +559,42 @@ class GpuRenderer implements EffectComposerRenderer {
   void setPixelRatio(double value) {
     _pixelRatio = value;
     setSize(_width, _height);
+  }
+
+  Quality _quality = Quality.high;
+
+  /// How much the renderer draws: [Quality.high] by default; [chooseQuality] can pick it.
+  Quality get quality {
+    return _quality;
+  }
+
+  set quality(Quality value) {
+    _quality = value;
+    setViewport(_viewport);
+    setScissor(_scissor);
+  }
+
+  /// The pixel ratio frames are drawn at: [getPixelRatio], at most 1 below [Quality.high].
+  double get drawingPixelRatio {
+    return _drawRatio;
+  }
+
+  // The pixel ratio the frame is drawn at: the device's, at most 1 below Quality.high.
+  double get _drawRatio {
+    if (_quality == Quality.high) {
+      return _pixelRatio;
+    }
+
+    return math.min(_pixelRatio, 1);
+  }
+
+  // Whether shadow maps are drawn and read: as shadowMap.enabled says, never at Quality.low.
+  bool get _shadows {
+    if (_quality == Quality.low) {
+      return false;
+    }
+
+    return shadowMap.enabled;
   }
 
   /// Writes the logical size into [target].
@@ -615,11 +652,17 @@ class GpuRenderer implements EffectComposerRenderer {
   }
 
   // The pixel ratio for the frame, 1 for a render target (the reference's getTargetPixelRatio).
-  double get _ratio => _renderTarget == null ? _pixelRatio : 1;
+  double get _ratio {
+    if (_renderTarget == null) {
+      return _drawRatio;
+    }
+
+    return 1;
+  }
 
   /// Writes the drawing-buffer size in physical pixels into [target].
   Vector2 getDrawingBufferSize(Vector2 target) {
-    return target.set((_width * _pixelRatio).floorToDouble(), (_height * _pixelRatio).floorToDouble());
+    return target.set((_width * _drawRatio).floorToDouble(), (_height * _drawRatio).floorToDouble());
   }
 
   @override
@@ -691,8 +734,8 @@ class GpuRenderer implements EffectComposerRenderer {
     _face = target is CubeRenderTarget ? activeCubeFace : 0;
 
     if (target == null) {
-      _currentViewport.copy(_viewport).multiplyScalar(_pixelRatio).floor();
-      _currentScissor.copy(_scissor).multiplyScalar(_pixelRatio).floor();
+      _currentViewport.copy(_viewport).multiplyScalar(_drawRatio).floor();
+      _currentScissor.copy(_scissor).multiplyScalar(_drawRatio).floor();
     } else {
       _currentViewport.copy(target.viewport);
       _currentScissor.copy(target.scissor);
@@ -703,6 +746,65 @@ class GpuRenderer implements EffectComposerRenderer {
   /// after it: on some Vulkan drivers (the Galaxy S10's Mali-G76) a texture read back right after a submit misses the
   /// GPU's writes (HostBuffers.idle). [readRenderTargetPixels] waits for it itself.
   Future<void> idle() => Future.wait([_buffers.idle(), _passes.idle()]);
+
+  /// Whether an [EntView] showing this renderer picks its [quality] with [chooseQuality] before its first frame, for
+  /// its scene and camera (off by default).
+  bool autoQuality = false;
+
+  /// Picks [quality] for this device: renders [scene] from [camera] a few times at [Quality.medium] and, if its GPU
+  /// time per frame ([RendererInfo.gpu]) fits a frame at [fps] frames per second, at [Quality.high]; picks the
+  /// highest that fits, else [Quality.low]. Medium is tried first, so a weak GPU never prepares high's shaders. The
+  /// first [warm] frames at a level, which prepare its shaders, are not counted; of the next [count], the median
+  /// decides, and the renders stop once it is certain. Call it after [setSize] and [setPixelRatio], while the app
+  /// loads: on a weak GPU it takes a few seconds, most of them preparing the shaders the first frames would.
+  /// It changes [frame].
+  Future<Quality> chooseQuality(Object3D scene, Camera camera, {double fps = 30, int warm = 2, int count = 5}) async {
+    final budget = Duration(microseconds: 1000000 ~/ fps);
+
+    if (!await _fits(Quality.medium, scene, camera, budget, warm, count)) {
+      quality = Quality.low;
+      return Quality.low;
+    }
+
+    if (!await _fits(Quality.high, scene, camera, budget, warm, count)) {
+      quality = Quality.medium;
+      return Quality.medium;
+    }
+
+    return Quality.high;
+  }
+
+  // Whether the median GPU time of [count] frames at [level], after [warm] ones, fits [budget]; it renders only
+  // until the median is certain: more than half the frames on one side.
+  Future<bool> _fits(Quality level, Object3D scene, Camera camera, Duration budget, int warm, int count) async {
+    quality = level;
+    var under = 0;
+    var over = 0;
+
+    // A frame's GPU time is known once the next render has started; each frame is rendered alone, after the GPU has
+    // finished the one before.
+    for (var i = 0; ; i++) {
+      render(scene, camera);
+
+      if (i > warm) {
+        if ((info.gpu.last ?? Duration.zero) <= budget) {
+          under++;
+        } else {
+          over++;
+        }
+      }
+
+      await idle();
+
+      if (under > count ~/ 2) {
+        return true;
+      }
+
+      if (over >= count - count ~/ 2) {
+        return false;
+      }
+    }
+  }
 
   /// Reads the [width] × [height] rectangle at ([x], [y]) of [target]'s color texture into [buffer] as the reference
   /// does (rows from the bottom, as glReadPixels), for 8-bit RGBA targets (with the reference's error otherwise).
@@ -764,7 +866,9 @@ class GpuRenderer implements EffectComposerRenderer {
       scene.onBeforeRender(this, scene, camera, null, null, null);
     }
 
-    _list.build(scene, camera, sort: sortObjects);
+    _list
+      ..transmission = _quality == Quality.high
+      ..build(scene, camera, sort: sortObjects);
 
     // Each render writes into a host buffer of its own, recycled once its command buffers have completed.
     _buffers.next();
@@ -800,8 +904,8 @@ class GpuRenderer implements EffectComposerRenderer {
     _texture = _frame(
       scene,
       camera,
-      (_width * _pixelRatio).floor().clamp(1, 16384),
-      (_height * _pixelRatio).floor().clamp(1, 16384),
+      (_width * _drawRatio).floor().clamp(1, 16384),
+      (_height * _drawRatio).floor().clamp(1, 16384),
     );
   }
 
@@ -923,12 +1027,18 @@ class GpuRenderer implements EffectComposerRenderer {
         : (const [], const []);
   }
 
-  static bool _transmits(Material material) => material is MeshPhysicalMaterial && material.transmission > 0;
+  bool _transmits(Material material) {
+    if (_quality != Quality.high) {
+      return false;
+    }
+
+    return material is MeshPhysicalMaterial && material.transmission > 0;
+  }
 
   // The shadow pass of compile: the casters of [scene] drawn once into a 1×1 shadow map, when a light's shadows
   // are drawn, so the depth program meets each caster's side.
   void _warmShadows(Object3D scene, Object3D target, Camera camera) {
-    final light = !shadowMap.enabled ? null : _list.shadows.where((l) => _shadowOf(l) != null).firstOrNull;
+    final light = !_shadows ? null : _list.shadows.where((l) => _shadowOf(l) != null).firstOrNull;
 
     if (light == null) {
       return;
@@ -967,7 +1077,7 @@ class GpuRenderer implements EffectComposerRenderer {
         VSMShadowMap => 2,
         _ => 1,
       }
-      ..setup(_list.lights, camera, shadowMap.enabled ? _atlas : null);
+      ..setup(_list.lights, camera, _shadows ? _atlas : null);
 
     final depth = _depthBuffer;
 
@@ -1433,8 +1543,18 @@ class GpuRenderer implements EffectComposerRenderer {
   void _renderShadows(Object3D scene, Camera camera) {
     final settings = shadowMap;
 
-    if (!settings.enabled || (!settings.autoUpdate && !settings.needsUpdate) || _list.shadows.isEmpty) {
+    if (!_shadows) {
       return;
+    }
+
+    if (_list.shadows.isEmpty) {
+      return;
+    }
+
+    if (!settings.autoUpdate) {
+      if (!settings.needsUpdate) {
+        return;
+      }
     }
 
     if (settings.type == PCFSoftShadowMap) {
@@ -1961,9 +2081,45 @@ class GpuRenderer implements EffectComposerRenderer {
   // needs on [object]: of its maps, vertex colors (or instance or batch colors) and polygon offset, the flags the
   // kind accepts. A StateError names a variant the shader registry lacks; while [recorded], null instead.
   Program? _variantOf(Program kind, Material material, Object3D object) {
+    final accepted = kinds[kind.fragment]!.flags;
+    final key = _keyOf(kind, material);
+    recorded?.add(key);
+
+    if (!_registered(key)) {
+      final message =
+          '${_library.package}: the shader variant "$key" is not registered; add it to the "variants" of the registry '
+          'that pubspec.yaml names in hooks: user_defines: ${_library.package}: shaders:, then rebuild.';
+
+      if (recorded == null) {
+        throw StateError(message);
+      }
+
+      warnOnce('$message Objects with it are not drawn.');
+      return null;
+    }
+
+    // Its samplers: the kind's, less those its flags add, plus those this variant's flags add.
+    return _variants[key] ??= kind.withFragment(key, {
+      ...kind.samplers.difference({for (final flag in accepted.values) ?flag.$2}),
+      ...samplersOf(key),
+    });
+  }
+
+  // Whether the variant [key] is in the shader bundle.
+  bool _registered(String key) {
+    if (_variants.containsKey(key)) {
+      return true;
+    }
+
+    return _library[key] != null;
+  }
+
+  // The key of the variant of [kind] that [material] needs: of its maps and polygon offset, the flags the kind
+  // accepts.
+  String _keyOf(Program kind, Material material) {
     final surface = _Surface.of(material);
     final accepted = kinds[kind.fragment]!.flags;
-    final key = keyOf(
+    return keyOf(
       kind.fragment,
       [
         if (surface.map != null) 'map',
@@ -2001,40 +2157,107 @@ class GpuRenderer implements EffectComposerRenderer {
         if (material.polygonOffset) 'polygon_offset',
       ].where(accepted.containsKey),
     );
-
-    recorded?.add(key);
-
-    if (!_variants.containsKey(key) && _library[key] == null) {
-      final message =
-          '${_library.package}: the shader variant "$key" is not registered; add it to the "variants" of the registry '
-          'that pubspec.yaml names in hooks: user_defines: ${_library.package}: shaders:, then rebuild.';
-
-      if (recorded == null) {
-        throw StateError(message);
-      }
-
-      warnOnce('$message Objects with it are not drawn.');
-      return null;
-    }
-
-    // Its samplers: the kind's, less those its flags add, plus those this variant's flags add.
-    return _variants[key] ??= kind.withFragment(key, {
-      ...kind.samplers.difference({for (final flag in accepted.values) ?flag.$2}),
-      ...samplersOf(key),
-    });
   }
 
-  // The scene's overrideMaterial [override] where [material] allows it, else [material].
-  static Material _overridden(Material? override, Material material) {
+  // The material [material] is drawn with: the scene's overrideMaterial [override] where [material] allows it, and
+  // below Quality.high a MeshStandardMaterial's lambert stand-in.
+  Material _overridden(Material? override, Material material) {
     if (override == null) {
-      return material;
+      return _simplified(material);
     }
 
     if (!material.allowOverride) {
+      return _simplified(material);
+    }
+
+    return _simplified(override);
+  }
+
+  // Below Quality.high, the lambert stand-in of [material] if it is a MeshStandardMaterial and the registry has the
+  // stand-in's variant; else [material].
+  Material _simplified(Material material) {
+    if (_quality == Quality.high) {
       return material;
     }
 
-    return override;
+    if (material is! MeshStandardMaterial) {
+      return material;
+    }
+
+    final standIn = _standIn(material);
+
+    if (!_registered(_keyOf(_lambert, standIn))) {
+      warnOnce(
+        '$name: the shader variant "${_keyOf(_lambert, standIn)}" is not registered, so materials that need it are '
+        'drawn as at Quality.high; "quality": true in the registry adds the variants lower qualities draw with.',
+      );
+      return material;
+    }
+
+    return standIn;
+  }
+
+  // The lambert stand-ins of MeshStandardMaterials, one per material while it lives.
+  static final Expando<MeshLambertMaterial> _standIns = Expando();
+
+  // [source]'s lambert stand-in, given what of [source] a MeshLambertMaterial draws: its Material settings, color,
+  // maps, emissive, normals and displacement; not its environment map. Updated at each draw, as [source] may change.
+  static MeshLambertMaterial _standIn(MeshStandardMaterial source) {
+    return (_standIns[source] ??= MeshLambertMaterial())
+      ..blending = source.blending
+      ..side = source.side
+      ..vertexColors = source.vertexColors
+      ..opacity = source.opacity
+      ..transparent = source.transparent
+      ..blendSrc = source.blendSrc
+      ..blendDst = source.blendDst
+      ..blendEquation = source.blendEquation
+      ..blendSrcAlpha = source.blendSrcAlpha
+      ..blendDstAlpha = source.blendDstAlpha
+      ..blendEquationAlpha = source.blendEquationAlpha
+      ..blendAlpha = source.blendAlpha
+      ..depthFunc = source.depthFunc
+      ..depthTest = source.depthTest
+      ..depthWrite = source.depthWrite
+      ..clippingPlanes = source.clippingPlanes
+      ..clipIntersection = source.clipIntersection
+      ..clipShadows = source.clipShadows
+      ..shadowSide = source.shadowSide
+      ..colorWrite = source.colorWrite
+      ..polygonOffset = source.polygonOffset
+      ..polygonOffsetFactor = source.polygonOffsetFactor
+      ..polygonOffsetUnits = source.polygonOffsetUnits
+      ..dithering = source.dithering
+      ..alphaTest = source.alphaTest
+      ..alphaHash = source.alphaHash
+      ..alphaToCoverage = source.alphaToCoverage
+      ..premultipliedAlpha = source.premultipliedAlpha
+      ..forceSinglePass = source.forceSinglePass
+      ..visible = source.visible
+      ..toneMapped = source.toneMapped
+      ..map = source.map
+      ..lightMap = source.lightMap
+      ..lightMapIntensity = source.lightMapIntensity
+      ..aoMap = source.aoMap
+      ..aoMapIntensity = source.aoMapIntensity
+      ..emissiveIntensity = source.emissiveIntensity
+      ..emissiveMap = source.emissiveMap
+      ..bumpMap = source.bumpMap
+      ..bumpScale = source.bumpScale
+      ..normalMap = source.normalMap
+      ..normalMapType = source.normalMapType
+      ..displacementMap = source.displacementMap
+      ..displacementScale = source.displacementScale
+      ..displacementBias = source.displacementBias
+      ..alphaMap = source.alphaMap
+      ..wireframe = source.wireframe
+      ..wireframeLinewidth = source.wireframeLinewidth
+      ..flatShading = source.flatShading
+      ..fog = source.fog
+      ..blendColor.copy(source.blendColor)
+      ..color.copy(source.color)
+      ..emissive.copy(source.emissive)
+      ..normalScale.copy(source.normalScale);
   }
 
   Program? _unsupported(String message) {
@@ -2352,7 +2575,7 @@ class GpuRenderer implements EffectComposerRenderer {
     // reads the uv attribute instead of gl_PointCoord (the reference's pointsUvs).
     if (material is PointsMaterial) {
       final map = material.map;
-      variant.vertInfo.floats('point', [material.size * _pixelRatio, _height * 0.5, material.sizeAttenuation ? 1 : 0]);
+      variant.vertInfo.floats('point', [material.size * _drawRatio, _height * 0.5, material.sizeAttenuation ? 1 : 0]);
       variant.fragInfo
         ..mat3('uv_transform', _transform(map))
         ..flag('points_uv', geometry.getAttribute('uv') != null && (map != null || material.alphaMap != null))

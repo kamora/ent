@@ -64,6 +64,9 @@ class RenderList {
   // Kept across objects and frames like the reference's module-level `_vector4`: without sorting it is not updated.
   final Vector4 _vector = Vector4();
 
+  /// Whether items with transmission go into [transmissive]; when not, they are sorted as the others are.
+  bool transmission = true;
+
   /// Collects what [scene] shows to [camera] (matrices must be up to date) and, when [sort] is set (the
   /// renderer's `sortObjects`), sorts it.
   void build(Object3D scene, Camera camera, {bool sort = true}) {
@@ -177,7 +180,7 @@ class RenderList {
   ) {
     final item = RenderItem(object, geometry, material, order, camera.reversedDepth ? -_vector.z : _vector.z, group);
 
-    if (_transmission(material) > 0) {
+    if (transmission && _transmission(material) > 0) {
       transmissive.add(item);
     } else if (material.transparent) {
       transparent.add(item);

@@ -113,8 +113,8 @@ class FlutterGpuRenderer extends GpuRenderer {
   FrameDisplay createDisplay() => _ImageDisplay();
 }
 
-// Shows each frame as a dart:ui image of its texture, drawn unscaled from the top left and unfiltered; the image of
-// the frame before is disposed.
+// Shows each frame as a dart:ui image of its texture, drawn from the top left, unscaled and unfiltered unless a lower
+// quality draws it smaller; the image of the frame before is disposed.
 final class _ImageDisplay implements FrameDisplay {
   ui.Image? _image;
 
@@ -126,14 +126,19 @@ final class _ImageDisplay implements FrameDisplay {
 
   @override
   Widget build(double width, double height, double pixelRatio) {
-    return RawImage(
-      image: _image,
-      width: width,
-      height: height,
-      scale: pixelRatio,
-      fit: BoxFit.none,
-      alignment: Alignment.topLeft,
-      filterQuality: FilterQuality.none,
+    return Builder(
+      builder: (context) {
+        return RawImage(
+          image: _image,
+          width: width,
+          height: height,
+          scale: pixelRatio,
+          fit: BoxFit.none,
+          alignment: Alignment.topLeft,
+          // Unfiltered at one frame pixel per physical pixel; smoothed when a lower quality scales the frame up.
+          filterQuality: pixelRatio < MediaQuery.devicePixelRatioOf(context) ? FilterQuality.low : FilterQuality.none,
+        );
+      },
     );
   }
 

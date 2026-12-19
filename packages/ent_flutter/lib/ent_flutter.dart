@@ -13,6 +13,7 @@ export 'package:ent_renderer/ent_renderer.dart'
         KeyboardInput,
         OrbitControlsListener,
         PointerInput,
+        Quality,
         ShadowMap,
         TouchButton,
         keyCode;

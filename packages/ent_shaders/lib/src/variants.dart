@@ -145,12 +145,24 @@ Map<String, String>? readRenderers(String text) {
   return assigned;
 }
 
-/// The variant keys a registry file lists, normalized; a [FormatException] for a malformed file or key.
+/// The variant keys a registry file lists, normalized; a [FormatException] for a malformed file or key. With
+/// `"quality": true`, each physical variant also brings the lambert variant lower qualities draw it with: its flags
+/// that lambert accepts.
 List<String> readRegistry(String text) {
-  final variants = switch (json.decode(text)) {
+  final registry = json.decode(text);
+  final variants = switch (registry) {
     {'variants': List<Object?> list} => list,
     _ => throw const FormatException('ent_shaders: a shader registry is {"variants": ["basic map", ...]}.'),
   };
+
+  final quality = switch (registry) {
+    {'quality': final Object? value} => value,
+    _ => false,
+  };
+
+  if (quality is! bool) {
+    throw FormatException('ent_shaders: "quality" in a shader registry is true or false, not $quality.');
+  }
 
   final keys = <String>{};
 
@@ -161,6 +173,10 @@ List<String> readRegistry(String text) {
 
     final (:kind, :flags) = parseKey(key);
     keys.add(keyOf(kind, flags));
+
+    if (quality && kind == 'physical') {
+      keys.add(keyOf('lambert', flags.where(kinds['lambert']!.flags.containsKey)));
+    }
   }
 
   return keys.toList();

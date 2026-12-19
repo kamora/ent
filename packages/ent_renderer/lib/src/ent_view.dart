@@ -8,6 +8,7 @@ import 'package:ent/ent.dart';
 
 import '../gpu.dart' as gpu;
 import 'gpu_renderer.dart';
+import 'quality.dart';
 
 /// How a renderer package shows the frames of its renderer in a widget tree ([GpuRenderer.createDisplay]).
 abstract class FrameDisplay {
@@ -15,8 +16,8 @@ abstract class FrameDisplay {
   /// other frame until it completes.
   FutureOr<void> show(gpu.Texture frame);
 
-  /// The last frame shown, at one frame pixel per physical pixel from the top left of a box of [width] × [height]
-  /// logical pixels at [pixelRatio].
+  /// The last frame shown from the top left of a box of [width] × [height] logical pixels, [pixelRatio] frame pixels
+  /// per logical pixel: one per physical pixel at the device's pixel ratio, scaled up below it ([Quality.medium]).
   Widget build(double width, double height, double pixelRatio);
 
   /// Releases what the display holds.
@@ -108,6 +109,14 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
 
   Size _size = Size.zero;
 
+  // The pixel ratio frames are drawn at: the device's, or less below Quality.high.
+  double _drawn = 1;
+
+  // The renderer whose quality the view has chosen or is choosing (with autoQuality on), and whether it still is.
+  GpuRenderer? _chosen;
+
+  bool _choosing = false;
+
   @override
   void initState() {
     super.initState();
@@ -132,6 +141,10 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
 
   void _tick(Duration elapsed) {
     if (_size.isEmpty || _showing || !SchedulerBinding.instance.framesEnabled) {
+      return;
+    }
+
+    if (_choose()) {
       return;
     }
 
@@ -173,16 +186,18 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
       return;
     }
 
-    if (size == _size && widget.renderer.getPixelRatio() == pixelRatio) {
+    if (_fits(size, pixelRatio)) {
       return;
     }
 
+    final renderer = widget.renderer;
     _size = size;
-    widget.renderer
+    renderer
       ..setPixelRatio(pixelRatio)
       ..setSize(size.width, size.height);
+    _drawn = renderer.drawingPixelRatio;
     widget.composer
-      ?..setPixelRatio(pixelRatio)
+      ?..setPixelRatio(_drawn)
       ..setSize(size.width, size.height);
     final camera = widget.camera;
 
@@ -190,6 +205,45 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
       camera.aspect = size.width / size.height;
       camera.updateProjectionMatrix();
     }
+  }
+
+  // Starts the renderer's chooseQuality the first time a frame is due with autoQuality on, and returns whether it is
+  // still running: until it ends, no frame is drawn and onFrame is not called. A view resized meanwhile is sized
+  // again at the next layout, at the chosen quality's pixel ratio.
+  bool _choose() {
+    final renderer = widget.renderer;
+
+    if (_chosen != renderer) {
+      if (!renderer.autoQuality) {
+        return false;
+      }
+
+      _chosen = renderer;
+      _choosing = true;
+      renderer.chooseQuality(widget.scene, widget.camera).whenComplete(() {
+        _choosing = false;
+
+        if (mounted) {
+          setState(() {});
+        }
+      });
+    }
+
+    return _choosing;
+  }
+
+  // Whether the renderer and composer are sized for [size] at [pixelRatio], with frames drawn at the ratio the
+  // composer was given.
+  bool _fits(Size size, double pixelRatio) {
+    if (size != _size) {
+      return false;
+    }
+
+    if (widget.renderer.getPixelRatio() != pixelRatio) {
+      return false;
+    }
+
+    return widget.renderer.drawingPixelRatio == _drawn;
   }
 
   @override
@@ -223,7 +277,7 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
       child: LayoutBuilder(
         builder: (context, constraints) {
           _resize(constraints.biggest, pixelRatio);
-          return _display.build(constraints.maxWidth, constraints.maxHeight, pixelRatio);
+          return _display.build(constraints.maxWidth, constraints.maxHeight, _drawn);
         },
       ),
     );

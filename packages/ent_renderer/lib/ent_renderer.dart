@@ -20,6 +20,7 @@ export 'src/orbit_controls_listener.dart';
 export 'src/passes.dart';
 export 'src/png.dart';
 export 'src/programs.dart';
+export 'src/quality.dart';
 export 'src/render_list.dart';
 export 'src/shadows.dart';
 export 'src/textures.dart';

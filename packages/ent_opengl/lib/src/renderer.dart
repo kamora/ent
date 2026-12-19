@@ -124,7 +124,17 @@ final class _SurfaceDisplay implements FrameDisplay {
         child: SizedBox(
           width: surface.width / pixelRatio,
           height: surface.height / pixelRatio,
-          child: widgets.Texture(textureId: surface.textureId, filterQuality: FilterQuality.none),
+          child: Builder(
+            builder: (context) {
+              return widgets.Texture(
+                textureId: surface.textureId,
+                // Unfiltered at one frame pixel per physical pixel; smoothed when a lower quality scales the frame up.
+                filterQuality: pixelRatio < MediaQuery.devicePixelRatioOf(context)
+                    ? FilterQuality.low
+                    : FilterQuality.none,
+              );
+            },
+          ),
         ),
       ),
     );

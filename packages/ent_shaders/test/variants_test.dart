@@ -13,6 +13,23 @@ void main() {
     ]);
   });
 
+  test('"quality": true adds the lambert variant of each physical one, with the flags lambert accepts', () {
+    const variants = '"variants": ["physical map roughness_map clearcoat", "physical", "basic map"]';
+    expect(readRegistry('{$variants}'), ['physical clearcoat map roughness_map', 'physical', 'basic map']);
+    expect(readRegistry('{"quality": true, $variants}'), [
+      'physical clearcoat map roughness_map',
+      'lambert map',
+      'physical',
+      'lambert',
+      'basic map',
+    ]);
+    expect(readRegistry('{"quality": false, $variants}'), hasLength(3));
+    expect(
+      () => readRegistry('{"quality": "low", $variants}'),
+      throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('"quality"'))),
+    );
+  });
+
   test('the renderers map: each platform with its package, or null without one', () {
     expect(readRenderers('{"variants": []}'), isNull);
     expect(readRenderers('{"renderers": {"ios": "ent_flutter", "android": "ent_opengl"}, "variants": []}'), {

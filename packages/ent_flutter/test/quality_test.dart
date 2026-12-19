@@ -1,0 +1,261 @@
+// Checks of the renderer's quality levels under `flutter test --enable-impeller --enable-flutter-gpu`: what medium
+// and low draw differently from high, frame by frame, and how EntView shows a frame drawn at a lower pixel ratio.
+
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ent_flutter/ent_flutter.dart';
+
+const tick = Duration(milliseconds: 16);
+
+// Looks down -z at the [-1, 1] square: pixel (x, y) of a 64×64 frame covers x/32 - 1, 1 - y/32.
+OrthographicCamera ortho() {
+  return OrthographicCamera(-1, 1, 1, -1, 0.1, 10)..position.set(0, 0, 5);
+}
+
+Future<(int, int, Uint8List)> frame(FlutterGpuRenderer renderer, Object3D scene, Camera camera) async {
+  renderer.render(scene, camera);
+  final image = renderer.texture!.asImage();
+  await renderer.idle();
+  final rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+  return (image.width, image.height, rgba!.buffer.asUint8List());
+}
+
+// A 2 × 2 plane facing the camera, with [material], lit from the upper right.
+Scene lit(Material material) {
+  final light = DirectionalLight(0xffffff, 2)..position.set(1, 1, 2);
+  return Scene()
+    ..add(Mesh(PlaneGeometry(2, 2), material))
+    ..add(light)
+    ..add(AmbientLight(0xffffff, 0.2));
+}
+
+void main() {
+  late FlutterGpuRenderer renderer;
+
+  setUp(() async {
+    renderer = await FlutterGpuRenderer.create()
+      ..setSize(64, 64)
+      ..setClearColor(0x336699);
+  });
+
+  tearDown(() => renderer.dispose());
+
+  test('below high, a MeshStandardMaterial draws as a MeshLambertMaterial of its color and emissive', () async {
+    final lambert = lit(MeshLambertMaterial({'color': 0x80c040, 'emissive': 0x102030}));
+    final standard = lit(
+      MeshStandardMaterial({'color': 0x80c040, 'emissive': 0x102030, 'roughness': 0.2, 'metalness': 0.5}),
+    );
+    final (_, _, expected) = await frame(renderer, lambert, ortho());
+    final (_, _, shiny) = await frame(renderer, standard, ortho());
+    expect(shiny, isNot(expected), reason: 'at high, the standard material shines');
+
+    for (final quality in [Quality.medium, Quality.low]) {
+      renderer.quality = quality;
+      final (_, _, drawn) = await frame(renderer, standard, ortho());
+      expect(drawn, expected, reason: '$quality');
+    }
+
+    // Changes to the material reach its stand-in at the next draw.
+    ((standard.children.first as Mesh).material as MeshStandardMaterial).color.setHex(0x2040c0);
+    ((lambert.children.first as Mesh).material as MeshLambertMaterial).color.setHex(0x2040c0);
+    renderer.quality = Quality.high;
+    final (_, _, blue) = await frame(renderer, lambert, ortho());
+    renderer.quality = Quality.medium;
+    final (_, _, drawn) = await frame(renderer, standard, ortho());
+    expect(drawn, blue);
+  });
+
+  test('below high, transmission is dropped: a transmissive material draws as its lambert stand-in', () async {
+    final lambert = lit(MeshLambertMaterial({'color': 0x80c040}));
+    final glass = lit(MeshPhysicalMaterial({'color': 0x80c040, 'transmission': 1, 'roughness': 0.3}));
+    final (_, _, expected) = await frame(renderer, lambert, ortho());
+    final (_, _, clear) = await frame(renderer, glass, ortho());
+    expect(clear, isNot(expected), reason: 'at high, the background shows through');
+
+    renderer.quality = Quality.medium;
+    final (_, _, drawn) = await frame(renderer, glass, ortho());
+    expect(drawn, expected);
+  });
+
+  test('a physical variant whose lambert stand-in is not registered draws as at high, with one warning', () async {
+    final messages = <String>[];
+    setConsoleFunction((type, message, params) => messages.add(message));
+    addTearDown(() => setConsoleFunction(null));
+
+    // The test registry has "physical emissive_map normal_map" but not "lambert emissive_map normal_map".
+    final texture = DataTexture(Uint8List.fromList([128, 128, 255, 255]), 1, 1)..needsUpdate = true;
+    final scene = lit(MeshStandardMaterial({'color': 0x80c040, 'emissiveMap': texture, 'normalMap': texture}));
+    final (_, _, high) = await frame(renderer, scene, ortho());
+    renderer.quality = Quality.medium;
+    final (_, _, first) = await frame(renderer, scene, ortho());
+    final (_, _, second) = await frame(renderer, scene, ortho());
+    expect(first, high);
+    expect(second, high);
+    expect(messages.where((m) => m.contains('"lambert emissive_map normal_map" is not registered')), hasLength(1));
+  });
+
+  test('medium and low draw at a pixel ratio of at most 1; getPixelRatio keeps the one set', () async {
+    renderer
+      ..setPixelRatio(2)
+      ..setSize(40, 20);
+
+    for (final (quality, width, height) in [
+      (Quality.high, 80, 40),
+      (Quality.medium, 40, 20),
+      (Quality.low, 40, 20),
+      (Quality.high, 80, 40),
+    ]) {
+      renderer.quality = quality;
+      final (w, h, _) = await frame(renderer, Scene(), ortho());
+      expect([w, h], [width, height], reason: '$quality');
+      expect(renderer.getPixelRatio(), 2);
+      expect(renderer.drawingPixelRatio, width / 40);
+    }
+
+    // A ratio under 1 is kept.
+    renderer
+      ..setPixelRatio(0.5)
+      ..quality = Quality.medium;
+    final (w, h, _) = await frame(renderer, Scene(), ortho());
+    expect([w, h], [20, 10]);
+  });
+
+  test('low draws no shadows, as with shadowMap.enabled off; medium keeps them', () async {
+    renderer.shadowMap.enabled = true;
+
+    // A box high above a plane, lit from the right, so its shadow falls to the left of it.
+    final light = DirectionalLight(0xffffff, 2)
+      ..position.set(2, 0, 5)
+      ..castShadow = true;
+    final scene = Scene()
+      ..add(Mesh(PlaneGeometry(2, 2), MeshLambertMaterial({'color': 0xffffff}))..receiveShadow = true)
+      ..add(
+        Mesh(BoxGeometry(0.4, 0.4, 0.4), MeshLambertMaterial({'color': 0xff0000}))
+          ..position.z = 1.5
+          ..castShadow = true,
+      )
+      ..add(light)
+      ..add(AmbientLight(0xffffff, 0.3));
+
+    // Pixel (13, 32) lies in the shadow, at x = -0.6.
+    int shade(Uint8List rgba) {
+      return rgba[(32 * 64 + 13) * 4];
+    }
+
+    renderer.quality = Quality.medium;
+    final (_, _, medium) = await frame(renderer, scene, ortho());
+    renderer.quality = Quality.low;
+    final (_, _, low) = await frame(renderer, scene, ortho());
+    renderer
+      ..quality = Quality.medium
+      ..shadowMap.enabled = false;
+    final (_, _, unshadowed) = await frame(renderer, scene, ortho());
+
+    expect(shade(medium), lessThan(shade(low) - 40), reason: 'the shadow darkens the plane at medium');
+    expect(low, unshadowed);
+    expect(renderer.shadowMap.enabled, isFalse);
+  });
+
+  test('chooseQuality tries medium, then high, and stops each once the median of its frames is certain', () async {
+    final scene = lit(MeshStandardMaterial({'color': 0x80c040}));
+
+    // A budget no frame misses: medium, then high, each after 2 warm frames and 3 of 5 counted ones under it, the
+    // third read at a sixth render.
+    final before = renderer.info.render.frame;
+    expect(await renderer.chooseQuality(scene, ortho(), fps: 0.001), Quality.high);
+    expect(renderer.quality, Quality.high);
+    expect(renderer.info.render.frame - before, 12);
+
+    // A budget every frame misses: medium fails after its 3 counted frames, and high is never tried.
+    final after = renderer.info.render.frame;
+    expect(await renderer.chooseQuality(scene, ortho(), fps: 1e9), Quality.low);
+    expect(renderer.quality, Quality.low);
+    expect(renderer.info.render.frame - after, 6);
+  });
+
+  testWidgets('EntView with autoQuality chooses the quality before its first frame; onFrame waits for it', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(64, 64)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final steps = <int>[];
+    final scene = Scene()..add(Mesh(PlaneGeometry(2, 2), MeshBasicMaterial({'color': 0x80c040})));
+    renderer.autoQuality = true;
+    await tester.pumpWidget(
+      EntView(renderer: renderer, scene: scene, camera: ortho(), onFrame: (_) => steps.add(renderer.info.render.frame)),
+    );
+
+    // The choice renders while the fake clock runs; the GPU completes on the real one, after flutter_tester has
+    // built the pipelines, which can take seconds.
+    for (var i = 0; i < 400 && steps.isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(tick);
+    }
+
+    expect(steps, isNotEmpty);
+    expect(steps.first, greaterThanOrEqualTo(6), reason: 'the first step comes after the choice\'s frames');
+
+    // Off, no choice is made: the first step comes before any frame.
+    final other = (await tester.runAsync(FlutterGpuRenderer.create))!;
+    addTearDown(other.dispose);
+    await tester.pumpWidget(
+      EntView(
+        key: UniqueKey(),
+        renderer: other,
+        scene: scene,
+        camera: ortho(),
+        onFrame: (_) => steps.add(other.info.render.frame),
+      ),
+    );
+    steps.clear();
+    await tester.pump(tick);
+    expect(steps.first, 0);
+  });
+
+  testWidgets('EntView shows a frame drawn below the device ratio scaled up and smoothed, and follows a change', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(300, 150)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final camera = ortho();
+    final composer = EffectComposer(renderer)
+      ..addPass(RenderPass(Scene(), camera))
+      ..addPass(OutputPass());
+    addTearDown(composer.dispose);
+    renderer.quality = Quality.medium;
+    await tester.pumpWidget(EntView(renderer: renderer, scene: Scene(), camera: camera, composer: composer));
+
+    for (var i = 0; i < 2; i++) {
+      await tester.pump(tick);
+    }
+
+    RawImage image() {
+      return tester.widget<RawImage>(find.byType(RawImage));
+    }
+
+    expect(renderer.getDrawingBufferSize(Vector2()).toArray(), [100, 50]);
+    expect([composer.renderTarget1.width, composer.renderTarget1.height], [100, 50]);
+    expect([image().image!.width, image().image!.height, image().scale], [100, 50, 1]);
+    expect(image().filterQuality, FilterQuality.low);
+    expect(tester.getSize(find.byType(RawImage)), const Size(100, 50));
+
+    // Back to high while the view runs: the next frames are drawn at the device's ratio, unsmoothed.
+    renderer.quality = Quality.high;
+
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(tick);
+    }
+
+    expect(renderer.getDrawingBufferSize(Vector2()).toArray(), [300, 150]);
+    expect([composer.renderTarget1.width, composer.renderTarget1.height], [300, 150]);
+    expect([image().image!.width, image().image!.height, image().scale], [300, 150, 3]);
+    expect(image().filterQuality, FilterQuality.none);
+  });
+}
