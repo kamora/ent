@@ -7,8 +7,9 @@ import 'package:integration_test/integration_test.dart';
 import 'package:voxels/main.dart';
 
 // Measures the live game's frame time and rate over its first 10 s after a 3 s start, in one variant per run
-// (--dart-define=VARIANT=shipped, no-shadows, basic, no-aa, ratio-1, map-1024 or basic-shadows); `split` times the game
-// step and the render alone instead, at full size and at pixel ratio 0.1, with and without shadows. Run it with
+// (--dart-define=VARIANT=shipped, auto, no-shadows, basic, no-aa, ratio-1, map-1024 or basic-shadows); `auto` lets the
+// renderer pick its quality level first, as the app does; `split` times the game step and the render alone instead, at
+// full size and at pixel ratio 0.1, with and without shadows. Run it with
 // `flutter drive --profile --driver test_driver/perf.dart --target integration_test/perf_test.dart`.
 
 const variant = String.fromEnvironment('VARIANT', defaultValue: 'shipped');
@@ -26,6 +27,10 @@ void main() {
     final landscape = (await tester.runAsync(
       () async => Landscape(variant == 'no-aa' ? await OpenGLRenderer.create() : await createRenderer()),
     ))!;
+
+    if (variant == 'auto') {
+      landscape.renderer.autoQuality = true;
+    }
 
     if (variant == 'no-shadows') {
       landscape.renderer.shadowMap.enabled = false;
@@ -103,7 +108,7 @@ void main() {
     await tester.pumpWidget(
       MediaQuery(data: variant == 'ratio-1' ? data.copyWith(devicePixelRatio: 1) : data, child: App(landscape)),
     );
-    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 3)));
+    await tester.runAsync(() => Future<void>.delayed(Duration(seconds: variant == 'auto' ? 6 : 3)));
 
     final timings = <FrameTiming>[];
 
@@ -117,7 +122,7 @@ void main() {
     SchedulerBinding.instance.removeTimingsCallback(collect);
     final build = [for (final t in timings) t.buildDuration.inMicroseconds / 1000]..sort();
     debugPrint(
-      'PERF $variant ${landscape.renderer.getPixelRatio()} fps=${(frames / 10).toStringAsFixed(1)} '
+      'PERF $variant ${landscape.renderer.quality.name} ${landscape.renderer.drawingPixelRatio} fps=${(frames / 10).toStringAsFixed(1)} '
       'frame median=${build[build.length ~/ 2].toStringAsFixed(1)} p90=${build[build.length * 9 ~/ 10].toStringAsFixed(1)}',
     );
     await tester.pumpWidget(const SizedBox());

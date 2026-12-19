@@ -32,7 +32,9 @@ import 'touch_controls.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   NativeAudioContext.install();
-  runApp(App(Landscape(await createRenderer())));
+
+  // The renderer picks its quality level from a short test before the first frame: weak phones draw cheaper frames.
+  runApp(App(Landscape((await createRenderer())..autoQuality = true)));
 }
 
 /// The renderer for this platform: OpenGL ES on Android, where Flutter GPU draws only on Vulkan, which many phones

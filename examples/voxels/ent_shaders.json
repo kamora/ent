@@ -1,4 +1,5 @@
 {
+	"quality": true,
 	"renderers": {
 		"android": "ent_opengl",
 		"ios": "ent_flutter",
