@@ -17,12 +17,53 @@ class _Frame {
   int flight = 0;
 
   bool ended = false;
+
+  // When its first command buffer was submitted and when the GPU finished them all, on HostBuffers' clock.
+  Duration? submitted;
+
+  Duration? done;
+}
+
+/// How long the GPU takes to draw a renderer's frames: for each frame, from submitting its first command buffer (or
+/// from the GPU finishing the frame before, if that came later) until the GPU has finished it. While the GPU is the
+/// slower side, it is the time the GPU spends on each frame; while the CPU is, the time also holds any wait of the GPU
+/// for the CPU between the frame's command buffers. Showing the frame on screen is not counted. Times are as precise
+/// as the renderer learns of completion.
+class GpuTiming {
+  GpuTiming._();
+
+  // How many of the last frames [average] covers.
+  static const int _window = 30;
+
+  final List<Duration> _times = [];
+
+  /// The GPU time of the last frame the GPU finished, or null before the first.
+  Duration? get last {
+    return _times.lastOrNull;
+  }
+
+  /// The mean GPU time of the last 30 frames the GPU finished, or null before the first.
+  Duration? get average {
+    if (_times.isEmpty) {
+      return null;
+    }
+
+    return _times.reduce((a, b) => a + b) ~/ _times.length;
+  }
+
+  void _add(Duration time) {
+    _times.add(time);
+    if (_times.length > _window) {
+      _times.removeAt(0);
+    }
+  }
 }
 
 /// A bump allocator over pooled host-visible blocks, one frame at a time: [emplace] writes the current frame's
 /// data, [submit] submits a command buffer that reads it, [next] ends the frame.
 class HostBuffers {
-  HostBuffers(this._context);
+  /// Creates buffers over [context]; [clock] gives the time [timing] measures with (a running stopwatch's by default).
+  HostBuffers(this._context, {Duration Function()? clock}) : _clock = clock ?? _watch;
 
   /// The length of each block; larger data gets a buffer of its own, dropped after its frame.
   static const int block = 64 * 1024;
@@ -33,6 +74,14 @@ class HostBuffers {
   final gpu.GpuContext _context;
 
   final List<gpu.DeviceBuffer> _free = [];
+
+  final Duration Function() _clock;
+
+  // When the GPU finished the last frame it finished.
+  Duration? _done;
+
+  /// The GPU time of the frames ended so far.
+  final GpuTiming timing = GpuTiming._();
 
   _Frame _frame = _Frame();
 
@@ -48,10 +97,18 @@ class HostBuffers {
 
   /// Completes when every command buffer submitted so far has completed. A readback must wait for it: on some
   /// Vulkan drivers (the Galaxy S10's Mali-G76) a texture read back right after a submit misses the GPU's writes.
-  Future<void> idle() => _pending == 0 ? Future.value() : (_idle ??= Completer<void>()).future;
+  Future<void> idle() {
+    if (_pending == 0) {
+      return Future.value();
+    }
+
+    return (_idle ??= Completer<void>()).future;
+  }
 
   /// Whether [view] lies in a block of the current frame (the reuse check of [UniformBlock]).
-  bool holds(gpu.BufferView view) => _frame.blocks.any((block) => identical(block, view.buffer));
+  bool holds(gpu.BufferView view) {
+    return _frame.blocks.any((block) => identical(block, view.buffer));
+  }
 
   /// Copies [bytes] into the current frame, aligned for a uniform binding, and returns the view.
   gpu.BufferView emplace(ByteData bytes) {
@@ -87,21 +144,26 @@ class HostBuffers {
     this.frame++;
 
     if (frame.flight == 0) {
-      _release(frame);
+      _finish(frame);
     }
   }
 
   /// Submits [commands], which read the current frame's data, with [done] as the completion callback.
   void submit(gpu.CommandBuffer commands, [gpu.CompletionCallback? done]) {
-    final frame = _frame..flight += 1;
+    final frame = _frame
+      ..flight += 1
+      ..submitted ??= _clock();
     _pending += 1;
     commands.submit(
       completionCallback: (success) {
         frame.flight -= 1;
         _pending -= 1;
 
-        if (frame.flight == 0 && frame.ended) {
-          _release(frame);
+        if (frame.flight == 0) {
+          frame.done = _clock();
+          if (frame.ended) {
+            _finish(frame);
+          }
         }
 
         if (_pending == 0) {
@@ -114,6 +176,27 @@ class HostBuffers {
     );
   }
 
+  // Releases the blocks of [frame], ended and finished by the GPU, and adds its GPU time to [timing] if it submitted
+  // anything. Frames finish in order: the GPU completes command buffers in the order they were submitted.
+  void _finish(_Frame frame) {
+    _release(frame);
+
+    final submitted = frame.submitted;
+    if (submitted == null) {
+      return;
+    }
+
+    final done = frame.done;
+    if (done == null) {
+      return;
+    }
+
+    // The GPU starts on a frame once it is submitted and the frame before is finished.
+    final previous = _done ?? submitted;
+    timing._add(done - (previous > submitted ? previous : submitted));
+    _done = done;
+  }
+
   void _release(_Frame frame) {
     for (final buffer in frame.blocks) {
       if (buffer.sizeInBytes == block && _free.length < _spare) {
@@ -122,6 +205,12 @@ class HostBuffers {
     }
 
     frame.blocks.clear();
+  }
+
+  static final Stopwatch _stopwatch = Stopwatch()..start();
+
+  static Duration _watch() {
+    return _stopwatch.elapsed;
   }
 
   static void _write(gpu.DeviceBuffer buffer, ByteData bytes, int offset) {

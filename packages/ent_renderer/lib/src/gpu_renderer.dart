@@ -66,13 +66,17 @@ class MemoryInfo {
 
 /// Renderer statistics, as the reference's `renderer.info`.
 class RendererInfo {
-  RendererInfo._(GpuGeometries geometries, GpuTextures textures) : memory = MemoryInfo._(geometries, textures);
+  RendererInfo._(GpuGeometries geometries, GpuTextures textures, this.gpu)
+    : memory = MemoryInfo._(geometries, textures);
 
   /// Draw statistics of the last frame.
   final RenderInfo render = RenderInfo._();
 
   /// GPU memory held for geometries and textures.
   final MemoryInfo memory;
+
+  /// How long the GPU takes to draw each frame [GpuRenderer.render] submits. Post-processing passes are not counted.
+  final GpuTiming gpu;
 }
 
 /// Renders an ent scene graph into a texture of [gpu.GpuContext], with the reference renderer's method names. A
@@ -485,8 +489,8 @@ class GpuRenderer implements EffectComposerRenderer {
     return usable ? preferred : gpu.PixelFormat.r8g8b8a8UNormInt;
   }();
 
-  /// Statistics of the last frame and of GPU memory.
-  late final RendererInfo info = RendererInfo._(_geometries, _textures);
+  /// Statistics of the last frame, of GPU memory and of GPU time.
+  late final RendererInfo info = RendererInfo._(_geometries, _textures, _buffers.timing);
 
   /// Whether the renderer clears the color and depth buffers before rendering, as the reference does.
   @override
