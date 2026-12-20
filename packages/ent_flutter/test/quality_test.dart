@@ -159,62 +159,86 @@ void main() {
     expect(renderer.shadowMap.enabled, isFalse);
   });
 
-  test('chooseQuality tries medium, then high, and stops each once the median of its frames is certain', () async {
-    final scene = lit(MeshStandardMaterial({'color': 0x80c040}));
-
-    // A budget no frame misses: medium, then high, each after 2 warm frames and 3 of 5 counted ones under it, the
-    // third read at a sixth render.
-    final before = renderer.info.render.frame;
-    expect(await renderer.chooseQuality(scene, ortho(), fps: 0.001), Quality.high);
-    expect(renderer.quality, Quality.high);
-    expect(renderer.info.render.frame - before, 12);
-
-    // A budget every frame misses: medium fails after its 3 counted frames, and high is never tried.
-    final after = renderer.info.render.frame;
-    expect(await renderer.chooseQuality(scene, ortho(), fps: 1e9), Quality.low);
-    expect(renderer.quality, Quality.low);
-    expect(renderer.info.render.frame - after, 6);
-  });
-
-  testWidgets('EntView with autoQuality chooses the quality before its first frame; onFrame waits for it', (
-    tester,
-  ) async {
+  // Pumps EntView frames [ms] apart until [done], at most [limit] of them; returns the quality each frame was drawn at,
+  // as onFrame saw it, and whether the cover was up after each.
+  Future<(List<Quality>, List<bool>)> round(
+    WidgetTester tester,
+    int ms,
+    bool Function() done, {
+    Widget? cover,
+    ValueChanged<Quality>? chosen,
+    int limit = 40,
+  }) async {
     tester.view
       ..physicalSize = const Size(64, 64)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final steps = <int>[];
+    final levels = <Quality>[];
+    final covered = <bool>[];
     final scene = Scene()..add(Mesh(PlaneGeometry(2, 2), MeshBasicMaterial({'color': 0x80c040})));
-    renderer.autoQuality = true;
-    await tester.pumpWidget(
-      EntView(renderer: renderer, scene: scene, camera: ortho(), onFrame: (_) => steps.add(renderer.info.render.frame)),
-    );
-
-    // The choice renders while the fake clock runs; the GPU completes on the real one, after flutter_tester has
-    // built the pipelines, which can take seconds.
-    for (var i = 0; i < 400 && steps.isEmpty; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await tester.pump(tick);
-    }
-
-    expect(steps, isNotEmpty);
-    expect(steps.first, greaterThanOrEqualTo(6), reason: 'the first step comes after the choice\'s frames');
-
-    // Off, no choice is made: the first step comes before any frame.
-    final other = (await tester.runAsync(FlutterGpuRenderer.create))!;
-    addTearDown(other.dispose);
     await tester.pumpWidget(
       EntView(
-        key: UniqueKey(),
-        renderer: other,
+        renderer: renderer,
         scene: scene,
         camera: ortho(),
-        onFrame: (_) => steps.add(other.info.render.frame),
+        cover: cover,
+        onQualityChosen: chosen,
+        onFrame: (_) => levels.add(renderer.quality),
       ),
     );
-    steps.clear();
+
+    for (var i = 0; i < limit && !done(); i++) {
+      await tester.pump(Duration(milliseconds: ms));
+      covered.add(
+        find.byType(ColoredBox).evaluate().isNotEmpty || find.byKey(const Key('cover')).evaluate().isNotEmpty,
+      );
+    }
+
+    return (levels, covered);
+  }
+
+  testWidgets('EntView with autoQuality runs real frames at medium, then high, under a black cover, and keeps high', (
+    tester,
+  ) async {
+    renderer.autoQuality = true;
+    final chosen = <Quality>[];
+    final (levels, covered) = await round(tester, 16, () => chosen.isNotEmpty, chosen: chosen.add);
+    expect(chosen, [Quality.high]);
+    expect(renderer.quality, Quality.high);
+
+    // onFrame runs in the round: at each level a first frame and two warm ones, then three that fit, measured by the
+    // start of the frame after them, which is drawn at the next level; the last is the first frame of play.
+    expect(levels, [...List.filled(5, Quality.medium), ...List.filled(5, Quality.high), Quality.high]);
+    expect(covered.sublist(0, 10), everyElement(isTrue));
+
     await tester.pump(tick);
-    expect(steps.first, 0);
+    expect(find.byType(ColoredBox), findsNothing, reason: 'the cover is gone once the level is chosen');
+    expect(chosen, [Quality.high], reason: 'the round runs once');
+  });
+
+  testWidgets('EntView with autoQuality chooses low when medium frames come too slowly, under the app\'s cover', (
+    tester,
+  ) async {
+    renderer.autoQuality = true;
+    final chosen = <Quality>[];
+    final cover = Container(key: const Key('cover'));
+    final (levels, covered) = await round(tester, 100, () => chosen.isNotEmpty, chosen: chosen.add, cover: cover);
+    expect(chosen, [Quality.low]);
+    expect(renderer.quality, Quality.low);
+    expect(levels, [...List.filled(5, Quality.medium), Quality.low], reason: 'high is never tried');
+    expect(covered.sublist(0, 5), everyElement(isTrue));
+    expect(find.byType(ColoredBox), findsNothing, reason: 'the app\'s cover replaces the black one');
+
+    await tester.pump(tick);
+    expect(find.byKey(const Key('cover')), findsNothing);
+  });
+
+  testWidgets('EntView without autoQuality runs no round and shows no cover', (tester) async {
+    final chosen = <Quality>[];
+    final (levels, covered) = await round(tester, 100, () => false, chosen: chosen.add, limit: 8);
+    expect(chosen, isEmpty);
+    expect(levels, List.filled(8, Quality.high));
+    expect(covered, everyElement(isFalse));
   });
 
   testWidgets('EntView shows a frame drawn below the device ratio scaled up and smoothed, and follows a change', (

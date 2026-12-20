@@ -563,7 +563,7 @@ class GpuRenderer implements EffectComposerRenderer {
 
   Quality _quality = Quality.high;
 
-  /// How much the renderer draws: [Quality.high] by default; [chooseQuality] can pick it.
+  /// How much the renderer draws: [Quality.high] by default; with [autoQuality] an [EntView] picks it.
   Quality get quality {
     return _quality;
   }
@@ -745,66 +745,13 @@ class GpuRenderer implements EffectComposerRenderer {
   /// Completes when the GPU has finished every frame and pass submitted so far. Read an image [render] returned only
   /// after it: on some Vulkan drivers (the Galaxy S10's Mali-G76) a texture read back right after a submit misses the
   /// GPU's writes (HostBuffers.idle). [readRenderTargetPixels] waits for it itself.
-  Future<void> idle() => Future.wait([_buffers.idle(), _passes.idle()]);
+  Future<void> idle() {
+    return Future.wait([_buffers.idle(), _passes.idle()]);
+  }
 
-  /// Whether an [EntView] showing this renderer picks its [quality] with [chooseQuality] before its first frame, for
-  /// its scene and camera (off by default).
+  /// Whether an [EntView] showing this renderer picks its [quality] with a test round of real frames before play
+  /// (off by default).
   bool autoQuality = false;
-
-  /// Picks [quality] for this device: renders [scene] from [camera] a few times at [Quality.medium] and, if its GPU
-  /// time per frame ([RendererInfo.gpu]) fits a frame at [fps] frames per second, at [Quality.high]; picks the
-  /// highest that fits, else [Quality.low]. Medium is tried first, so a weak GPU never prepares high's shaders. The
-  /// first [warm] frames at a level, which prepare its shaders, are not counted; of the next [count], the median
-  /// decides, and the renders stop once it is certain. Call it after [setSize] and [setPixelRatio], while the app
-  /// loads: on a weak GPU it takes a few seconds, most of them preparing the shaders the first frames would.
-  /// It changes [frame].
-  Future<Quality> chooseQuality(Object3D scene, Camera camera, {double fps = 30, int warm = 2, int count = 5}) async {
-    final budget = Duration(microseconds: 1000000 ~/ fps);
-
-    if (!await _fits(Quality.medium, scene, camera, budget, warm, count)) {
-      quality = Quality.low;
-      return Quality.low;
-    }
-
-    if (!await _fits(Quality.high, scene, camera, budget, warm, count)) {
-      quality = Quality.medium;
-      return Quality.medium;
-    }
-
-    return Quality.high;
-  }
-
-  // Whether the median GPU time of [count] frames at [level], after [warm] ones, fits [budget]; it renders only
-  // until the median is certain: more than half the frames on one side.
-  Future<bool> _fits(Quality level, Object3D scene, Camera camera, Duration budget, int warm, int count) async {
-    quality = level;
-    var under = 0;
-    var over = 0;
-
-    // A frame's GPU time is known once the next render has started; each frame is rendered alone, after the GPU has
-    // finished the one before.
-    for (var i = 0; ; i++) {
-      render(scene, camera);
-
-      if (i > warm) {
-        if ((info.gpu.last ?? Duration.zero) <= budget) {
-          under++;
-        } else {
-          over++;
-        }
-      }
-
-      await idle();
-
-      if (under > count ~/ 2) {
-        return true;
-      }
-
-      if (over >= count - count ~/ 2) {
-        return false;
-      }
-    }
-  }
 
   /// Reads the [width] × [height] rectangle at ([x], [y]) of [target]'s color texture into [buffer] as the reference
   /// does (rows from the bottom, as glReadPixels), for 8-bit RGBA targets (with the reference's error otherwise).

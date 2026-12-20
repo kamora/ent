@@ -1,6 +1,7 @@
 // A widget that sizes a renderer to its layout and shows a frame per tick, through the renderer's FrameDisplay.
 
 import 'dart:async';
+import 'dart:ui' as ui show Color;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -9,6 +10,7 @@ import 'package:ent/ent.dart';
 import '../gpu.dart' as gpu;
 import 'gpu_renderer.dart';
 import 'quality.dart';
+import 'quality_round.dart';
 
 /// How a renderer package shows the frames of its renderer in a widget tree ([GpuRenderer.createDisplay]).
 abstract class FrameDisplay {
@@ -47,6 +49,11 @@ typedef EntPointerCallback = void Function(PointerEvent event, Vector2 ndc);
 /// With a [composer], each frame is the composer's instead: its passes draw the scene (a `RenderPass` of [scene]
 /// and [camera]) and their effects, such as bloom. The view sizes the composer with the renderer; the app owns and
 /// disposes it.
+///
+/// With the renderer's [GpuRenderer.autoQuality] on, the view first runs a test round: real frames, [onFrame]
+/// included, at [Quality.medium] and, if they come at 30 frames per second, at [Quality.high]. It sets the highest
+/// level that fits, else [Quality.low], and calls [onQualityChosen]; until then [cover] hides the frames. The app keeps
+/// what its [onFrame] does in the round from the player (sounds, for one) and starts play when the level is chosen.
 class EntView extends StatefulWidget {
   /// A view that draws [scene] through [camera] with [renderer].
   const EntView({
@@ -60,6 +67,8 @@ class EntView extends StatefulWidget {
     this.onPointerMove,
     this.onPointerUp,
     this.onPointerHover,
+    this.cover,
+    this.onQualityChosen,
   });
 
   /// The renderer that draws the frames; the app owns and disposes it.
@@ -89,6 +98,13 @@ class EntView extends StatefulWidget {
   /// Called when a mouse moves over the view without a button pressed.
   final EntPointerCallback? onPointerHover;
 
+  /// What covers the view during the test round of [GpuRenderer.autoQuality], such as a loading screen; `null` covers
+  /// it with black.
+  final Widget? cover;
+
+  /// Called with the quality the test round of [GpuRenderer.autoQuality] has set, before the first frame after it.
+  final ValueChanged<Quality>? onQualityChosen;
+
   /// The normalized device coordinates of [local], a position in a view of [size], both in logical pixels as the
   /// reference uses CSS pixels: x from -1 at the left to 1 at the right, y from -1 at the bottom to 1 at the top.
   static Vector2 ndc(Offset local, Size size) {
@@ -112,10 +128,10 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
   // The pixel ratio frames are drawn at: the device's, or less below Quality.high.
   double _drawn = 1;
 
-  // The renderer whose quality the view has chosen or is choosing (with autoQuality on), and whether it still is.
-  GpuRenderer? _chosen;
+  // The renderer whose test round the view has run or is running (with autoQuality on), and the round while it runs.
+  GpuRenderer? _tested;
 
-  bool _choosing = false;
+  QualityRound? _round;
 
   @override
   void initState() {
@@ -140,14 +156,20 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
   }
 
   void _tick(Duration elapsed) {
-    if (_size.isEmpty || _showing || !SchedulerBinding.instance.framesEnabled) {
+    if (_size.isEmpty) {
       return;
     }
 
-    if (_choose()) {
+    if (_showing) {
       return;
     }
 
+    if (!SchedulerBinding.instance.framesEnabled) {
+      _round?.pause();
+      return;
+    }
+
+    _test(elapsed);
     widget.onFrame?.call(elapsed);
     final display = _display;
     final shown = display.show(_render());
@@ -207,29 +229,60 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
     }
   }
 
-  // Starts the renderer's chooseQuality the first time a frame is due with autoQuality on, and returns whether it is
-  // still running: until it ends, no frame is drawn and onFrame is not called. A view resized meanwhile is sized
-  // again at the next layout, at the chosen quality's pixel ratio.
-  bool _choose() {
+  // Takes the frame starting at [elapsed] into the renderer's test round, starting the round at the first frame with
+  // autoQuality on: the renderer draws it at the round's level, or at the chosen one once the round is over.
+  void _test(Duration elapsed) {
     final renderer = widget.renderer;
 
-    if (_chosen != renderer) {
+    if (_tested != renderer) {
       if (!renderer.autoQuality) {
-        return false;
+        return;
       }
 
-      _chosen = renderer;
-      _choosing = true;
-      renderer.chooseQuality(widget.scene, widget.camera).whenComplete(() {
-        _choosing = false;
-
-        if (mounted) {
-          setState(() {});
-        }
-      });
+      _tested = renderer;
+      _round = QualityRound();
     }
 
-    return _choosing;
+    final round = _round;
+
+    if (round == null) {
+      return;
+    }
+
+    final chosen = round.frame(elapsed);
+
+    if (chosen == null) {
+      _set(round.level);
+      return;
+    }
+
+    _round = null;
+    _set(chosen);
+    setState(() {});
+    widget.onQualityChosen?.call(chosen);
+  }
+
+  // Sets the renderer's quality; the next layout sizes the view for its pixel ratio.
+  void _set(Quality level) {
+    if (widget.renderer.quality == level) {
+      return;
+    }
+
+    widget.renderer.quality = level;
+    setState(() {});
+  }
+
+  // Whether the cover hides the frames: while the test round runs, or until it starts.
+  bool _covered() {
+    if (_round != null) {
+      return true;
+    }
+
+    if (_tested == widget.renderer) {
+      return false;
+    }
+
+    return widget.renderer.autoQuality;
   }
 
   // Whether the renderer and composer are sized for [size] at [pixelRatio], with frames drawn at the ratio the
@@ -277,7 +330,13 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
       child: LayoutBuilder(
         builder: (context, constraints) {
           _resize(constraints.biggest, pixelRatio);
-          return _display.build(constraints.maxWidth, constraints.maxHeight, _drawn);
+          return Stack(
+            alignment: Alignment.topLeft,
+            children: [
+              _display.build(constraints.maxWidth, constraints.maxHeight, _drawn),
+              if (_covered()) Positioned.fill(child: widget.cover ?? const ColoredBox(color: ui.Color(0xFF000000))),
+            ],
+          );
         },
       ),
     );
