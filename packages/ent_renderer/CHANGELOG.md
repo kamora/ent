@@ -1,3 +1,10 @@
+## 0.1.0-dev.9
+
+- **Breaking:** `GpuRenderer.chooseQuality` is gone. With `autoQuality` on, `EntView` picks the level with a test
+  round of real frames before play, `onFrame` included, at medium and, if they come at 30 frames per second, at high;
+  it sets the highest level that fits, else low, and calls `onQualityChosen`. Until then its `cover` hides the frames:
+  black, or a widget the app passes, such as a loading screen. On a Galaxy A22 the round takes 3 s and picks low.
+
 ## 0.1.0-dev.8
 
 - Needs `ent_shaders` 0.1.0-dev.4. `renderer.quality`: `Quality.high` draws everything the scene asks; `medium` draws
