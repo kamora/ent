@@ -23,6 +23,7 @@ import 'character.dart';
 import 'clouds.dart';
 import 'effects.dart';
 import 'game_over.dart';
+import 'loading.dart';
 import 'health_bar.dart';
 import 'nature.dart';
 import 'rocket.dart';
@@ -180,6 +181,10 @@ class Landscape {
   // Whether Play again was asked for since the last frame.
   bool _again = false;
 
+  /// Whether the renderer's test round runs, before play: the character stands still and the player's input does
+  /// nothing, as when the game is over.
+  bool testing = false;
+
   /// The sky as an equirectangular gradient: the horizon's color below it, then up to the zenith's.
   static DataTexture sky() {
     const rows = 64;
@@ -330,6 +335,7 @@ class Landscape {
 
     // Once its health is gone the game is over: the character neither walks, jumps nor fires until it starts again.
     final over = character.dead;
+    final still = over || testing;
 
     // Starting again waits for a frame, which still counts as over, so the click or key that asked for it does nothing
     // else.
@@ -352,11 +358,11 @@ class Landscape {
       walk.normalize();
     }
 
-    if (over) {
+    if (still) {
       walk.setScalar(0);
     }
 
-    character.step(delta, walk, !over && input.isDown('jump'));
+    character.step(delta, walk, !still && input.isDown('jump'));
 
     // The camera moves along with the character, keeping its angle and distance.
     final moved = _head().sub(controls.target);
@@ -367,7 +373,7 @@ class Landscape {
       _down = input.pointer?.clone();
     }
 
-    if (!over && input.wasReleased('blast')) {
+    if (!still && input.wasReleased('blast')) {
       final pointer = input.pointer;
 
       // A click: released close to where it went down (a drag turns the view instead).
@@ -397,7 +403,7 @@ class Landscape {
       }
     }
 
-    if (input.wasPressed('raise')) {
+    if (!testing && input.wasPressed('raise')) {
       raise(DateTime.now().millisecondsSinceEpoch);
     }
 
@@ -431,7 +437,15 @@ class App extends StatefulWidget {
 }
 
 class _AppState extends State<App> {
-  Landscape get landscape => widget.landscape;
+  Landscape get landscape {
+    return widget.landscape;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    landscape.testing = landscape.renderer.autoQuality;
+  }
 
   @override
   void dispose() {
@@ -462,18 +476,21 @@ class _AppState extends State<App> {
                           scene: landscape.scene,
                           camera: landscape.camera,
                           onFrame: landscape.game.frame,
+                          cover: const Loading(),
+                          onQualityChosen: (_) => setState(() => landscape.testing = false),
                         ),
                       ),
-                      Positioned(
-                        left: 0,
-                        top: 0,
-                        child: SafeArea(
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: HealthBar(landscape.character.health),
+                      if (!landscape.testing)
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          child: SafeArea(
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: HealthBar(landscape.character.health),
+                            ),
                           ),
                         ),
-                      ),
                       ValueListenableBuilder<double>(
                         valueListenable: landscape.character.health,
                         builder: (context, health, _) {
@@ -492,7 +509,7 @@ class _AppState extends State<App> {
               ),
             ),
           ),
-          if (touch)
+          if (touch && !landscape.testing)
             ValueListenableBuilder<double>(
               valueListenable: landscape.character.health,
               builder: (context, health, _) {

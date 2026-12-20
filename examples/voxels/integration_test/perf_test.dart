@@ -108,7 +108,15 @@ void main() {
     await tester.pumpWidget(
       MediaQuery(data: variant == 'ratio-1' ? data.copyWith(devicePixelRatio: 1) : data, child: App(landscape)),
     );
-    await tester.runAsync(() => Future<void>.delayed(Duration(seconds: variant == 'auto' ? 6 : 3)));
+    // With autoQuality the timing starts 3 s after the renderer's test round.
+    final round = Stopwatch()..start();
+
+    while (landscape.testing && round.elapsed < const Duration(seconds: 30)) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    }
+
+    round.stop();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 3)));
 
     final timings = <FrameTiming>[];
 
@@ -122,7 +130,8 @@ void main() {
     SchedulerBinding.instance.removeTimingsCallback(collect);
     final build = [for (final t in timings) t.buildDuration.inMicroseconds / 1000]..sort();
     debugPrint(
-      'PERF $variant ${landscape.renderer.quality.name} ${landscape.renderer.drawingPixelRatio} fps=${(frames / 10).toStringAsFixed(1)} '
+      'PERF $variant ${landscape.renderer.quality.name} ${landscape.renderer.drawingPixelRatio} '
+      'round=${round.elapsedMilliseconds} fps=${(frames / 10).toStringAsFixed(1)} '
       'frame median=${build[build.length ~/ 2].toStringAsFixed(1)} p90=${build[build.length * 9 ~/ 10].toStringAsFixed(1)}',
     );
     await tester.pumpWidget(const SizedBox());
