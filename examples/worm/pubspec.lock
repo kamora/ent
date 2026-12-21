@@ -69,10 +69,10 @@ packages:
     dependency: transitive
     description:
       name: ent
-      sha256: "89df9d0ca4db48eecd40c85bfde5eed5e25d4daa44fd16f6707e1d61b81086ad"
+      sha256: bfa2c1ccd8c3d72e560bdca8b40696db3f24b7371ff432a79982c217a6946c13
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0-dev.7"
+    version: "0.1.0-dev.8"
   ent_flutter:
     dependency: "direct main"
     description:
@@ -93,10 +93,10 @@ packages:
     dependency: "direct dev"
     description:
       name: ent_renderer
-      sha256: "8bd29b12e5921082d023b12d8f3d3c7dddcd7effd56a163dfc66324b372077be"
+      sha256: "324feddfd2c735d47e9e0b479b5a6a0a2cc7ef36cc4a730e17bf6cf796ff19f8"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0-dev.9"
+    version: "0.1.0-dev.10"
   ent_shaders:
     dependency: transitive
     description:
