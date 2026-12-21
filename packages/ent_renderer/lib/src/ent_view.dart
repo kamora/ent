@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ent/ent.dart';
 
 import '../gpu.dart' as gpu;
+import 'fast_cores.dart';
 import 'gpu_renderer.dart';
 import 'quality.dart';
 import 'quality_round.dart';
@@ -133,6 +134,9 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
 
   QualityRound? _round;
 
+  // Whether the view holds its thread on the fast cores ([GpuRenderer.preferFastCores]).
+  bool _fast = false;
+
   @override
   void initState() {
     super.initState();
@@ -156,6 +160,8 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
   }
 
   void _tick(Duration elapsed) {
+    _cores();
+
     if (_size.isEmpty) {
       return;
     }
@@ -187,6 +193,21 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
         setState(() {});
       }
     });
+  }
+
+  // Holds or releases the fast cores as the renderer's preferFastCores asks, before the frame and the test round run.
+  void _cores() {
+    if (widget.renderer.preferFastCores == _fast) {
+      return;
+    }
+
+    _fast = widget.renderer.preferFastCores;
+
+    if (_fast) {
+      FastCores.hold();
+    } else {
+      FastCores.release();
+    }
   }
 
   // The frame: the composer's, whose last pass draws into the renderer's frame texture, or a plain render.
@@ -303,6 +324,11 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
   void dispose() {
     _ticker.dispose();
     _display.dispose();
+
+    if (_fast) {
+      FastCores.release();
+    }
+
     super.dispose();
   }
 

@@ -753,6 +753,14 @@ class GpuRenderer implements EffectComposerRenderer {
   /// (off by default).
   bool autoQuality = false;
 
+  /// Whether an [EntView] showing this renderer keeps the thread that runs its frames on the phone's fastest cores
+  /// (off by default; Android only, ignored elsewhere). Android mostly runs that thread on the efficient cores of a
+  /// phone with two kinds, where the same frame can take twice as long; held to the fast ones, the frame's work is
+  /// done sooner, for some more heat and power. The thread is also the one Flutter runs the app's Dart code and its
+  /// input on. The cores are those with the highest max clock, at least two; a phone whose cores are all alike is left
+  /// as it is. The thread gets its cores back once no view with it on is left.
+  bool preferFastCores = false;
+
   /// Reads the [width] × [height] rectangle at ([x], [y]) of [target]'s color texture into [buffer] as the reference
   /// does (rows from the bottom, as glReadPixels), for 8-bit RGBA targets (with the reference's error otherwise).
   /// Asynchronous: the GPU hands texture contents back through `Texture.read`.
