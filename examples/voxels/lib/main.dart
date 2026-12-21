@@ -35,7 +35,16 @@ Future<void> main() async {
   NativeAudioContext.install();
 
   // The renderer picks its quality level from a short test before the first frame: weak phones draw cheaper frames.
-  runApp(App(Landscape((await createRenderer())..autoQuality = true)));
+  // On Android its frames run on the phone's fastest cores.
+  runApp(
+    App(
+      Landscape(
+        (await createRenderer())
+          ..autoQuality = true
+          ..preferFastCores = true,
+      ),
+    ),
+  );
 }
 
 /// The renderer for this platform: OpenGL ES on Android, where Flutter GPU draws only on Vulkan, which many phones
