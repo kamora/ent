@@ -49,6 +49,11 @@ class Puffs extends InstancedMesh {
   void update(double delta) {
     _puffs.removeWhere((puff) => (puff.age += delta) >= puff.life);
 
+    // With no puff alive and none shown, nothing changes, so nothing is sent to the GPU again.
+    if (_puffs.length + count == 0) {
+      return;
+    }
+
     final scale = Vector3();
     final turn = Quaternion();
 
