@@ -85,6 +85,11 @@ class VoxelDebris extends InstancedMesh {
   void update(double delta) {
     _pieces.removeWhere((piece) => (piece.age += delta) >= lifetime);
 
+    // With no piece flying and none shown, nothing changes, so nothing is sent to the GPU again.
+    if (_pieces.length + count == 0) {
+      return;
+    }
+
     for (final piece in _pieces) {
       piece.velocity.y -= gravity * delta;
 

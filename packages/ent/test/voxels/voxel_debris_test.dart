@@ -157,6 +157,19 @@ void main() {
     expect(debris.count, 0);
   });
 
+  test('once the last piece has gone, an update sends no instances to the GPU again', () {
+    final debris = VoxelDebris(floor(), random: math.Random(6), lifetime: 1);
+    debris.spawn([(x: 0, y: 3, z: 0, value: 1)], Vector3(0.5, 3.5, 0.5), speed: 0);
+    debris.update(1);
+    expect(debris.count, 0);
+
+    final matrices = debris.instanceMatrix.version;
+    final colors = debris.instanceColor!.version;
+    debris.update(0.5);
+    expect(debris.instanceMatrix.version, matrices, reason: 'matrices');
+    expect(debris.instanceColor!.version, colors, reason: 'colors');
+  });
+
   test('at capacity, new pieces replace the oldest', () {
     final debris = VoxelDebris(floor(), random: math.Random(5), capacity: 3);
 

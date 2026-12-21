@@ -196,11 +196,17 @@ class GpuGeometries {
       return cached;
     }
 
-    final floats = Float32List.fromList([for (final v in attribute.array) v.toDouble()]);
+    // A Float32List (as InstancedMesh's matrices and colors are) is copied to the GPU as it is; another list is
+    // converted first.
+    var floats = attribute.array;
+
+    if (floats is! Float32List) {
+      floats = Float32List.fromList([for (final v in floats) v.toDouble()]);
+    }
 
     return _instances[attribute] = GpuBuffer(
       attribute.version,
-      _context.createDeviceBufferWithCopy(floats.buffer.asByteData()),
+      _context.createDeviceBufferWithCopy(floats.buffer.asByteData(floats.offsetInBytes, floats.lengthInBytes)),
       floats.lengthInBytes,
     );
   }
