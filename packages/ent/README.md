@@ -147,7 +147,7 @@ More usage, for controls, GLTFLoader and post-processing, is in [`docs/usage.md`
 
 ## Status
 
-Version `0.1.0-dev.7`, a preview: its names are settled for 0.1.0, though the API may still change. The API is
+Version `0.1.0-dev.8`, a preview: its names are settled for 0.1.0, though the API may still change. The API is
 listed in `test/api.txt`, which `test/api_test.dart` checks, so every change to it is deliberate.
 
 ```sh

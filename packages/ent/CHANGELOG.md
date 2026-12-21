@@ -1,3 +1,8 @@
+## 0.1.0-dev.8
+
+- `VoxelDebris.update` leaves the instances alone while no piece flies, so an idle `VoxelDebris` no longer has the
+  renderer send its matrices and colors again every frame.
+
 ## 0.1.0-dev.7
 
 Names frozen for 0.1.0, which renames and removes public API. Ent is a game engine based on three.js: most of its API

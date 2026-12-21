@@ -1,3 +1,9 @@
+## 0.1.0-dev.10
+
+- Instance buffers held in a `Float32List`, as `InstancedMesh`'s matrices and colors are, go to the GPU as they are,
+  without a copy value by value. In the voxels example on a Galaxy A22, that copy took close to half of the CPU
+  samples on the main thread.
+
 ## 0.1.0-dev.9
 
 - **Breaking:** `GpuRenderer.chooseQuality` is gone. With `autoQuality` on, `EntView` picks the level with a test
