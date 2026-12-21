@@ -1,3 +1,10 @@
+## 0.1.0-dev.11
+
+- `GpuRenderer.preferFastCores` (off by default; Android only, ignored elsewhere): an `EntView` holds the thread that
+  runs its frames on the phone's fastest cores, those with the highest max clock, at least two. Android mostly runs
+  that thread on the efficient cores; in the voxels example on a Galaxy A22, the frame rate went from about 21.5 to
+  27.5–28.5 fps with it on.
+
 ## 0.1.0-dev.10
 
 - Instance buffers held in a `Float32List`, as `InstancedMesh`'s matrices and colors are, go to the GPU as they are,
