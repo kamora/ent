@@ -8,6 +8,9 @@ import 'package:ent/ent.dart' as ent;
 import 'package:ent_opengl/ent_opengl.dart' hide Texture;
 // ignore: implementation_imports
 import 'package:ent_opengl/src/backend.dart';
+// ignore: implementation_imports
+import 'package:ent_renderer/src/fast_cores.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/widgets.dart';
 import 'package:ent_renderer/gpu.dart' as gpu;
 import 'package:flutter_test/flutter_test.dart';
@@ -42,6 +45,31 @@ List<List<int>> rows(Pointer<Void> surface, int width, int height) {
   } finally {
     _unlock(surface, 1, nullptr);
   }
+}
+
+// The cores the calling thread may run on, from its Cpus_allowed_list ("0-5,7").
+Set<int> allowed() {
+  final line = File('/proc/thread-self/status').readAsLinesSync().firstWhere((l) => l.startsWith('Cpus_allowed_list'));
+  final cores = <int>{};
+
+  for (final part in line.split(':')[1].trim().split(',')) {
+    final ends = part.split('-').map(int.parse).toList();
+
+    for (var c = ends.first; c <= ends.last; c++) {
+      cores.add(c);
+    }
+  }
+
+  return cores;
+}
+
+// Each core's max clock, as FastCores reads it.
+Map<int, int> clocks() {
+  return {
+    for (var c = 0; Directory('/sys/devices/system/cpu/cpu$c').existsSync(); c++)
+      if (File('/sys/devices/system/cpu/cpu$c/cpufreq/cpuinfo_max_freq').existsSync())
+        c: int.parse(File('/sys/devices/system/cpu/cpu$c/cpufreq/cpuinfo_max_freq').readAsStringSync().trim()),
+  };
 }
 
 void main() {
@@ -114,4 +142,58 @@ void main() {
     final resized = await shown(60, 90);
     expect(resized.textureId, isNot(first.textureId));
   });
+
+  // The view's frames run on this thread, the one the test runs on.
+  testWidgets(
+    'with preferFastCores, a view holds its thread on the fastest cores and gives them back',
+    skip: !Platform.isAndroid,
+    (tester) async {
+      final fast = fastestCores(clocks()).toSet();
+
+      if (fast.isEmpty) {
+        markTestSkipped('the cores are all alike');
+        return;
+      }
+
+      final before = allowed();
+      FastCores.hold();
+      expect(allowed(), fast, reason: 'held directly');
+      FastCores.release();
+      expect(allowed(), before, reason: 'released directly');
+
+      final renderer = (await tester.runAsync(() => OpenGLRenderer.create()))!..preferFastCores = true;
+      addTearDown(renderer.dispose);
+
+      // Pumps frames until the thread's cores are [cores], or 20 frames have gone.
+      Future<Set<int>> frames(Set<int> cores) async {
+        for (var i = 0; i < 20; i++) {
+          if (setEquals(allowed(), cores)) {
+            break;
+          }
+
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+
+        return allowed();
+      }
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: EntView(renderer: renderer, scene: ent.Scene(), camera: ent.PerspectiveCamera()),
+        ),
+      );
+      expect(await frames(fast), fast, reason: 'held by the view');
+
+      renderer.preferFastCores = false;
+      expect(await frames(before), before, reason: 'turned off');
+
+      renderer.preferFastCores = true;
+      expect(await frames(fast), fast, reason: 'turned on again');
+
+      await tester.pumpWidget(const SizedBox());
+      expect(allowed(), before, reason: 'the view is gone');
+    },
+  );
 }
