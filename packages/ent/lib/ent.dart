@@ -235,4 +235,5 @@ part 'src/engine/game.dart';
 part 'src/engine/tweens.dart';
 part 'src/engine/input.dart';
 part 'src/voxels/voxel_debris.dart';
+part 'src/voxels/voxel_walker.dart';
 part 'src/voxels/voxel_world.dart';

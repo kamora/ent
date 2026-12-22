@@ -522,6 +522,7 @@ VignettePass
 Voxel
 VoxelDebris
 VoxelHit
+VoxelWalker
 VoxelWorld
 WireframeGeometry
 WrapAroundEnding

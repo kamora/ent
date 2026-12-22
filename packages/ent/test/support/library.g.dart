@@ -534,6 +534,7 @@ const List<String> publicNames = [
   'Voxel',
   'VoxelDebris',
   'VoxelHit',
+  'VoxelWalker',
   'VoxelWorld',
   'WireframeGeometry',
   'WrapAroundEnding',
@@ -2673,6 +2674,14 @@ final Map<String, Map<String, Function Function(Object)>> methods = {
   'VignettePass': {},
   'VoxelDebris': {'spawn': (o) => (o as VoxelDebris).spawn, 'update': (o) => (o as VoxelDebris).update},
   'VoxelHit': {},
+  'VoxelWalker': {
+    'place': (o) => (o as VoxelWalker).place,
+    'jump': (o) => (o as VoxelWalker).jump,
+    'move': (o) => (o as VoxelWalker).move,
+    'walk': (o) => (o as VoxelWalker).walk,
+    'ground': (o) => (o as VoxelWalker).ground,
+    'blocked': (o) => (o as VoxelWalker).blocked,
+  },
   'VoxelWorld': {
     'getVoxel': (o) => (o as VoxelWorld).getVoxel,
     'setVoxel': (o) => (o as VoxelWorld).setVoxel,
@@ -3067,6 +3076,7 @@ final Map<String, Map<String, Function>> statics = {
   'VignettePass': {},
   'VoxelDebris': {},
   'VoxelHit': {},
+  'VoxelWalker': {},
   'VoxelWorld': {},
   'WireframeGeometry': {},
 };
@@ -4477,6 +4487,10 @@ final Map<String, Map<String, void Function(Object, Object?)>> setters = {
     'friction': (o, v) => (o as VoxelDebris).friction = v as double,
   },
   'VoxelHit': {},
+  'VoxelWalker': {
+    'rise': (o, v) => (o as VoxelWalker).rise = v as double,
+    'grounded': (o, v) => (o as VoxelWalker).grounded = v as bool,
+  },
   'VoxelWorld': {},
   'WireframeGeometry': {},
 };

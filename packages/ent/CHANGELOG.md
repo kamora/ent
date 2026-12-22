@@ -1,3 +1,10 @@
+## 0.1.0-dev.9
+
+- `VoxelWalker` moves an object through a `VoxelWorld` as an upright box under gravity: it stands on the voxels under
+  it, any voxel in its way stops it, it climbs steps up to `step` voxels high on its own and `jump`s onto anything
+  higher, and it lands even when a long frame carries it more than a voxel down.
+- The README says Ent Engine is inspired by three.js.
+
 ## 0.1.0-dev.8
 
 - `VoxelDebris.update` leaves the instances alone while no piece flies, so an idle `VoxelDebris` no longer has the
