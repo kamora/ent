@@ -34,6 +34,10 @@ external int bufferRate(Pointer<Buffer> buffer);
 @Native<Uint64 Function(Pointer<Buffer>)>(symbol: 'ent_buffer_length')
 external int bufferLength(Pointer<Buffer> buffer);
 
+/// How many native buffers are alive.
+@Native<Int64 Function()>(symbol: 'ent_buffer_count')
+external int bufferCount();
+
 /// Drops one hold on a buffer.
 final Pointer<NativeFinalizerFunction> bufferRelease = Native.addressOf<NativeFinalizerFunction>(_bufferRelease);
 
@@ -65,6 +69,10 @@ final Pointer<NativeFinalizerFunction> nodeRelease = Native.addressOf<NativeFina
 
 @Native<Void Function(Pointer<Void>)>(symbol: 'ent_node_release')
 external void _nodeRelease(Pointer<Void> pointer);
+
+/// How many nodes a context holds, its destination and listener included.
+@Native<Uint32 Function(Pointer<Context>)>(symbol: 'ent_context_nodes')
+external int contextNodes(Pointer<Context> context);
 
 @Native<Int32 Function(Pointer<Node>)>(symbol: 'ent_node_id')
 external int nodeId(Pointer<Node> node);

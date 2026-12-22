@@ -527,6 +527,13 @@ static double ent_frame(double time, double rate) {
 	return frame;
 }
 
+/* How many buffers are alive: the tests check that dropped ones are freed. */
+static int64_t ent_buffers = 0;
+
+ENT_EXPORT int64_t ent_buffer_count(void) {
+	return __atomic_load_n(&ent_buffers, __ATOMIC_RELAXED);
+}
+
 /* Adds one hold on a buffer. */
 ENT_EXPORT void ent_buffer_retain(ent_buffer *buffer) {
 	__atomic_add_fetch(&buffer->references, 1, __ATOMIC_RELAXED);
@@ -539,6 +546,7 @@ ENT_EXPORT void ent_buffer_release(void *pointer) {
 	if (__atomic_sub_fetch(&buffer->references, 1, __ATOMIC_ACQ_REL) == 0) {
 		ma_free(buffer->data, NULL);
 		ma_free(buffer, NULL);
+		__atomic_sub_fetch(&ent_buffers, 1, __ATOMIC_RELAXED);
 	}
 }
 
@@ -557,6 +565,7 @@ ENT_EXPORT ent_buffer *ent_buffer_create(uint32_t channels, uint64_t length, uin
 		return NULL;
 	}
 
+	__atomic_add_fetch(&ent_buffers, 1, __ATOMIC_RELAXED);
 	buffer->references = 1;
 	buffer->channels = channels;
 	buffer->rate = rate;
@@ -934,6 +943,14 @@ ENT_EXPORT void ent_node_release(void *pointer) {
 	if (references == 0) {
 		ent_context_free(context);
 	}
+}
+
+/* How many nodes the context holds, its destination and listener included: the tests check that dropped ones go. */
+ENT_EXPORT uint32_t ent_context_nodes(ent_context *context) {
+	ma_mutex_lock(&context->lock);
+	uint32_t count = context->count;
+	ma_mutex_unlock(&context->lock);
+	return count;
 }
 
 ENT_EXPORT int32_t ent_node_id(ent_node *node) {
