@@ -131,7 +131,7 @@ still work.
 
 ## Design notes
 
-Ent Engine is based on three.js, and most of its API follows three.js; compatibility is not a goal, though. Where
+Ent Engine is inspired by three.js, and most of its API follows three.js; compatibility is not a goal, though. Where
 Dart, the renderer or a game engine needs its own shape, the choice is recorded, with its reason and tests, in
 [the compatibility exceptions][compatibility-exceptions]. The ones a user meets first:
 

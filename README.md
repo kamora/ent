@@ -29,7 +29,7 @@ Build 3D scenes in Dart and show them in your Flutter app. Ent is a pure-Dart en
 animation, model loading) with two renderers, one on Flutter GPU (Impeller) and one on OpenGL ES, so the whole scene
 lives in the same code as the rest of your app.
 
-Ent Engine is based on [three.js](https://threejs.org), and most of its API follows three.js; compatibility is not a
+Ent Engine is inspired by [three.js](https://threejs.org), and most of its API follows three.js; compatibility is not a
 goal, though, and where a better design suits a game engine, Ent takes it. The differences are listed in the
 [compatibility exceptions](docs/compatibility-exceptions.md).
 
