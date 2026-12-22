@@ -7,7 +7,7 @@
 // is bedrock, in fire and smoke with a flash that shakes the view, and the sound of the blast from where it opens; KeyR
 // raises a fresh landscape. The character has health, shown as a bar in the corner: falls of more than 3 voxels, blasts
 // within 10 and more than 3 seconds in the water hurt it, and once it is gone the game is over, until Play again (or
-// Enter) starts a fresh one, or Exit closes the app.
+// Enter) starts a fresh one, or Exit closes the app. A few woolly creatures wander the landscape on their own.
 
 import 'dart:io';
 import 'dart:math' as math;
@@ -21,6 +21,7 @@ import 'package:flutter/widgets.dart' hide Color, Texture;
 
 import 'character.dart';
 import 'clouds.dart';
+import 'critter.dart';
 import 'effects.dart';
 import 'game_over.dart';
 import 'loading.dart';
@@ -99,6 +100,11 @@ class Landscape {
       ..add(debris)
       ..add(effects)
       ..add(character);
+
+    for (final critter in critters) {
+      world.add(critter);
+    }
+
     raise(1);
 
     game
@@ -175,6 +181,11 @@ class Landscape {
   late final VoxelDebris debris = VoxelDebris(world, capacity: 2048);
 
   late final Character character = Character(world, size.toDouble(), sea: sea);
+
+  /// The creatures that wander the landscape.
+  late final List<Critter> critters = [
+    for (var k = 0; k < 8; k++) Critter(world, size.toDouble(), math.Random(k), sea: sea),
+  ];
 
   /// The rockets in flight.
   final List<Rocket> rockets = [];
@@ -254,10 +265,33 @@ class Landscape {
 
     // The character stands in the middle, with the camera behind it, above and looking down.
     character.place(size / 2 + 0.5, size / 2 + 0.5);
+    scatter(random);
     world.updateMatrixWorld();
     controls.target.copy(_head());
     camera.position.copy(controls.target).add(Vector3(0, 10, 16));
     controls.update();
+  }
+
+  /// Puts the creatures on grass, each at a spot [random] picks within 24 columns of the middle, but not within 4 of
+  /// the character.
+  void scatter(math.Random random) {
+    // Up to 100 tries each, so a landscape without grass near the middle still gets them, wherever the last try was.
+    for (final critter in critters) {
+      for (var k = 0; k < 100; k++) {
+        final x = size / 2 - 24 + random.nextInt(48) + 0.5;
+        final z = size / 2 - 24 + random.nextInt(48) + 0.5;
+
+        if (Vector2(x, z).distanceTo(Vector2(size / 2, size / 2)) < 4) {
+          continue;
+        }
+
+        critter.place(x, z);
+
+        if (nature.grass.contains(world.getVoxel(x.floor(), critter.position.y.round() - 1, z.floor()))) {
+          break;
+        }
+      }
+    }
   }
 
   /// Asks to start the game again after it is over, as Enter does: the next frame raises a fresh landscape, with the
@@ -372,6 +406,10 @@ class Landscape {
     }
 
     character.step(delta, walk, !still && input.isDown('jump'));
+
+    for (final critter in critters) {
+      critter.step(delta);
+    }
 
     // The camera moves along with the character, keeping its angle and distance.
     final moved = _head().sub(controls.target);
