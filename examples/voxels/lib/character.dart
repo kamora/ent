@@ -153,9 +153,20 @@ class Character extends Object3D {
   late final List<Object3D> legs;
   late final List<Object3D> arms;
 
-  /// Its vertical speed, and whether it stands on something.
-  double fall = 0;
-  bool grounded = false;
+  /// Moves it through [world]: stands, walks, jumps and falls.
+  late final VoxelWalker walker = VoxelWalker(
+    world,
+    this,
+    radius: radius,
+    height: height,
+    gravity: gravity,
+    bounds: Box2(Vector2(0, 0), Vector2(size, size)),
+  );
+
+  /// Whether it stands on something.
+  bool get grounded {
+    return walker.grounded;
+  }
 
   /// Its health, from [fullHealth] down to 0.
   final ValueNotifier<double> health = ValueNotifier(fullHealth);
@@ -195,84 +206,33 @@ class Character extends Object3D {
 
   /// Puts it on the ground at the column ([x], [z]), with full health.
   void place(double x, double z) {
-    position.set(x, ground(x, z, 255).toDouble(), z);
-    fall = 0;
-    grounded = true;
+    walker.place(x, z);
     _peak = position.y;
     wet = 0;
     health.value = fullHealth;
-  }
-
-  /// The corners of the space it takes up, around its feet.
-  static const corners = [(-radius, -radius), (radius, -radius), (-radius, radius), (radius, radius)];
-
-  /// The height of the ground it stands on with its feet at ([x], [z]), at [top] or below: one above the highest solid
-  /// voxel under any of its corners.
-  int ground(double x, double z, int top) {
-    var highest = 0;
-
-    for (final (dx, dz) in corners) {
-      for (var y = top; y >= highest; y--) {
-        if (world.getVoxel((x + dx).floor(), y, (z + dz).floor()) != 0) {
-          highest = y + 1;
-          break;
-        }
-      }
-    }
-
-    return highest;
-  }
-
-  /// Whether the space it needs, with its feet at ([x], [y], [z]), holds a solid voxel.
-  bool blocked(double x, double y, double z) {
-    for (final (dx, dz) in corners) {
-      for (var k = 0; k < height; k++) {
-        if (world.getVoxel((x + dx).floor(), y.floor() + k, (z + dz).floor()) != 0) {
-          return true;
-        }
-      }
-    }
-
-    return false;
   }
 
   /// Moves by [delta] seconds: [direction] is where to walk (its length up to 1, along x and z), [jump] starts a jump
   /// from the ground.
   void step(double delta, Vector2 direction, bool jump) {
     final moving = direction.length() > 0.01;
+    final airborne = !grounded;
+    var pace = 0.0;
 
     if (moving) {
-      walk(direction.x * speed * delta, 0);
-      walk(0, direction.y * speed * delta);
+      pace = speed * delta;
       body.rotation.y = math.atan2(direction.x, direction.y);
     }
 
-    if (jump && grounded) {
-      fall = jumpSpeed;
-      grounded = false;
+    if (jump) {
+      walker.jump(jumpSpeed);
     }
 
-    fall -= gravity * delta;
+    walker.move(delta, direction.x * pace, direction.y * pace);
 
-    final y = position.y + fall * delta;
-
-    // Landing: the feet would go into the ground under them. A landing from high enough hurts, unless it is in the
-    // water.
-    final floor = math.max(ground(position.x, position.z, position.y.floor()), 0);
-
-    if (y <= floor) {
-      if (!grounded && floor >= sea) {
-        hurt(fallDamage(_peak - floor));
-      }
-
-      position.y = floor.toDouble();
-      fall = 0;
-      grounded = true;
-    } else if (fall > 0 && blocked(position.x, y, position.z)) {
-      fall = 0;
-    } else {
-      position.y = y;
-      grounded = false;
+    // A landing from high enough hurts, unless it is in the water.
+    if (airborne && grounded && position.y >= sea) {
+      hurt(fallDamage(_peak - position.y));
     }
 
     _peak = grounded ? position.y : math.max(_peak, position.y);
@@ -294,19 +254,5 @@ class Character extends Object3D {
     legs[1].rotation.x = -swing;
     arms[0].rotation.x = -swing;
     arms[1].rotation.x = swing;
-  }
-
-  /// Walks by ([dx], [dz]) unless anything is in the way: even a block one higher stops it, until it jumps onto it.
-  void walk(double dx, double dz) {
-    final x = (position.x + dx).clamp(radius, size - radius).toDouble();
-    final z = (position.z + dz).clamp(radius, size - radius).toDouble();
-
-    if (blocked(x, position.y, z)) {
-      return;
-    }
-
-    position
-      ..x = x
-      ..z = z;
   }
 }
