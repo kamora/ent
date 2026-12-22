@@ -121,4 +121,72 @@ void main() {
     expect(critter.position.x, lessThan(16));
     expect(critter.position.y, 10);
   });
+
+  test('a blast nearby throws it up and away', () {
+    final critter = Critter(world, 32, math.Random(1))..place(16.5, 16.5);
+    critter.blast(Vector3(13.5, 10.5, 16.5));
+
+    run(critter, 0.2);
+
+    expect(critter.position.y, greaterThan(10.5));
+    expect(critter.position.x, greaterThan(17));
+  });
+
+  test('after a blast, it runs away from it, faster than it walks', () {
+    final critter = Critter(world, 32, math.Random(1))..place(10.5, 16.5);
+    critter.blast(Vector3(7.5, 10.5, 16.5));
+
+    // Its first second carries the throw; the next is its own running.
+    run(critter, 1);
+    final x = critter.position.x;
+
+    run(critter, 1);
+
+    expect(critter.position.x - x, closeTo(Critter.run, 0.01));
+    expect(critter.position.z, closeTo(16.5, 0.01));
+    expect(critter.position.y, 10);
+  });
+
+  test('a nearer blast throws it farther', () {
+    double height(double distance) {
+      final critter = Critter(world, 32, math.Random(1))..place(16.5, 16.5);
+      critter.blast(Vector3(16.5 - distance, 10.5, 16.5));
+      var top = 0.0;
+
+      run(critter, 1, () {
+        top = math.max(top, critter.position.y);
+      });
+
+      return top;
+    }
+
+    expect(height(2), greaterThan(height(6)));
+    expect(height(6), greaterThan(10));
+  });
+
+  test('a blast out of reach does nothing to it', () {
+    final critter = Critter(world, 32, math.Random(1))..place(16.5, 16.5);
+    critter.blast(Vector3(16.5 - Critter.reach - 0.1, 10.5, 16.5));
+
+    run(critter, 0.5);
+
+    expect([critter.position.x, critter.position.y, critter.position.z], [16.5, 10, 16.5]);
+    expect(critter.walking, isFalse);
+  });
+
+  test('once its fright is over, it rests and then walks at its own pace', () {
+    final critter = Critter(world, 32, math.Random(1))..place(16.5, 16.5);
+    critter.blast(Vector3(13.5, 10.5, 16.5));
+
+    run(critter, Critter.fright + 0.1);
+
+    expect(critter.walking, isFalse);
+
+    critter.walk(-math.pi / 2, 5);
+    final x = critter.position.x;
+
+    run(critter, 1);
+
+    expect(critter.position.x, closeTo(x - Critter.speed, 0.01));
+  });
 }

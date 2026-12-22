@@ -1,6 +1,6 @@
 // A small creature of voxels that wanders the landscape on its own: it walks a while one way, stops to look about and
 // sets off another way. It hops onto a block one higher, gives up on anything higher, and turns back from the water and
-// from the edge of the world.
+// from the edge of the world. A blast nearby throws it up and away, and it runs from there for a while.
 
 import 'dart:math' as math;
 
@@ -89,6 +89,15 @@ class Critter extends Object3D {
   static const radius = 0.3;
   static const height = 1;
 
+  /// How far a blast reaches it, in voxels: at its centre it throws it [kick] voxels per second up and [push] away, and
+  /// less the farther it is, down to nothing at [reach]; then it runs away at [run] voxels per second for [fright]
+  /// seconds.
+  static const reach = 10.0;
+  static const kick = 10.0;
+  static const push = 12.0;
+  static const run = 6.0;
+  static const fright = 3.0;
+
   /// How long it walks one way, and how long it stands between walks, in seconds: from the first to the second.
   static const walks = (2.0, 5.0);
   static const rests = (1.0, 3.0);
@@ -125,6 +134,12 @@ class Critter extends Object3D {
   // Seconds left of the walk or rest it is in.
   double _left = 0;
 
+  // How fast it walks now: its [speed], or faster while it runs from a blast.
+  double _pace = speed;
+
+  // Where a blast threw it, along x and z, in voxels per second: it wears off fast on the ground, slowly in the air.
+  final Vector2 _thrown = Vector2();
+
   // Hops in a row that did not get it past what is in its way.
   int _hops = 0;
 
@@ -134,6 +149,7 @@ class Critter extends Object3D {
   void place(double x, double z, {int top = 255}) {
     walker.place(x, z, top: top);
     walking = false;
+    _thrown.set(0, 0);
     _left = _between(rests);
   }
 
@@ -141,17 +157,44 @@ class Critter extends Object3D {
     return range.$1 + random.nextDouble() * (range.$2 - range.$1);
   }
 
-  /// Sets off walking towards [heading] (the angle from +z towards +x) for [seconds], then rests.
-  void walk(double heading, double seconds) {
+  /// Sets off walking towards [heading] (the angle from +z towards +x) for [seconds] at [pace] voxels per second, then
+  /// rests.
+  void walk(double heading, double seconds, {double pace = speed}) {
     walking = true;
     this.heading = heading;
     _left = seconds;
+    _pace = pace;
     _hops = 0;
   }
 
-  // Sets off a new way, on any side, for the rest of the walk.
+  // Sets off a new way, on any side, for the rest of the walk, at the same pace.
   void _turn() {
-    walk(random.nextDouble() * 2 * math.pi, _left);
+    walk(random.nextDouble() * 2 * math.pi, _left, pace: _pace);
+  }
+
+  /// A blast at [center], in the world's coordinates: within [reach] of its middle it is thrown up and away, and runs.
+  void blast(Vector3 center) {
+    final distance = center.distanceTo(position.clone()..y += 0.5);
+
+    if (distance >= reach) {
+      return;
+    }
+
+    // Straight over it, the blast throws it any way.
+    final away = Vector2(position.x - center.x, position.z - center.z);
+
+    if (away.length() < 0.01) {
+      away.set(math.sin(heading), math.cos(heading));
+    }
+
+    away.normalize();
+
+    final strength = 1 - distance / reach;
+    _thrown.copy(away).multiplyScalar(push * strength);
+    walker
+      ..rise = kick * strength
+      ..grounded = false;
+    walk(math.atan2(away.x, away.y), fright, pace: run);
   }
 
   /// Whether the column ([dx], [dz]) from its feet has ground at their level or below that stands out of the water:
@@ -191,9 +234,13 @@ class Critter extends Object3D {
         heading += math.pi * (0.75 + random.nextDouble() * 0.5);
       }
 
-      dx = math.sin(heading) * speed * delta;
-      dz = math.cos(heading) * speed * delta;
+      dx = math.sin(heading) * _pace * delta;
+      dz = math.cos(heading) * _pace * delta;
     }
+
+    dx += _thrown.x * delta;
+    dz += _thrown.y * delta;
+    _thrown.multiplyScalar(math.max(0, 1 - delta * (walker.grounded ? 10 : 0.5)));
 
     final before = Vector2(position.x, position.z);
     walker.move(delta, dx, dz);
@@ -216,7 +263,7 @@ class Critter extends Object3D {
     body.rotation.y += turn * math.min(1, delta * 8);
 
     // Its legs swing in pairs while it walks, and settle when it stops.
-    _stride = walking ? _stride + delta * 14 : 0;
+    _stride = walking ? _stride + delta * 14 * _pace / speed : 0;
 
     final swing = math.sin(_stride) * 0.6;
 

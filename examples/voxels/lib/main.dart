@@ -7,7 +7,8 @@
 // is bedrock, in fire and smoke with a flash that shakes the view, and the sound of the blast from where it opens; KeyR
 // raises a fresh landscape. The character has health, shown as a bar in the corner: falls of more than 3 voxels, blasts
 // within 10 and more than 3 seconds in the water hurt it, and once it is gone the game is over, until Play again (or
-// Enter) starts a fresh one, or Exit closes the app. A few woolly creatures wander the landscape on their own.
+// Enter) starts a fresh one, or Exit closes the app. A few woolly creatures wander the landscape on their
+// own, and run from a blast that throws them.
 
 import 'dart:io';
 import 'dart:math' as math;
@@ -365,6 +366,11 @@ class Landscape {
 
     // The blast hurts the character, the more the nearer its chest is.
     character.hurt(Character.blastDamage(center.distanceTo(character.position.clone()..y += 1)));
+
+    for (final critter in critters) {
+      critter.blast(center);
+    }
+
     effects.blast(center, removed.length, world.localToWorld(center.clone()).distanceTo(camera.position));
     blasts?.play(game, world, center, removed.length);
     return removed.length;
