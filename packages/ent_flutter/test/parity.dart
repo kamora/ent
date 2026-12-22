@@ -175,6 +175,31 @@ const Map<String, ({int wrong, int worst})> mipmaps = {
   'khronos_clearcoat': (wrong: 19, worst: 14),
 };
 
+// Differences on macOS 27 or newer for a renderer that generates mip levels on the GPU (OpenGLRenderer, through ANGLE
+// on Metal). Measured on an M1 (macOS 27.2.1, 2026-12-22): Chrome 159 there draws these frames as ours (no pixel over
+// [tolerance]), and both differ from the references, made by Chrome 158 on macOS 26.5.2, at the same pixels. Our ANGLE
+// is pinned, so the change is below it, in macOS. They are the four scenes of [mipmaps], so the GPU's mip levels are
+// the likely cause, not proven. Flutter GPU on Metal draws them as before. CI runs macOS 15, where none applies.
+const Map<String, ({int wrong, int worst})> macos27 = {
+  'khronos_normal_tangent_mirror': (wrong: 66, worst: 12),
+  'khronos_alpha_blend_mode': (wrong: 2, worst: 74),
+  'khronos_transmission': (wrong: 2, worst: 119),
+  'khronos_clearcoat': (wrong: 1, worst: 6),
+};
+
+// [macos27] where it applies, else none.
+Map<String, ({int wrong, int worst})> get newer {
+  if (!Platform.isMacOS) {
+    return const {};
+  }
+
+  if (int.parse(RegExp(r'\d+').firstMatch(Platform.operatingSystemVersion)![0]!) < 27) {
+    return const {};
+  }
+
+  return macos27;
+}
+
 // Compares [image] with the reference `<frame>.png` and fails on a wrong pixel (beyond [ties]) or too many edge
 // pixels; a failing frame is saved to [failures] when given.
 Future<void> compare(
@@ -226,7 +251,7 @@ Future<void> compare(
   final tie =
       (Platform.isIOS ? ios[frame] : null) ??
       ties[frame] ??
-      (mipmapAllowances ? mipmaps[frame] : null) ??
+      (mipmapAllowances ? mipmaps[frame] : newer[frame]) ??
       (wrong: 0, worst: 255);
 
   if (failures != null && (wrong > tie.wrong || worst > tie.worst || share > maxEdgeShare || edges > cap)) {
