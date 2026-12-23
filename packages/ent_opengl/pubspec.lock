@@ -77,10 +77,10 @@ packages:
     dependency: "direct dev"
     description:
       name: ent_flutter
-      sha256: "37966f6b2f5995bc0213b32e3fb4f717a2b0ea410bd9c12cc74dd25d6377c5b8"
+      sha256: bd5b9069a3a308a41fc2cd0c8f590538e75e06a37c7977775751ed824168ad86
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0-dev.8"
+    version: "0.1.0"
   ent_impeller:
     dependency: "direct main"
     description:
