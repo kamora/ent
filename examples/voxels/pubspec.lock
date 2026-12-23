@@ -69,10 +69,10 @@ packages:
     dependency: "direct main"
     description:
       name: ent_audio
-      sha256: "595ebaefe28b8ba1d3576a449fc7fd6dd60970feb52c7ae97e36dd81e9cb5e67"
+      sha256: "3612aebb991cbde11765d9454b5489620f620b69724804a96092f3aea897b82e"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0-dev.3"
+    version: "0.1.0"
   ent_flutter:
     dependency: "direct main"
     description:
