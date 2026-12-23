@@ -1,3 +1,9 @@
+## 0.1.0
+
+- The first stable version, on `ent` and `ent_shaders` 0.1.0. Within 0.1 its API only grows; a change that breaks it
+  comes with 0.2.0.
+- A conditional that is the whole value of a `return` is written as two cases, with no change in behaviour.
+
 ## 0.1.0-dev.11
 
 - `GpuRenderer.preferFastCores` (off by default; Android only, ignored elsewhere): an `EntView` holds the thread that
