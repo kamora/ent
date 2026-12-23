@@ -1,0 +1,20 @@
+name: ent_physics
+description: >-
+  Physics for Ent Engine: sphere bodies against static triangle meshes and boxes, stepped at a fixed rate with
+  PhysX's contact rules, as Unity's physics plays.
+version: 0.1.0-dev.1
+repository: https://github.com/kamora/ent/tree/master/packages/ent_physics
+issue_tracker: https://github.com/kamora/ent/issues
+topics:
+  - physics
+  - game-engine
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  ent: ^0.1.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6
