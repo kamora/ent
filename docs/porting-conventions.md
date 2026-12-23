@@ -1,8 +1,9 @@
 # Porting conventions
 
-The rules every module follows. Ent is based on three.js **r187**, called the reference here (pinned in
-`tool/reference/UPSTREAM.md`); its source in `third_party/three.js/src/` is the specification.
-Deviations a user can observe go to `docs/compatibility-exceptions.md`, with a test.
+The rules every module follows. Ent Engine is inspired by three.js: a module that follows it takes three.js
+**r187**, called the reference here (pinned in `tool/reference/UPSTREAM.md`), and its source in
+`third_party/three.js/src/` is what the module is checked against. Compatibility is not a goal: where a better design
+suits a game engine, Ent takes it. Deviations a user can observe go to `docs/compatibility-exceptions.md`, with a test.
 
 ## Package shape
 
@@ -26,7 +27,8 @@ Deviations a user can observe go to `docs/compatibility-exceptions.md`, with a t
 
 ## Names and members
 
-- Same class, method, property and constant names as the reference, same parameter order.
+- Same class, method, property and constant names as the reference, same parameter order, unless a better name or
+  shape was chosen; such a change goes to `docs/compatibility-exceptions.md` like any other deviation.
 - `this.prototype.isVector3 = true` → `bool get isVector3 => true;`. Subclasses inherit them as the reference does.
 - Instance properties keep their names and mutability. JS getter/setter pairs stay getter/setter pairs.
 - Module-level `const _v = new Vector3()` scratch objects become library-private top-level finals with a

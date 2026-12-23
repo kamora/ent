@@ -13,7 +13,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2f7d4f" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Flutter-3.47.6%2B-02569B?logo=flutter" alt="Flutter 3.47.6 or later">
   <img src="https://img.shields.io/badge/platforms-iOS%20%C2%B7%20macOS%20%C2%B7%20Android-6b4f2a" alt="Platforms: iOS, macOS, Android">
-  <img src="https://img.shields.io/badge/status-preview-c27c0e" alt="Status: preview">
+  <a href="https://pub.dev/packages/ent_flutter"><img src="https://img.shields.io/pub/v/ent_flutter?label=pub.dev" alt="Version on pub.dev"></a>
 </p>
 
 <p align="center">
@@ -48,7 +48,8 @@ goal, though, and where a better design suits a game engine, Ent takes it. The d
 - **Flutter**: `EntView`, a widget with its own frame loop that sizes itself to the layout.
 
 > [!NOTE]
-> Ent is a preview, and so is Flutter GPU, which it draws with. Read the
+> Ent 0.1.0 is the first stable version: within 0.1 its API only grows, and a change that breaks it comes with 0.2.0.
+> Flutter GPU, which `ent_flutter` draws with, is still a preview feature of Flutter. Read the
 > [requirements](packages/ent_flutter/README.md#requirements) before you build on it.
 
 ## Get started
@@ -70,7 +71,7 @@ flutter run -t lib/getting_started.dart -d macos
 The OpenGL ES renderer has its own example, a turning cube (macOS, or an Android phone):
 
 ```sh
-cd ../opengl
+cd ../cube
 flutter run -d macos
 ```
 
@@ -98,7 +99,7 @@ where it does not (see Platforms). The scene code is the same for both.
 | --- | --- | --- |
 | macOS | Yes, on Metal; verified on an M1 and GitHub's macOS runner | Yes, ANGLE on Metal (`wrangle`); verified on an M1 and GitHub's macOS runner |
 | iOS | Yes, on Metal; verified on an iPhone 11 and the simulator | No |
-| Android | Only where Impeller runs on Vulkan; elsewhere `create()` throws (flutter/flutter#196045). Verified on a Galaxy S10 forced to Vulkan | Yes, the system's OpenGL ES; verified on a Galaxy S10 (Mali-G76) |
+| Android | Only where Impeller runs on Vulkan; elsewhere `create()` throws (flutter/flutter#196045). Verified on a Galaxy S10 forced to Vulkan | Yes, the system's OpenGL ES; verified on a Galaxy S10 (Mali-G76) and a Galaxy A22 (Mali-G52) |
 | Windows, Linux, web | No | No |
 
 ## Learn more
