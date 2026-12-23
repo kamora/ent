@@ -85,10 +85,10 @@ packages:
     dependency: "direct main"
     description:
       name: ent_impeller
-      sha256: "7324bce67c8cbb95725819d5bb020ce44ad2a20357a0d473c45b3da7a5eaede3"
+      sha256: "0b87d9959022454ecd1a484f89185ea5f43d3d0d4b8a04cb8f14e00a9cbd2eab"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0-dev.2"
+    version: "0.1.0"
   ent_renderer:
     dependency: "direct main"
     description:
