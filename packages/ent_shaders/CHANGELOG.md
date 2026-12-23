@@ -1,3 +1,8 @@
+## 0.1.0
+
+- The first stable version: the shaders and variant scheme of 0.1.0-dev.4, unchanged. Within 0.1 they only grow; a
+  change that breaks them comes with 0.2.0.
+
 ## 0.1.0-dev.4
 
 - `"quality": true` in a shader registry adds the `lambert` variant of each `physical` one (with the flags lambert
