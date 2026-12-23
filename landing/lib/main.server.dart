@@ -1,5 +1,6 @@
 // The website of Ent Engine, rendered to static pages by `jaspr build`. Its own pages are in content/; the guides are
-// the repository's docs/, read as they are, so the site and the repository never say different things.
+// the repository's docs/, read as they are, so the site and the repository never say different things (lib/docs.dart
+// leaves out the pages for those who work on Ent itself).
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 import 'package:jaspr_content/components/header.dart';
@@ -8,6 +9,7 @@ import 'package:jaspr_content/jaspr_content.dart';
 import 'package:jaspr_content/theme.dart';
 
 import 'code.dart';
+import 'docs.dart';
 import 'layout.dart';
 import 'main.server.options.dart';
 import 'title.dart';
@@ -17,7 +19,7 @@ void main() {
 
   runApp(
     ContentApp.custom(
-      loaders: [FilesystemLoader('content'), FilesystemLoader('../docs')],
+      loaders: [FilesystemLoader('content'), Docs()],
       configResolver: PageConfig.all(
         parsers: [MarkdownParser()],
         extensions: [Title(), HeadingAnchorsExtension(), TableOfContentsExtension()],
