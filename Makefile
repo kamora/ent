@@ -1,14 +1,16 @@
-# Everyday tasks over the repository's Dart and Flutter projects: the packages, the examples and the release kit's
-# server (its apps are resolved by tool/release/rehearse.sh, against its own server). `make` alone lists them.
+# Everyday tasks over the repository's Dart and Flutter projects: the packages, the examples, the landing site, the
+# MCP server and the release kit's server (its apps are resolved by tool/release/rehearse.sh, against its own server).
+# `make` alone lists them.
 
 PROJECTS := $(patsubst %/pubspec.yaml,%,$(wildcard packages/*/pubspec.yaml examples/*/pubspec.yaml \
-	tool/release/server/pubspec.yaml))
+	landing/pubspec.yaml mcp/pubspec.yaml tool/release/server/pubspec.yaml))
 
-# What `clean` deletes, wherever it lies under packages/, examples/ and tool/release/: build output and caches that the
-# next install or build makes again. The rest of the repository (third_party/, tool/node_modules/, tool/reference/,
-# fixtures/) is left as it is.
+# What `clean` deletes, wherever it lies under packages/, examples/, landing/, mcp/ and tool/release/: build output and
+# caches that the next install or build makes again. The rest of the repository (third_party/, tool/node_modules/,
+# tool/reference/, fixtures/) is left as it is.
 CLEANED := build .dart_tool .build .swiftpm .gradle .cxx ephemeral
-FOUND = find packages examples tool/release -type d \( $(foreach name,$(CLEANED),-name $(name) -o) -false \) -prune
+FOUND = find packages examples landing mcp tool/release -type d \
+	\( $(foreach name,$(CLEANED),-name $(name) -o) -false \) -prune
 
 .PHONY: help install analyze clean
 
