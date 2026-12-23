@@ -1,0 +1,14 @@
+name: ent_mcp
+description: The MCP server of Ent Engine, answering from its docs for the version an app uses.
+publish_to: none
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  mcp_dart: ^2.4.5
+  path: ^1.9.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0

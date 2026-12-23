@@ -1,0 +1,19 @@
+name: landing
+description: The website of Ent Engine, built from the repository's docs.
+publish_to: none
+
+environment:
+  sdk: ^3.13.5
+
+jaspr:
+  mode: static
+
+dependencies:
+  jaspr: ^0.23.5
+  jaspr_content: ^0.5.4
+
+dev_dependencies:
+  build_runner: ^2.15.1
+  jaspr_builder: ^0.23.5
+  jaspr_cli: ^0.23.5
+  lints: ^6.0.0
