@@ -93,10 +93,10 @@ packages:
     dependency: "direct main"
     description:
       name: ent_opengl
-      sha256: "3bfc8519651b56b893356baac26e0399dbaa1e01f1d0d777979b1fa2bc98a2b2"
+      sha256: "0628b09eedbe2d821ee422dd8b8f3e836f85af34fbac531223284d6555b103cf"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0-dev.8"
+    version: "0.1.0"
   ent_renderer:
     dependency: "direct main"
     description:
@@ -416,10 +416,10 @@ packages:
     dependency: transitive
     description:
       name: wrangle
-      sha256: "808f04c05561e616228f4257522469cf63b63bb52f7050956307daece9ea6ecf"
+      sha256: "900179ceb8caa540f7ec258b8f4221fbe7f93a54d355054a6360ad2fc7fa7d87"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0-dev.1"
+    version: "1.0.0"
   yaml:
     dependency: transitive
     description:
