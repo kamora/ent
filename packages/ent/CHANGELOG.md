@@ -1,3 +1,9 @@
+## 0.1.0
+
+- The first stable version: the API of 0.1.0-dev.9, unchanged. Within 0.1 it only grows; a change that breaks it comes
+  with 0.2.0.
+- A conditional that is the whole value of a `return` is written as two cases, with no change in behaviour.
+
 ## 0.1.0-dev.9
 
 - `VoxelWalker` moves an object through a `VoxelWorld` as an upright box under gravity: it stands on the voxels under
