@@ -1,3 +1,9 @@
+## 0.1.0
+
+- The first stable version, on `ent`, `ent_impeller` and `ent_renderer` 0.1.0 and `wrangle` 1.0.0, the same ANGLE
+  build as 0.1.0-dev.1. Within 0.1 its API only grows; a change that breaks it comes with 0.2.0.
+- A conditional that is the whole value of a `return` is written as two cases, with no change in behaviour.
+
 ## 0.1.0-dev.8
 
 - Needs `ent_renderer` 0.1.0-dev.8: exports `Quality`, the renderer's quality levels. A frame drawn below the screen's
