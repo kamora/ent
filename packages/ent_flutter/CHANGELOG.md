@@ -1,3 +1,9 @@
+## 0.1.0
+
+- The first stable version, on `ent`, `ent_impeller` and `ent_renderer` 0.1.0, compiling `ent_shaders` 0.1.0. Within
+  0.1 its API only grows; a change that breaks it comes with 0.2.0.
+- A conditional that is the whole value of a `return` is written as two cases, with no change in behaviour.
+
 ## 0.1.0-dev.8
 
 - Needs `ent_renderer` 0.1.0-dev.8 and compiles `ent_shaders` 0.1.0-dev.4: exports `Quality`, the renderer's quality
