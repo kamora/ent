@@ -1,3 +1,10 @@
+## 0.1.0
+
+- The first stable version, on `ent` 0.1.0. Within 0.1 its API only grows; a change that breaks it comes with 0.2.0.
+- A test checks that nodes, sources and buffers Dart has dropped are freed, a playing source only once it has ended.
+  The native library gains two internal counters for it (live buffers, and the nodes a context holds); the API is
+  unchanged.
+
 ## 0.1.0-dev.4
 
 - The build hook returns at once when Flutter runs it for a build that collects no code assets, such as
