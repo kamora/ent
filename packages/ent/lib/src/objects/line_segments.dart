@@ -15,7 +15,11 @@ class LineSegments extends Line {
 
   @override
   Object? operator [](String key) {
-    return key == 'isLineSegments' ? isLineSegments : super[key];
+    if (key == 'isLineSegments') {
+      return isLineSegments;
+    }
+
+    return super[key];
   }
 
   @override

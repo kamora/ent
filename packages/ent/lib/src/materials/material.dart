@@ -256,7 +256,11 @@ class Material extends EventDispatcher {
   /// (`undefined` in the reference). Subclasses add their properties (exception E-PROPERTY).
   Object? operator [](String key) {
     final value = _getValue(key);
-    return identical(value, _materialUndefined) ? null : value;
+    if (identical(value, _materialUndefined)) {
+      return null;
+    }
+
+    return value;
   }
 
   /// `this[ key ]`: the property value, or [_materialUndefined] when there is no such property.

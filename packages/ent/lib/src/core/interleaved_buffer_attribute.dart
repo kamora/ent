@@ -381,13 +381,21 @@ class InterleavedBufferAttribute implements BufferAttributeLike {
   double _denormalize(double value) {
     final scale = _normalizationScale;
 
-    return scale != null ? math.max(value / scale, -1.0) : MathUtils.denormalize(value, data.array);
+    if (scale != null) {
+      return math.max(value / scale, -1.0);
+    }
+
+    return MathUtils.denormalize(value, data.array);
   }
 
   /// Normalizes the value using cached normalization factor.
   double _normalize(double value) {
     final scale = _normalizationScale;
 
-    return scale != null ? _jsRound(value * scale) : MathUtils.normalize(value, data.array);
+    if (scale != null) {
+      return _jsRound(value * scale);
+    }
+
+    return MathUtils.normalize(value, data.array);
   }
 }

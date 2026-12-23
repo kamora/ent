@@ -119,12 +119,20 @@ class Box3 {
 
   /// Returns the center point of this box.
   Vector3 getCenter(Vector3 target) {
-    return isEmpty() ? target.set(0, 0, 0) : target.addVectors(min, max).multiplyScalar(0.5);
+    if (isEmpty()) {
+      return target.set(0, 0, 0);
+    }
+
+    return target.addVectors(min, max).multiplyScalar(0.5);
   }
 
   /// Returns the dimensions of this box.
   Vector3 getSize(Vector3 target) {
-    return isEmpty() ? target.set(0, 0, 0) : target.subVectors(max, min);
+    if (isEmpty()) {
+      return target.set(0, 0, 0);
+    }
+
+    return target.subVectors(max, min);
   }
 
   /// Expands the boundaries of this box to include the given point.

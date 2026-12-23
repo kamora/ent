@@ -86,7 +86,11 @@ String _colorNumberString(double v) {
   }
 
   if (v.isInfinite) {
-    return v > 0 ? 'Infinity' : '-Infinity';
+    if (v > 0) {
+      return 'Infinity';
+    }
+
+    return '-Infinity';
   }
 
   if (v == v.truncateToDouble() && v.abs() < 1e21) {

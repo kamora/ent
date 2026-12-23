@@ -150,14 +150,22 @@ final class FlutterGpuLibrary implements ent.ShaderLibrary {
   /// The bundle asset [name], or null when Flutter GPU cannot load it.
   static Future<FlutterGpuLibrary?> fromAsset(String name) async {
     final library = await gpu.ShaderLibrary.fromAsset(name);
-    return library == null ? null : FlutterGpuLibrary(library);
+    if (library == null) {
+      return null;
+    }
+
+    return FlutterGpuLibrary(library);
   }
 
   @override
   ent.Shader? operator [](String shaderName) {
     return _shaders.putIfAbsent(shaderName, () {
       final shader = library[shaderName];
-      return shader == null ? null : _Shader(shader);
+      if (shader == null) {
+        return null;
+      }
+
+      return _Shader(shader);
     });
   }
 }

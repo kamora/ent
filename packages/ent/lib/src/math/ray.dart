@@ -244,7 +244,11 @@ class Ray {
 
     // Return if the ray never intersects the plane
 
-    return t >= 0 ? t : null;
+    if (t >= 0) {
+      return t;
+    }
+
+    return null;
   }
 
   /// Intersects this ray with the given plane, returning the intersection point or `null` if there is no

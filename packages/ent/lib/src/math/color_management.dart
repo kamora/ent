@@ -193,10 +193,18 @@ abstract final class ColorManagement {
 
 /// Converts an sRGB-encoded component to linear sRGB.
 double SRGBToLinear(double c) {
-  return (c < 0.04045) ? c * 0.0773993808 : math.pow(c * 0.9478672986 + 0.0521327014, 2.4).toDouble();
+  if (c < 0.04045) {
+    return c * 0.0773993808;
+  }
+
+  return math.pow(c * 0.9478672986 + 0.0521327014, 2.4).toDouble();
 }
 
 /// Converts a linear sRGB component to sRGB encoding.
 double LinearToSRGB(double c) {
-  return (c < 0.0031308) ? c * 12.92 : 1.055 * (math.pow(c, 0.41666)) - 0.055;
+  if (c < 0.0031308) {
+    return c * 12.92;
+  }
+
+  return 1.055 * (math.pow(c, 0.41666)) - 0.055;
 }

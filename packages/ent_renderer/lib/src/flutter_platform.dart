@@ -166,7 +166,11 @@ class FlutterImagePlatform implements ImagePlatform {
 
   @override
   ImageSize? getSize(Object image) {
-    return image is FlutterImage ? (width: image.width, height: image.height, depth: 0) : null;
+    if (image is FlutterImage) {
+      return (width: image.width, height: image.height, depth: 0);
+    }
+
+    return null;
   }
 
   static int _roundHalfEven(double v) {

@@ -90,7 +90,11 @@ class GpuEnvironments {
       return null;
     }
 
-    return pmrem ? _pmrem(texture) : _cube(texture);
+    if (pmrem) {
+      return _pmrem(texture);
+    }
+
+    return _cube(texture);
   }
 
   /// Whether [texture] is a cube or equirectangular map, which [get] resolves.
@@ -341,7 +345,11 @@ class GpuEnvironments {
 
   /// PMREMGenerator.lodToRoughness.
   static double lodToRoughness(double lod, double maxLod) {
-    return maxLod > 0 ? 1 - math.sqrt(1 - lod / maxLod) : 0;
+    if (maxLod > 0) {
+      return 1 - math.sqrt(1 - lod / maxLod);
+    }
+
+    return 0;
   }
 
   static double _log2(double x) => math.log(x) / math.ln2;

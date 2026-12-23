@@ -92,7 +92,11 @@ Object? decode(Object? json) {
       return list(items);
     }
 
-    return items.every((i) => i is double) ? items.cast<double>().toList() : items;
+    if (items.every((i) => i is double)) {
+      return items.cast<double>().toList();
+    }
+
+    return items;
   }
 
   if (map.containsKey('typed')) {

@@ -660,7 +660,11 @@ final class GLLibrary implements ent.ShaderLibrary {
   @override
   GLShader? operator [](String shaderName) {
     final shader = _shaders[shaderName];
-    return shader == null ? null : _handles[shaderName] ??= GLShader._(shaderName, shader);
+    if (shader == null) {
+      return null;
+    }
+
+    return _handles[shaderName] ??= GLShader._(shaderName, shader);
   }
 }
 

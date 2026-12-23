@@ -172,7 +172,11 @@ class ShadowAtlas {
     final order = [for (var i = 0; i < sizes.length; i++) i]
       ..sort((a, b) {
         final c = sizes[b].$2 - sizes[a].$2;
-        return c != 0 ? c : a - b;
+        if (c != 0) {
+          return c;
+        }
+
+        return a - b;
       });
     var width = math.min(sizes.fold(1, (w, s) => math.max(w, s.$1)), maxSize);
 

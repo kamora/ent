@@ -101,7 +101,11 @@ Object? _shapes(Map<String, Object?> recipe) {
     return [for (final s in (recipe['shapes'] as List).cast<Map<String, Object?>>()) _shape(s)];
   }
 
-  return recipe['shape'] == null ? null : _shape(recipe['shape'] as Map<String, Object?>);
+  if (recipe['shape'] == null) {
+    return null;
+  }
+
+  return _shape(recipe['shape'] as Map<String, Object?>);
 }
 
 BufferGeometry _build(Map<String, Object?> recipe) {

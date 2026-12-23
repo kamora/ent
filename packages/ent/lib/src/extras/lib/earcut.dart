@@ -752,11 +752,15 @@ bool _earcutOnSegment(_EarcutNode p, _EarcutNode q, _EarcutNode r) {
 }
 
 int _earcutSign(double num) {
-  return num > 0
-      ? 1
-      : num < 0
-      ? -1
-      : 0;
+  if (num > 0) {
+    return 1;
+  }
+
+  if (num < 0) {
+    return -1;
+  }
+
+  return 0;
 }
 
 // check if a polygon diagonal intersects any polygon segments
@@ -776,9 +780,11 @@ bool _earcutIntersectsPolygon(_EarcutNode a, _EarcutNode b) {
 
 // check if a polygon diagonal is locally inside the polygon
 bool _earcutLocallyInside(_EarcutNode a, _EarcutNode b) {
-  return _earcutArea(a.prev, a, a.next) < 0
-      ? _earcutArea(a, b, a.next) >= 0 && _earcutArea(a, a.prev, b) >= 0
-      : _earcutArea(a, b, a.prev) < 0 || _earcutArea(a, a.next, b) < 0;
+  if (_earcutArea(a.prev, a, a.next) < 0) {
+    return _earcutArea(a, b, a.next) >= 0 && _earcutArea(a, a.prev, b) >= 0;
+  }
+
+  return _earcutArea(a, b, a.prev) < 0 || _earcutArea(a, a.next, b) < 0;
 }
 
 // check if the middle point of a polygon diagonal is inside the polygon

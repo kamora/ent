@@ -118,6 +118,10 @@ class GpuPasses {
   /// The size of [level] of [texture]'s width, as WebGL and Flutter GPU halve it.
   static int levelSize(int size, int level) {
     final s = size >> level;
-    return s < 1 ? 1 : s;
+    if (s < 1) {
+      return 1;
+    }
+
+    return s;
   }
 }

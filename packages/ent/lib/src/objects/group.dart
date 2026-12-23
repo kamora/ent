@@ -24,7 +24,11 @@ class Group extends Object3D {
 
   @override
   Object? operator [](String key) {
-    return key == 'isGroup' ? isGroup : super[key];
+    if (key == 'isGroup') {
+      return isGroup;
+    }
+
+    return super[key];
   }
 
   @override

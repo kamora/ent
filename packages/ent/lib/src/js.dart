@@ -71,7 +71,11 @@ int _jsToUint32(num x) {
 /// `ToInt32( x )`, as used by `| 0`, `^`, `&` and `Math.imul`.
 int _jsToInt32(num x) {
   final u = _jsToUint32(x);
-  return u >= 0x80000000 ? u - 0x100000000 : u;
+  if (u >= 0x80000000) {
+    return u - 0x100000000;
+  }
+
+  return u;
 }
 
 /// `Math.imul( a, b )`: the low 32 bits of the product, as a signed integer.

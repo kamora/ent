@@ -487,7 +487,11 @@ class GpuRenderer implements EffectComposerRenderer {
     final preferred = _context.defaultColorFormat;
     final usable =
         preferred != gpu.PixelFormat.unknown && _context.supportsTextureFormat(preferred, renderTarget: true);
-    return usable ? preferred : gpu.PixelFormat.r8g8b8a8UNormInt;
+    if (usable) {
+      return preferred;
+    }
+
+    return gpu.PixelFormat.r8g8b8a8UNormInt;
   }();
 
   /// Statistics of the last frame, of GPU memory and of GPU time.
@@ -977,9 +981,11 @@ class GpuRenderer implements EffectComposerRenderer {
       );
     }
 
-    return material is Material
-        ? ([material], [RenderItem(object, geometry, material, 0, 0, null)])
-        : (const [], const []);
+    if (material is Material) {
+      return ([material], [RenderItem(object, geometry, material, 0, 0, null)]);
+    }
+
+    return (const [], const []);
   }
 
   bool _transmits(Material material) {
@@ -1873,9 +1879,11 @@ class GpuRenderer implements EffectComposerRenderer {
     }
 
     if (!GpuEnvironments.isEnvironment(background)) {
-      return background.mapping == UVMapping
-          ? _Background(scene, background, null, ColorManagement.getTransfer(background.colorSpace) != SRGBTransfer)
-          : null;
+      if (background.mapping == UVMapping) {
+        return _Background(scene, background, null, ColorManagement.getTransfer(background.colorSpace) != SRGBTransfer);
+      }
+
+      return null;
     }
 
     final environment = _environments.get(background, pmrem: scene.backgroundBlurriness > 0);
@@ -1977,7 +1985,11 @@ class GpuRenderer implements EffectComposerRenderer {
   // (transpose), mirrored in x for a cube texture that is not a render target.
   Matrix3 _rotation(Euler rotation, GpuEnvironment environment) {
     final matrix = _matrix3.setFromMatrix4(_matrix4.makeRotationFromEuler(rotation)).transpose();
-    return environment.renderTarget ? matrix : matrix.premultiply(_mirror);
+    if (environment.renderTarget) {
+      return matrix;
+    }
+
+    return matrix.premultiply(_mirror);
   }
 
   /// Releases every GPU resource the renderer holds.
@@ -3151,9 +3163,11 @@ class GpuRenderer implements EffectComposerRenderer {
 
     // A render target's rows (and its depth texture's) start at the top here, at the bottom in WebGL: t is flipped
     // (t' = 1 - t).
-    return topDown(texture, _context)
-        ? (Matrix3()..set(1, 0, 0, 0, -1, 1, 0, 0, 1)).multiply(texture.matrix).elements
-        : texture.matrix.elements;
+    if (topDown(texture, _context)) {
+      return (Matrix3()..set(1, 0, 0, 0, -1, 1, 0, 0, 1)).multiply(texture.matrix).elements;
+    }
+
+    return texture.matrix.elements;
   }
 
   double _channel(Texture? texture) {

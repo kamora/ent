@@ -495,7 +495,11 @@ Intersection? _meshCheckGeometryIntersection(
 
 /// `Array.isArray( material ) ? material.slice() : material` from the objects' `copy()`.
 Object? _objectsCopyMaterial(Object? material) {
-  return material is List<Material> ? List<Material>.of(material) : material;
+  if (material is List<Material>) {
+    return List<Material>.of(material);
+  }
+
+  return material;
 }
 
 /// The reference's `object.geometry`: the geometry of the 3D objects that have one, else `null` (`undefined`).

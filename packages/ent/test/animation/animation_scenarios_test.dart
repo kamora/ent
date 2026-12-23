@@ -172,10 +172,18 @@ void _scenario(Map<String, Object?> scenario) {
 
   Object? arg(Object? a) {
     if (a is Map) {
-      return a.containsKey('action') ? actions[a['action']] : a['int'];
+      if (a.containsKey('action')) {
+        return actions[a['action']];
+      }
+
+      return a['int'];
     }
 
-    return a is num ? a.toDouble() : a;
+    if (a is num) {
+      return a.toDouble();
+    }
+
+    return a;
   }
 
   void snapshot() {

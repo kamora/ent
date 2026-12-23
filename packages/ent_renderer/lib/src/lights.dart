@@ -430,7 +430,11 @@ class LightState {
     final indexed = [for (var i = 0; i < lights.length; i++) (i, lights[i])];
     indexed.sort((a, b) {
       final c = rank(b.$2) - rank(a.$2);
-      return c != 0 ? c : a.$1 - b.$1;
+      if (c != 0) {
+        return c;
+      }
+
+      return a.$1 - b.$1;
     });
 
     return [for (final (_, light) in indexed) light];

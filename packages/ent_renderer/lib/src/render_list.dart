@@ -225,7 +225,11 @@ void _stableSort(List<RenderItem> list, int Function(RenderItem a, RenderItem b)
   final indexed = [for (var i = 0; i < list.length; i++) (i, list[i])];
   indexed.sort((a, b) {
     final c = compare(a.$2, b.$2);
-    return c != 0 ? c : a.$1 - b.$1;
+    if (c != 0) {
+      return c;
+    }
+
+    return a.$1 - b.$1;
   });
 
   for (var i = 0; i < list.length; i++) {

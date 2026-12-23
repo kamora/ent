@@ -59,7 +59,11 @@ class Box3Helper extends LineSegments {
 
   @override
   Object? operator [](String key) {
-    return key == 'box' ? box : super[key];
+    if (key == 'box') {
+      return box;
+    }
+
+    return super[key];
   }
 
   @override

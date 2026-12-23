@@ -322,7 +322,11 @@ class Sound extends Object3D {
   /// Returns the first filter in the list of filters, or `null` (`undefined` in the reference) when there is none.
   AudioNode? getFilter() {
     final filters = getFilters();
-    return filters.isEmpty ? null : filters[0];
+    if (filters.isEmpty) {
+      return null;
+    }
+
+    return filters[0];
   }
 
   /// Applies a single filter node to the audio; `null` removes the filters.

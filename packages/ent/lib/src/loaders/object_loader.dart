@@ -702,7 +702,11 @@ class ObjectLoader extends Loader<Object3D> {
         }
 
         // the reference keeps `undefined` entries for missing materials
-        return array.contains(null) ? array : array.cast<Material>().toList();
+        if (array.contains(null)) {
+          return array;
+        }
+
+        return array.cast<Material>().toList();
       }
 
       if (materials[name] == null) {

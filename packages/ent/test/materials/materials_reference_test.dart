@@ -37,7 +37,11 @@ Object? _decode(Object? value) {
   }
 
   if (value is! Map<String, Object?>) {
-    return value is int ? value.toDouble() : value;
+    if (value is int) {
+      return value.toDouble();
+    }
+
+    return value;
   }
 
   if (value['\$color'] != null) {

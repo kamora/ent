@@ -9,7 +9,11 @@ final _edgesTriangle = Triangle();
 /// share one key; every other value keeps a key of its own.
 String _edgesKey(double value) {
   final rounded = _jsRound(value);
-  return rounded == 0 ? '0' : rounded.toString();
+  if (rounded == 0) {
+    return '0';
+  }
+
+  return rounded.toString();
 }
 
 /// Can be used as a helper object to view the edges of a geometry.

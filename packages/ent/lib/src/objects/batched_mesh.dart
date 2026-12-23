@@ -1401,9 +1401,11 @@ class BatchedMesh extends Mesh {
     }
 
     bool intersectsSphere(Sphere sphere) {
-      return camera is ArrayCamera
-          ? _batchedMeshFrustumArray.intersectsSphere(sphere)
-          : _batchedMeshFrustum.intersectsSphere(sphere);
+      if (camera is ArrayCamera) {
+        return _batchedMeshFrustumArray.intersectsSphere(sphere);
+      }
+
+      return _batchedMeshFrustum.intersectsSphere(sphere);
     }
 
     var multiDrawCount = 0;

@@ -202,7 +202,11 @@ int _typedArrayClamp(double value) {
     return floor.toInt() + 1;
   }
 
-  return floor.toInt().isEven ? floor.toInt() : floor.toInt() + 1;
+  if (floor.toInt().isEven) {
+    return floor.toInt();
+  }
+
+  return floor.toInt() + 1;
 }
 
 /// A typed list of the given kind built from a number (its length) or from a list of values, as
@@ -679,14 +683,22 @@ class BufferAttribute extends EventDispatcher implements BufferAttributeLike {
   double _denormalize(double value) {
     final scale = _normalizationScale;
 
-    return scale != null ? math.max(value / scale, -1.0) : MathUtils.denormalize(value, array);
+    if (scale != null) {
+      return math.max(value / scale, -1.0);
+    }
+
+    return MathUtils.denormalize(value, array);
   }
 
   /// Normalizes the value using cached normalization factor.
   double _normalize(double value) {
     final scale = _normalizationScale;
 
-    return scale != null ? _jsRound(value * scale) : MathUtils.normalize(value, array);
+    if (scale != null) {
+      return _jsRound(value * scale);
+    }
+
+    return MathUtils.normalize(value, array);
   }
 }
 

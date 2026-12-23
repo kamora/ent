@@ -308,7 +308,11 @@ String _fileLoaderUtf8(Uint8List bytes) {
 /// `parseInt( value )`: the leading integer, or `null` for NaN.
 int? _fileLoaderParseInt(String value) {
   final match = _fileLoaderInt.firstMatch(value);
-  return match == null ? null : int.parse(match[1]!);
+  if (match == null) {
+    return null;
+  }
+
+  return int.parse(match[1]!);
 }
 
 /// Completes like [future], or fails with the signal's reason as soon as [signal] aborts.

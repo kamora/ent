@@ -41,7 +41,11 @@ class BoxHelper extends LineSegments {
 
   @override
   Object? operator [](String key) {
-    return key == 'object' ? object : super[key];
+    if (key == 'object') {
+      return object;
+    }
+
+    return super[key];
   }
 
   /// Updates the helper's geometry to match the dimensions of the object, including any children.

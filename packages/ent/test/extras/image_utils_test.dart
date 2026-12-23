@@ -26,7 +26,13 @@ class _FakePlatform implements ImagePlatform {
   }
 
   @override
-  ImageSize? getSize(Object image) => image is String ? (width: 5, height: 6, depth: 0) : null;
+  ImageSize? getSize(Object image) {
+    if (image is String) {
+      return (width: 5, height: 6, depth: 0);
+    }
+
+    return null;
+  }
 }
 
 void main() {

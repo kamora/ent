@@ -648,7 +648,11 @@ abstract class _GLTFPhysicalExtension extends GLTFLoaderPlugin {
   GLTFMaterialType? getMaterialType(int materialIndex) {
     final extension = _gltfGetMaterialExtension(parser, materialIndex, name);
 
-    return extension != null ? MeshPhysicalMaterial.new : null;
+    if (extension != null) {
+      return MeshPhysicalMaterial.new;
+    }
+
+    return null;
   }
 }
 
@@ -3500,9 +3504,11 @@ class GLTFParser extends GLTFLoaderPlugin {
       final size = t.getValueSize() ~/ 3;
       final values = t.values as List<double>;
 
-      return t is QuaternionKeyframeTrack
-          ? _GLTFCubicSplineQuaternionInterpolant(t.times, values, size, result as List<double>?)
-          : _GLTFCubicSplineInterpolant(t.times, values, size, result as List<double>?);
+      if (t is QuaternionKeyframeTrack) {
+        return _GLTFCubicSplineQuaternionInterpolant(t.times, values, size, result as List<double>?);
+      }
+
+      return _GLTFCubicSplineInterpolant(t.times, values, size, result as List<double>?);
     };
   }
 }
@@ -3686,9 +3692,11 @@ Future<BufferGeometry> _gltfAddMorphTargets(
 
   // A target without the attribute morphs to the base attribute itself.
   Future<Object?> pendingAccessor(Map<String, Object?> target, String gltfName, String name) {
-    return target[gltfName] != null
-        ? parser.getDependency('accessor', target[gltfName]! as int)
-        : Future.value(geometry.attributes[name]);
+    if (target[gltfName] != null) {
+      return parser.getDependency('accessor', target[gltfName]! as int);
+    }
+
+    return Future.value(geometry.attributes[name]);
   }
 
   for (var i = 0, il = targets.length; i < il; i++) {

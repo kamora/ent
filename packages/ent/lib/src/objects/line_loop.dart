@@ -13,7 +13,11 @@ class LineLoop extends Line {
 
   @override
   Object? operator [](String key) {
-    return key == 'isLineLoop' ? isLineLoop : super[key];
+    if (key == 'isLineLoop') {
+      return isLineLoop;
+    }
+
+    return super[key];
   }
 
   @override

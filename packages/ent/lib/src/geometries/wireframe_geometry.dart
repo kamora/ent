@@ -3,7 +3,11 @@ part of '../../ent.dart';
 /// The text of `${ value }` as far as equality goes: JavaScript prints -0 as "0", so both zeros share one key;
 /// every other value keeps a key of its own.
 String _wireframeKey(double value) {
-  return value == 0 ? '0' : value.toString();
+  if (value == 0) {
+    return '0';
+  }
+
+  return value.toString();
 }
 
 bool _wireframeIsUniqueEdge(Vector3 start, Vector3 end, Set<String> edges) {

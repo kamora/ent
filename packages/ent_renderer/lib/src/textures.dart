@@ -615,7 +615,11 @@ class GpuTextures {
 
     double value(int i) {
       final v = i < data.length ? data[i] : 0;
-      return type == HalfFloatType ? DataUtils.fromHalfFloat(v.toInt()) : v.toDouble();
+      if (type == HalfFloatType) {
+        return DataUtils.fromHalfFloat(v.toInt());
+      }
+
+      return v.toDouble();
     }
 
     for (var y = 0; y < height; y++) {
@@ -634,9 +638,11 @@ class GpuTextures {
       }
     }
 
-    return bytes
-        ? _Texels(width, height, bytes: out as Uint8List)
-        : _Texels(width, height, floats: out as Float32List, half: type == HalfFloatType || halves(texture));
+    if (bytes) {
+      return _Texels(width, height, bytes: out as Uint8List);
+    }
+
+    return _Texels(width, height, floats: out as Float32List, half: type == HalfFloatType || halves(texture));
   }
 
   static void _flip(_Texels texels) {
