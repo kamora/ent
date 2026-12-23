@@ -93,10 +93,10 @@ packages:
     dependency: "direct dev"
     description:
       name: ent_shaders
-      sha256: "587d9b43d8df4f8020c527fedd91bff5e16ab6f49aa1bbf9b14fc942b6858593"
+      sha256: "23b983ca008be29392da20eff396954ed3ab296e9664b7da4abc64ab78309f5d"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0-dev.4"
+    version: "0.1.0"
   fake_async:
     dependency: transitive
     description:
