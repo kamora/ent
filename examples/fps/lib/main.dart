@@ -1,7 +1,8 @@
-// A first-person walk through an industrial yard laid out from the PSX Industrial Environment Asset Pack (godgoldfear,
-// CC BY 4.0): a click captures the mouse to look around, W, A, S, D or the arrows walk, Shift runs, Space jumps, and
-// Escape gives the mouse back. Warehouses, walls, containers and crates stop the walker; it climbs onto what it can
-// jump onto. Under an overcast sky, in a haze, with the sun's shadows.
+// A first-person walk through an industrial yard laid out from the PSX Industrial Environment Asset Pack, pistol in hand
+// (the assets and their licences are in the README): a click captures the mouse to look around, W, A, S, D or the
+// arrows walk, Shift runs, Space jumps, a click fires, and Escape gives the mouse back. Warehouses, walls, containers
+// and crates stop the walker; it climbs onto what it can jump onto. A shot kicks, flashes and throws out a shell, and
+// marks what it hits with a puff of dust. Under an overcast sky, in a haze, with the sun's shadows.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -15,6 +16,8 @@ import 'package:flutter/widgets.dart' hide Color, Texture;
 import 'collision.dart';
 import 'mouse.dart';
 import 'player.dart';
+import 'shots.dart';
+import 'weapon.dart';
 import 'yard.dart';
 
 Future<void> main() async {
@@ -24,7 +27,7 @@ Future<void> main() async {
 
 /// The scene and its per-frame loop, without widgets, so a test can drive it directly.
 class Level {
-  Level(this.renderer, Object3D kit) : yard = Yard(kit) {
+  Level(this.renderer, Object3D kit, GLTF arms, Object3D pistol) : yard = Yard(kit) {
     renderer
       ..shadowMap.enabled = true
       ..shadowMap.type = PCFShadowMap;
@@ -48,25 +51,40 @@ class Level {
       ..add(HemisphereLight(0xc8d0d8, 0x4a4438, 1.4))
       ..add(sun)
       ..add(sun.target)
-      ..add(yard);
+      ..add(yard)
+      ..add(impacts)
+      ..add(camera);
     collision = Collision(yard);
     player = Player(collision, camera)..place(Vector3(0, 0, 30), 0);
+    weapon = Weapon(camera, arms.scene!, arms.animations, pistol, scene);
+    sounds = Sounds.create(camera);
 
     game
       ..input.bind('jump', ['Space'])
       ..input.bind('run', ['ShiftLeft', 'ShiftRight'])
       ..input.bind('letGo', ['Escape'])
+      ..input.bind('fire', ['Pointer'])
       ..input.bindAxis('forward', negative: ['KeyS', 'ArrowDown'], positive: ['KeyW', 'ArrowUp'])
       ..input.bindAxis('side', negative: ['KeyA', 'ArrowLeft'], positive: ['KeyD', 'ArrowRight'])
       ..everyFrame(frame);
   }
 
-  /// Reads the pack from the app's assets and lays the yard out from it.
+  /// Reads the yard's pack, the arms and the pistol from the app's assets, and lays the yard out.
   static Future<Level> load(GpuRenderer renderer) async {
     FlutterPlatform.install();
-    final data = await rootBundle.load('assets/Industrial_exterior_v2.glb');
-    final bytes = Uint8List.fromList(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
-    return Level(renderer, (await GLTFLoader().parseAsync(bytes.buffer, 'assets/')).scene!);
+
+    Future<GLTF> read(String name) async {
+      final data = await rootBundle.load('assets/$name');
+      final bytes = Uint8List.fromList(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+      return GLTFLoader().parseAsync(bytes.buffer, 'assets/');
+    }
+
+    return Level(
+      renderer,
+      (await read('Industrial_exterior_v2.glb')).scene!,
+      await read('arms.glb'),
+      (await read('pistol.glb')).scene!,
+    );
   }
 
   /// The overcast sky's colors overhead and at the horizon; the haze takes the horizon's, so the asphalt fades into it.
@@ -88,6 +106,15 @@ class Level {
   late final Collision collision;
 
   late final Player player;
+
+  late final Weapon weapon;
+
+  final Impacts impacts = Impacts();
+
+  /// The shots' sounds, or `null` without an output device.
+  late final Sounds? sounds;
+
+  final Raycaster raycaster = Raycaster();
 
   /// Whether the player's keys walk it: only while the mouse is captured, as in a game.
   bool playing = false;
@@ -116,7 +143,37 @@ class Level {
       ..needsUpdate = true;
   }
 
-  /// One frame of [delta] seconds: the player walks where the keys point it.
+  /// Fires a shot straight ahead, where the crosshair is: the pistol kicks the view up a little, and what the shot
+  /// hits is marked. Returns where it hit, if it hit anything within 200 metres.
+  Vector3? shoot() {
+    weapon.shoot();
+    sounds?.fire(game);
+    camera.updateMatrixWorld(true);
+    raycaster
+      ..far = 200
+      ..setFromCamera(Vector2(0, 0), camera);
+    final hits = raycaster.intersectObject(yard);
+    player.look(0, -14);
+
+    if (hits.isEmpty) {
+      return null;
+    }
+
+    final hit = hits.first;
+    final normal = (hit.face?.normal.clone() ?? Vector3(0, 1, 0))..transformDirection(hit.object.matrixWorld);
+
+    // Faces are drawn from both sides: the mark goes on the side the shot came from.
+    if (normal.dot(raycaster.ray.direction) > 0) {
+      normal.negate();
+    }
+
+    impacts.hit(hit.point, normal);
+    sounds?.strike(game, scene, hit.point);
+    return hit.point;
+  }
+
+  /// One frame of [delta] seconds: the player walks where the keys point it and fires on a click; the arms, shots'
+  /// shells and dust move on.
   void frame(double delta) {
     final input = game.input;
 
@@ -126,16 +183,25 @@ class Level {
 
     if (!playing) {
       player.step(delta, 0, 0);
-      return;
     }
 
-    player.step(
-      delta,
-      input.axis('forward'),
-      input.axis('side'),
-      jump: input.isDown('jump'),
-      running: input.isDown('run'),
-    );
+    if (playing) {
+      player.step(
+        delta,
+        input.axis('forward'),
+        input.axis('side'),
+        jump: input.isDown('jump'),
+        running: input.isDown('run'),
+      );
+    }
+
+    // The click that captures the mouse does not fire: only one made while playing.
+    if (playing && input.wasPressed('fire')) {
+      shoot();
+    }
+
+    weapon.update(delta);
+    impacts.update(delta);
   }
 
   void dispose() {
@@ -182,29 +248,32 @@ class _AppState extends State<App> {
       textDirection: TextDirection.ltr,
       child: KeyboardInput(
         input: level.game.input,
-        child: GestureDetector(
-          onTapDown: (_) => mouse.capture(),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: EntView(
-                  renderer: level.renderer,
-                  scene: level.scene,
-                  camera: level.camera,
-                  onFrame: level.game.frame,
+        child: PointerInput(
+          input: level.game.input,
+          child: GestureDetector(
+            onTapDown: (_) => mouse.capture(),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: EntView(
+                    renderer: level.renderer,
+                    scene: level.scene,
+                    camera: level.camera,
+                    onFrame: level.game.frame,
+                  ),
                 ),
-              ),
-              ValueListenableBuilder<bool>(
-                valueListenable: mouse.captured,
-                builder: (context, captured, _) {
-                  if (captured) {
-                    return const Center(child: _Crosshair());
-                  }
+                ValueListenableBuilder<bool>(
+                  valueListenable: mouse.captured,
+                  builder: (context, captured, _) {
+                    if (captured) {
+                      return const Center(child: _Crosshair());
+                    }
 
-                  return const Center(child: _Hint());
-                },
-              ),
-            ],
+                    return const Center(child: _Hint());
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),

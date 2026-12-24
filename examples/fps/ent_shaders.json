@@ -3,7 +3,10 @@
 		"macos": "ent_flutter"
 	},
 	"variants": [
+		"basic",
+		"basic map polygon_offset",
 		"depth map",
-		"physical map"
+		"physical map",
+		"physical map metalness_map normal_map roughness_map"
 	]
 }
