@@ -112,7 +112,7 @@ runApp(
 </div>
 <div class="card">
 <h2>AI Friendly</h2>
-<p>Ent's MCP server answers your assistant from the docs of the Ent version your app uses. It reads only the docs; your code never reaches it.</p>
+<p>The MCP server keeps your assistant in touch with the version your app uses. It reads only the docs.</p>
 <pre><code class="language-sh">claude mcp add --transport http ent \
   https://ent-engine.org/mcp \
   --header "Authorization: Bearer YOUR_KEY"</code></pre>
