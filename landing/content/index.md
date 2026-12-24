@@ -111,7 +111,7 @@ runApp(
 <p class="note">Flutter GPU is still a preview feature of Flutter. Windows, Linux and web are not supported yet. See the <a href="/flutter-gpu">Flutter GPU</a> and <a href="/opengl">OpenGL ES</a> guides.</p>
 </div>
 <div class="card">
-<h2>Docs your AI can read</h2>
+<h2>AI Friendly</h2>
 <p>Ent's MCP server answers your assistant from the docs of the Ent version your app uses. It reads only the docs; your code never reaches it.</p>
 <pre><code class="language-sh">claude mcp add --transport http ent \
   https://ent-engine.org/mcp \
