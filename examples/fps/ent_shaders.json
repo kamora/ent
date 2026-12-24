@@ -1,0 +1,9 @@
+{
+	"renderers": {
+		"macos": "ent_flutter"
+	},
+	"variants": [
+		"depth map",
+		"physical map"
+	]
+}

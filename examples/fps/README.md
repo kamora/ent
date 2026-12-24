@@ -1,0 +1,33 @@
+# fps
+
+A first-person walk through an industrial yard. A click captures the mouse to look around; W, A, S, D or the arrows
+walk, Shift runs, Space jumps, and Escape gives the mouse back. Warehouses, a concrete wall, a fence, containers, tanks,
+a pipe rack and crates stand around and between, under an overcast sky, in a haze, with the sun's shadows.
+
+- `lib/yard.dart` lays the yard out from the pieces of the asset pack below.
+- `lib/collision.dart` keeps the yard's triangles in columns and finds where a capsule overlaps them.
+- `lib/player.dart` is the walker: a capsule that runs, jumps and falls, pushed out of what it meets, with the camera
+  at its eyes.
+- `lib/mouse.dart` and `macos/Runner/MainFlutterWindow.swift` capture the mouse: the cursor hides and holds still, and
+  each move's raw distance turns the view.
+
+It runs on macOS, drawn by `ent_flutter`'s `FlutterGpuRenderer`. Flutter GPU must be enabled: `macos/Runner/Info.plist`
+already sets `FLTEnableFlutterGPU` and `FLTEnableImpeller` to `true` (see `packages/ent_flutter/README.md`).
+
+```sh
+flutter run -d macos
+```
+
+On a fresh checkout or after `flutter clean`, build the app once (`flutter build macos --debug`, or any `flutter run`)
+before the device test: it looks for the shader bundle before the build hook has made it.
+
+```sh
+flutter test integration_test/yard_test.dart -d macos
+```
+
+## Credits
+
+The yard's models and textures, `assets/Industrial_exterior_v2.glb`, are the
+[PSX Industrial Environment Asset Pack](https://godgoldfear.itch.io/psx-industrial-environment-asset-pack) by
+godgoldfear, under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+The file is unchanged; the app lays its pieces out into a yard and draws its materials as non-metallic.
