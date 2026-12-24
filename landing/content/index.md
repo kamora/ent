@@ -13,7 +13,7 @@ layout: home
 <a class="button primary" href="/quickstart">Get started <span class="tag">0.1.0</span></a>
 <a class="button" href="https://github.com/kamora/ent">View on GitHub</a>
 </div>
-<p class="meta">macOS, iOS and Android · <code>flutter pub add ent_flutter</code></p>
+<p class="meta">macOS, iOS and Android</p>
 </div>
 <span class="credit">The voxels example, running on Ent</span>
 </div>
