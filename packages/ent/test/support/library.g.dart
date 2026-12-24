@@ -3555,6 +3555,7 @@ final Map<String, Map<String, void Function(Object, Object?)>> setters = {
   'InstancedMesh': {
     'instanceMatrix': (o, v) => (o as InstancedMesh).instanceMatrix = v as InstancedBufferAttribute,
     'instanceColor': (o, v) => (o as InstancedMesh).instanceColor = v as InstancedBufferAttribute?,
+    'instanceUv': (o, v) => (o as InstancedMesh).instanceUv = v as InstancedBufferAttribute?,
     'morphTexture': (o, v) => (o as InstancedMesh).morphTexture = v as DataTexture?,
     'boundingBox': (o, v) => (o as InstancedMesh).boundingBox = v as Box3?,
     'boundingSphere': (o, v) => (o as InstancedMesh).boundingSphere = v as Sphere?,

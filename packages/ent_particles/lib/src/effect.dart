@@ -115,6 +115,7 @@ class ParticleEffect extends Group {
             material: _material(j['material']! as Map<String, Object?>, textures),
             geometry: _geometry(j['mesh'] as String?, meshes),
             renderMode: mode,
+            alignment: Alignment.values.firstWhere((a) => a.name == j['alignment'], orElse: () => Alignment.view),
             maxParticles: (j['maxParticles'] as num? ?? 1000).toInt(),
             duration: _double(j['duration'], 5),
             looping: j['looping'] as bool? ?? true,
@@ -229,8 +230,13 @@ class ParticleEffect extends Group {
     }
 
     final c = (j['color'] as List? ?? const [1, 1, 1, 1]).map(_n).toList();
+    final gradient = j['vGradient'] as Map<String, Object?>?;
+    final (light, alpha, intensity) = gradient == null ? (null, null, 1.0) : _loot(gradient);
     return MeshBasicMaterial({
       'map': ?map,
+      'lightMap': ?light,
+      'lightMapIntensity': intensity,
+      'alphaMap': ?alpha,
       'color': Color(c[0], c[1], c[2]),
       'opacity': c[3],
       'transparent': true,
@@ -238,6 +244,67 @@ class ParticleEffect extends Group {
       'side': DoubleSide,
       'blending': j['blending'] == 'additive' ? AdditiveBlending : NormalBlending,
     });
+  }
+
+  /// A material's vGradient, SandalStudio's Loot shader as a basic material reads it: a color blended [from] [to]
+  /// by contrast times v, times a mask of v, `saturate(((1 - v) power) ^ internal * (v power) ^ external * scale)`,
+  /// as a light map (its peak in the intensity, which a basic material divides by pi) and an alpha map.
+  static (DataTexture, DataTexture, double) _loot(Map<String, Object?> j) {
+    const rows = 64;
+    final from = (j['from']! as List).map(_n).toList();
+    final to = (j['to']! as List).map(_n).toList();
+    final contrast = _double(j['contrast'], 1);
+    final power = _double(j['power'], 1);
+    final internal = _double(j['internal'], 1);
+    final external = _double(j['external'], 1);
+    final scale = _double(j['scale'], 1);
+    final colors = Float64List(rows * 4);
+    for (var i = 0; i < rows; i++) {
+      final v = i / (rows - 1);
+      final k = contrast * v;
+      final mask = (_pow((1 - v) * power, internal) * _pow(v * power, external) * scale).clamp(0.0, 1.0);
+      for (var c = 0; c < 4; c++) {
+        colors[i * 4 + c] = (from[c] + (to[c] - from[c]) * k) * mask;
+      }
+    }
+
+    var peak = 0.0;
+    for (var i = 0; i < rows; i++) {
+      for (var c = 0; c < 3; c++) {
+        peak = math.max(peak, colors[i * 4 + c]);
+      }
+    }
+
+    final light = Uint8List(rows * 4);
+    final alpha = Uint8List(rows * 4);
+    for (var i = 0; i < rows; i++) {
+      for (var c = 0; c < 3; c++) {
+        light[i * 4 + c] = peak > 0 ? (colors[i * 4 + c].clamp(0.0, peak) / peak * 255).round() : 0;
+      }
+
+      final a = (colors[i * 4 + 3].clamp(0.0, 1.0) * 255).round();
+      light[i * 4 + 3] = 255;
+      alpha
+        ..[i * 4] = a
+        ..[i * 4 + 1] = a
+        ..[i * 4 + 2] = a
+        ..[i * 4 + 3] = 255;
+    }
+
+    DataTexture texture(Uint8List data) => DataTexture(data, 1, rows)
+      ..magFilter = LinearFilter
+      ..minFilter = LinearFilter
+      ..needsUpdate = true;
+    return (texture(light), texture(alpha), peak * math.pi);
+  }
+
+  // Unity's pow, as the shader computes it: 0 to a power of 0 or less is 1 or infinity, which saturate then caps.
+  static double _pow(double base, double exponent) {
+    if (base <= 0) {
+      return exponent <= 0 ? double.infinity : 0;
+    }
+
+    return math.pow(base, exponent).toDouble();
   }
 
   static EmitterShape _shape(Map<String, Object?> j) {
