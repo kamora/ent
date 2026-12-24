@@ -104,6 +104,14 @@ struct ent_node {
 
 	/* A source: its buffer, loop, schedule (in seconds) and playhead (in buffer frames). */
 	ent_buffer *buffer;
+
+	/*
+	 * A streaming source, instead of a buffer: an encoded file, its decoder (at the context's rate) and room for one
+	 * quantum of its interleaved frames, all allocated when the stream is set, so rendering allocates nothing.
+	 */
+	ma_decoder *stream;
+	void *streamData;
+	float *streamFrames;
 	int loop;
 	double loopStart;
 	double loopEnd;
@@ -772,6 +780,14 @@ static void ent_node_free(ent_node *node) {
 		ent_buffer_release(node->buffer);
 	}
 
+	if (node->stream != NULL) {
+		ma_decoder_uninit(node->stream);
+		ma_free(node->stream, NULL);
+	}
+
+	ma_free(node->streamData, NULL);
+	ma_free(node->streamFrames, NULL);
+
 	for (int p = 0; p < 9; p++) {
 		ma_free(node->params[p].events, NULL);
 	}
@@ -1177,6 +1193,51 @@ ENT_EXPORT void ent_source_buffer(ent_node *node, ent_buffer *buffer) {
 	ma_mutex_unlock(&node->context->lock);
 }
 
+/*
+ * Makes a source stream `size` bytes of an encoded WAV, FLAC or MP3 file, which it copies, instead of playing a
+ * buffer: it decodes the file a quantum at a time as it plays, converted to the context's rate, in the file's
+ * channels. A stream plays from its start or from the start's offset, loops whole, and ignores the playback rate and
+ * detune. Returns 0 on success, otherwise miniaudio's error code.
+ */
+ENT_EXPORT int ent_source_stream(ent_node *node, const void *data, size_t size) {
+	ent_context *context = node->context;
+	void *copy = ma_malloc(size, NULL);
+	ma_decoder *decoder = ma_malloc(sizeof(ma_decoder), NULL);
+
+	if (copy == NULL || decoder == NULL) {
+		ma_free(copy, NULL);
+		ma_free(decoder, NULL);
+		return MA_OUT_OF_MEMORY;
+	}
+
+	memcpy(copy, data, size);
+	ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 0, context->rate);
+	ma_result result = ma_decoder_init_memory(copy, size, &config, decoder);
+
+	if (result != MA_SUCCESS) {
+		ma_free(copy, NULL);
+		ma_free(decoder, NULL);
+		return result;
+	}
+
+	float *frames = ma_malloc(ENT_QUANTUM * decoder->outputChannels * sizeof(float), NULL);
+
+	if (frames == NULL) {
+		ma_decoder_uninit(decoder);
+		ma_free(copy, NULL);
+		ma_free(decoder, NULL);
+		return MA_OUT_OF_MEMORY;
+	}
+
+	ma_mutex_lock(&context->lock);
+	node->stream = decoder;
+	node->streamData = copy;
+	node->streamFrames = frames;
+	node->channels = decoder->outputChannels < ENT_CHANNELS ? decoder->outputChannels : ENT_CHANNELS;
+	ma_mutex_unlock(&context->lock);
+	return 0;
+}
+
 ENT_EXPORT void ent_source_loop(ent_node *node, int32_t loop, double start, double end) {
 	ma_mutex_lock(&node->context->lock);
 	node->loop = loop;
@@ -1242,6 +1303,85 @@ static void ent_source_finish(ent_node *node) {
 	node->state = ENT_FINISHED;
 }
 
+/*
+ * Renders one quantum of a streaming source, which has started: its frames from the decoder, from the start's frame
+ * to the stop's, back to the file's start when it loops, and its end when the file ends otherwise.
+ */
+static void ent_stream_render(ent_node *node, uint64_t quantum) {
+	ent_context *context = node->context;
+	ma_decoder *decoder = node->stream;
+	uint32_t channels = node->channels;
+	uint32_t width = decoder->outputChannels;
+	double first = (double)(quantum * ENT_QUANTUM);
+	double startFrame = ceil(ent_frame(node->start, context->rate));
+	double stopFrame = isinf(node->stop) ? INFINITY : ceil(ent_frame(node->stop, context->rate));
+
+	if (stopFrame <= first) {
+		ent_source_finish(node);
+		return;
+	}
+
+	if (startFrame >= first + ENT_QUANTUM) {
+		return;
+	}
+
+	if (node->state == ENT_SCHEDULED) {
+		node->state = ENT_PLAYING;
+		ma_decoder_seek_to_pcm_frame(decoder, (ma_uint64)ent_frame(node->offset, context->rate));
+	}
+
+	node->silent = 0;
+	uint32_t from = startFrame > first ? (uint32_t)(startFrame - first) : 0;
+	uint32_t to = ENT_QUANTUM;
+
+	if (stopFrame < first + ENT_QUANTUM) {
+		to = (uint32_t)(stopFrame - first);
+	}
+
+	double limit = isinf(node->duration) ? INFINITY : node->duration * context->rate;
+
+	if (node->played + (to - from) > limit) {
+		to = from + (uint32_t)fmax(0, limit - node->played);
+	}
+
+	uint32_t i = from;
+	int rewound = 0;
+
+	while (i < to) {
+		ma_uint64 read = 0;
+		ma_result result = ma_decoder_read_pcm_frames(decoder, node->streamFrames, to - i, &read);
+
+		for (ma_uint64 f = 0; f < read; f++) {
+			for (uint32_t c = 0; c < channels; c++) {
+				node->output[c][i + f] = node->streamFrames[f * width + c];
+			}
+		}
+
+		i += (uint32_t)read;
+		node->played += (double)read;
+
+		if (i >= to) {
+			break;
+		}
+
+		/*
+		 * The file ended (or failed) within the quantum: a loop goes on from its start, anything else ends, and so
+		 * does a loop with nothing to read even from its start.
+		 */
+		if (!node->loop || (result != MA_AT_END && result != MA_SUCCESS) || (read == 0 && rewound)) {
+			ent_source_finish(node);
+			return;
+		}
+
+		ma_decoder_seek_to_pcm_frame(decoder, 0);
+		rewound = 1;
+	}
+
+	if (to < ENT_QUANTUM) {
+		ent_source_finish(node);
+	}
+}
+
 /* Renders one quantum of a source. */
 static void ent_source_render(ent_node *node, uint64_t quantum) {
 	ent_context *context = node->context;
@@ -1256,6 +1396,11 @@ static void ent_source_render(ent_node *node, uint64_t quantum) {
 	node->silent = 1;
 
 	if (node->state == ENT_UNSCHEDULED || node->state == ENT_FINISHED) {
+		return;
+	}
+
+	if (node->stream != NULL) {
+		ent_stream_render(node, quantum);
 		return;
 	}
 

@@ -1,3 +1,10 @@
+## 0.1.1
+
+- `NativeAudioContext.createStreamSource(data)`: a source that streams an encoded WAV, FLAC or MP3 file, decoding it
+  a quantum at a time as it plays, at the context's rate, so music holds its file in memory rather than its decoded
+  samples. It starts, stops, loops and ends as a buffer source does, has no buffer, and ignores the playback rate,
+  detune and loop points. An Ent extension to Web Audio, whose media element source would do this.
+
 ## 0.1.0
 
 - The first stable version, on `ent` 0.1.0. Within 0.1 its API only grows; a change that breaks it comes with 0.2.0.

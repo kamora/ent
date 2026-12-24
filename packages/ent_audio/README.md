@@ -41,10 +41,13 @@ void main() {
 `decodeAudioData()` give Web Audio `AudioBuffer`s; `AudioLoader` decodes WAV, FLAC and MP3 through the context, at
 its rate. The context's `create…()` calls return `ent`'s Web Audio interfaces (`GainNode`, `PannerNode`, …).
 
+`createStreamSource(bytes)` streams a long file instead, such as music, decoding it as it plays: a sound plays it
+through `setNodeSource`, and the source's own `start`, `stop`, `loop` and `onended` control it.
+
 ## Platforms
 
-macOS, iOS and Android, as the renderers. Verified on macOS (an M1's output device); iOS and Android builds compile,
-not yet run on a device.
+macOS, iOS and Android, as the renderers. Verified on macOS (an M1's output device). On iOS it runs in a game on an
+iPhone 11, which has not yet been listened to; Android builds compile, not yet run on a device.
 
 ## Limits
 
