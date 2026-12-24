@@ -105,7 +105,7 @@ func (a *Accounts) start(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	verifier, err := secret("")
+	verifier, err := pkceVerifier()
 	if err != nil {
 		a.render(w, http.StatusInternalServerError, view{Problem: "Something went wrong on the server."}, err)
 		return

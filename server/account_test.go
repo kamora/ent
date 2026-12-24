@@ -17,6 +17,9 @@ import (
 	"time"
 )
 
+// verifierForm is RFC 7636's rule for a PKCE code verifier, which GitHub enforces.
+var verifierForm = regexp.MustCompile(`^[A-Za-z0-9._~-]{43,128}$`)
+
 // A stand-in for GitHub: it checks the code exchange as GitHub would, PKCE included, and knows one account.
 type fakeGitHub struct {
 	server    *httptest.Server
@@ -45,6 +48,9 @@ func newFakeGitHub(t *testing.T) *fakeGitHub {
 			answer = map[string]string{"error": "incorrect_client_credentials"}
 		case r.Form.Get("code") != "good":
 			answer = map[string]string{"error": "bad_verification_code"}
+		case !verifierForm.MatchString(r.Form.Get("code_verifier")):
+			w.WriteHeader(http.StatusBadRequest)
+			answer = map[string]string{"error": "invalid_grant", "error_description": "Per RFC 7636, PKCE code_verifiers must be between 43 and 128 characters long"}
 		case r.Form.Get("redirect_uri") != g.callback:
 			answer = map[string]string{"error": "redirect_uri_mismatch"}
 		case base64.RawURLEncoding.EncodeToString(verifier[:]) != g.challenge:

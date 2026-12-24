@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -51,6 +52,17 @@ func (g *GitHub) AuthorizeURL(state, verifier string) string {
 		"code_challenge_method": {"S256"},
 		"allow_signup":          {"true"},
 	}.Encode()
+}
+
+// pkceVerifier is a new PKCE code verifier: RFC 7636 asks for 43 to 128 characters of [A-Za-z0-9-._~]; 48 random
+// bytes in URL-safe base64 give 64.
+func pkceVerifier() (string, error) {
+	random := make([]byte, 48)
+	if _, err := rand.Read(random); err != nil {
+		return "", err
+	}
+
+	return base64.RawURLEncoding.EncodeToString(random), nil
 }
 
 // Account is a GitHub account, as its public profile names it.
