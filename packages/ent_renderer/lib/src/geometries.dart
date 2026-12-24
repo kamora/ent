@@ -71,6 +71,7 @@ class GpuGeometries {
   final Map<(int, bool), (int, gpu.DeviceBuffer)> _defaults = {};
 
   final Map<int, (int, gpu.DeviceBuffer)> _ones = {};
+  (int, gpu.DeviceBuffer)? _frames;
 
   final Expando<GpuBuffer> _instances = Expando();
 
@@ -170,6 +171,30 @@ class GpuGeometries {
     return buffer;
   }
 
+  /// A stream of [count] uv frames that leave the uvs as they are, (0, 0, 1, 1): an InstancedMesh's `instanceUv` when
+  /// it has none, shared by all draws.
+  gpu.DeviceBuffer frames(int count) {
+    final cached = _frames;
+
+    if (cached != null && cached.$1 >= count) {
+      return cached.$2;
+    }
+
+    final length = count < 1024 ? 1024 : count;
+    final floats = Float32List(length * 4);
+
+    for (var i = 0; i < length; i++) {
+      floats
+        ..[i * 4 + 2] = 1
+        ..[i * 4 + 3] = 1;
+    }
+
+    final buffer = _context.createDeviceBufferWithCopy(floats.buffer.asByteData());
+    _frames = (length, buffer);
+
+    return buffer;
+  }
+
   /// A stream of [count] elements of [size] ones (white for a color slot), shared by all draws.
   gpu.DeviceBuffer ones(int size, int count) {
     final cached = _ones[size];
@@ -197,12 +222,14 @@ class GpuGeometries {
     }
 
     // A Float32List (as InstancedMesh's matrices and colors are) is copied to the GPU as it is; another list is
-    // converted first.
-    var floats = attribute.array;
-
-    if (floats is! Float32List) {
-      floats = Float32List.fromList([for (final v in floats) v.toDouble()]);
-    }
+    // converted first, and a three-component color gets alpha 1, as the instanced programs read four.
+    final floats = switch (attribute.array) {
+      _ when attribute.itemSize == 3 => Float32List.fromList([
+        for (var i = 0; i < attribute.count; i++) ...[attribute.getX(i), attribute.getY(i), attribute.getZ(i), 1.0],
+      ]),
+      final Float32List array => array,
+      final array => Float32List.fromList([for (final v in array) v.toDouble()]),
+    };
 
     return _instances[attribute] = GpuBuffer(
       attribute.version,
@@ -326,5 +353,6 @@ class GpuGeometries {
     _entries.clear();
     _defaults.clear();
     _ones.clear();
+    _frames = null;
   }
 }

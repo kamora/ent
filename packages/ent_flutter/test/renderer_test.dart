@@ -1185,6 +1185,52 @@ void main() {
     expect(renderer.info.render.calls, 0, reason: 'no instances, no draw call, as in the reference');
   });
 
+  test('an InstancedMesh with four-component instance colors gives each instance an alpha', () async {
+    final mesh = InstancedMesh(triangle(), MeshBasicMaterial({'color': 0xffffff, 'transparent': true}), 3)
+      ..instanceColor = InstancedBufferAttribute(Float32List.fromList([1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0.5]), 4);
+
+    for (final (i, x) in [(0, -0.5), (1, 0.5), (2, 0.0)]) {
+      mesh.setMatrixAt(i, Matrix4().makeTranslation(x, i == 2 ? -0.6 : 0.4, 0));
+    }
+
+    // setColorAt keeps an instance's alpha.
+    mesh.setColorAt(0, Color(0xffffff));
+    final f = await frame(renderer, Scene()..add(mesh), ortho());
+    expect(f.pixel(16, 20), rgb(0xff, 0xff, 0xff), reason: 'instance 0, alpha 1');
+    expect(f.pixel(48, 20), rgb(0x33, 0x66, 0x99), reason: 'instance 1, alpha 0');
+    final half = f.pixel(32, 52);
+    expect(half, isNot(rgb(0xff, 0xff, 0xff)), reason: 'instance 2, alpha 0.5');
+    expect(half, isNot(rgb(0x33, 0x66, 0x99)), reason: 'instance 2, alpha 0.5');
+    expect(mesh.getColorAt(2, Color()).getHex(), 0xffffff);
+  });
+
+  test('an InstancedMesh with instanceUv reads each instance its own frame of the map', () async {
+    // A 2 × 1 map: red on the left, green on the right, read with nearest filtering.
+    final map = DataTexture(Uint8List.fromList([255, 0, 0, 255, 0, 255, 0, 255]), 2, 1)
+      ..magFilter = NearestFilter
+      ..minFilter = NearestFilter
+      ..needsUpdate = true;
+    final mesh = InstancedMesh(PlaneGeometry(0.8, 0.8), MeshBasicMaterial({'map': map}), 3)
+      ..instanceUv = InstancedBufferAttribute(Float32List.fromList([0, 0, 0.5, 1, 0.5, 0, 0.5, 1, 0, 0, 1, 1]), 4);
+
+    for (final (i, x) in [(0, -0.5), (1, 0.5), (2, 0.0)]) {
+      mesh.setMatrixAt(i, Matrix4().makeTranslation(x, i == 2 ? -0.5 : 0.5, 0));
+    }
+
+    final f = await frame(renderer, Scene()..add(mesh), ortho());
+    // Each probe sits where the whole map would show the other color.
+    expect(f.pixel(26, 16), rgb(0xff, 0x00, 0x00), reason: 'instance 0, the left frame, red across');
+    expect(f.pixel(38, 16), rgb(0x00, 0xff, 0x00), reason: 'instance 1, the right frame, green across');
+    expect(f.pixel(26, 48), rgb(0xff, 0x00, 0x00), reason: 'instance 2, the whole map: red on its left');
+    expect(f.pixel(38, 48), rgb(0x00, 0xff, 0x00), reason: 'instance 2, the whole map: green on its right');
+
+    // Without instanceUv, each instance reads the whole map.
+    mesh.instanceUv = null;
+    final whole = await frame(renderer, Scene()..add(mesh), ortho());
+    expect(whole.pixel(10, 16), rgb(0xff, 0x00, 0x00));
+    expect(whole.pixel(22, 16), rgb(0x00, 0xff, 0x00));
+  });
+
   test('render targets: clear color and depth, readRenderTargetPixels rows from the bottom, dispose', () async {
     final target = RenderTarget(64, 64);
     final near = Mesh(PlaneGeometry(1, 1), MeshBasicMaterial({'color': 0xff0000}));
