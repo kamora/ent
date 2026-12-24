@@ -23,6 +23,8 @@ dev_dependencies:
 flutter:
   assets:
     - assets/Industrial_exterior_v2.glb
+    - assets/arms.glb
+    - assets/pistol.glb
 
 # The shader variants the scene draws with.
 hooks:
