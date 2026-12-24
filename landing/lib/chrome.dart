@@ -40,7 +40,7 @@ class Bar extends StatelessComponent {
   Component build(BuildContext context) {
     return div(classes: 'bar', [
       div(classes: 'wrap', [
-        a(classes: 'brand', href: '/', [img(src: '/logo.svg', alt: ''), .text('Ent Engine')]),
+        a(classes: 'brand', href: '/', [img(src: '/favicon.svg', alt: ''), .text('Ent Engine')]),
         nav([
           a(href: '/quickstart', [.text('Docs')]),
           a(href: '/#examples', [.text('Examples')]),
