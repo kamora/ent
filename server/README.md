@@ -49,10 +49,29 @@ needed or stored. `--database` or `ENT_DATABASE` names another database, in the 
 ```sql
 CREATE DATABASE ent;
 CREATE USER www@localhost IDENTIFIED VIA unix_socket;
-GRANT ALL ON ent.* TO www@localhost;
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, REFERENCES, ALTER, INDEX ON ent.* TO www@localhost;
 ```
 
-Behind nginx, `--allow` names the public host name; the server answers to no other.
+These are the rights the server needs and no more: it creates and extends its own tables (`rights_test.go` starts
+it with exactly them).
+
+Behind nginx, `--allow` names the public host name; the server answers to no other. nginx sends it `/mcp`, `/account`
+and `/auth/`.
+
+## Sign-in
+
+The account page (`/account`) signs people in with GitHub, so they get their keys themselves. It needs a GitHub OAuth
+app whose callback is `https://<the site>/auth/github/callback`, and its client in two environment variables, kept
+outside the repository (for systemd, in a root-only `EnvironmentFile`):
+
+```
+ENT_GITHUB_ID=<client ID>
+ENT_GITHUB_SECRET=<client secret>
+```
+
+Without them the page says sign-in is not set up, and the MCP server works as before. Sign-in asks GitHub for no
+scope, so it sees only the public profile; the database keeps the account's id and login, and sessions and keys as
+hashes only.
 
 ## Tests
 

@@ -30,12 +30,7 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	dsn := os.Getenv("ENT_TEST_DATABASE")
-	if dsn == "" {
-		t.Skip("ENT_TEST_DATABASE names no database to test the gate against")
-	}
-
-	store, err := OpenStore(dsn)
+	store, err := OpenStore(dsnOf(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,6 +54,17 @@ func newFixture(t *testing.T) *fixture {
 		}
 	})
 	return &fixture{t: t, store: store, url: web.URL + "/mcp"}
+}
+
+// dsnOf is the test database ENT_TEST_DATABASE names; the test is skipped without one.
+func dsnOf(t *testing.T) string {
+	t.Helper()
+	dsn := os.Getenv("ENT_TEST_DATABASE")
+	if dsn == "" {
+		t.Skip("ENT_TEST_DATABASE names no database to test against")
+	}
+
+	return dsn
 }
 
 func (f *fixture) key(name string, limit int) string {
