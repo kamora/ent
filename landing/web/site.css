@@ -553,6 +553,10 @@ body {
 	padding: 18px 20px;
 }
 
+.home .content .card .code-block + .actions {
+	margin-top: 22px;
+}
+
 .home .content .card table {
 	width: 100%;
 	border-collapse: collapse;
