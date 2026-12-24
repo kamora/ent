@@ -1,0 +1,21 @@
+name: ent_particles
+description: >-
+  Particle systems for Ent Engine, modelled on three.quarks and played as Unity's particle systems play: emitter
+  shapes, emission over time and in bursts, start values, behaviours over life, drawn as instanced billboards or meshes.
+version: 0.1.0-dev.1
+repository: https://github.com/kamora/ent/tree/master/packages/ent_particles
+issue_tracker: https://github.com/kamora/ent/issues
+topics:
+  - particles
+  - vfx
+  - game-engine
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  ent: ^0.1.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6

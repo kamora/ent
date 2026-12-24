@@ -45,14 +45,16 @@ const List<VertexSlot> skinSlots = [...meshSlots, VertexSlot('skinIndex', 4), Ve
 const List<VertexSlot> dashedSlots = [...meshSlots, VertexSlot('lineDistance', 1)];
 
 /// The vertex layout of the instanced mesh programs (`MeshInstanceVertex`): [meshSlots], then per instance the
-/// four columns of `instanceMatrix` (views of one 64-byte stream) and `instanceColor`.
+/// four columns of `instanceMatrix` (views of one 64-byte stream), `instanceColor`, with alpha (a three-component one
+/// is uploaded with alpha 1), and Ent's `instanceUv` (each instance's uv offset and scale).
 const List<VertexSlot> instanceSlots = [
   ...meshSlots,
   VertexSlot('instanceMatrix0', 4, instance: true, stride: 64),
   VertexSlot('instanceMatrix1', 4, instance: true, stride: 64),
   VertexSlot('instanceMatrix2', 4, instance: true, stride: 64),
   VertexSlot('instanceMatrix3', 4, instance: true, stride: 64),
-  VertexSlot('instanceColor', 3, instance: true),
+  VertexSlot('instanceColor', 4, instance: true),
+  VertexSlot('instanceUv', 4, instance: true),
 ];
 
 /// The most morph targets a mesh's influences reach the shaders for (`MAX_MORPH_TARGETS` in shaders/mesh.glsl).

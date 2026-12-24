@@ -40,6 +40,10 @@ class InstancedMesh extends Mesh {
   /// if you modify instanced data via [setColorAt].
   InstancedBufferAttribute? instanceColor;
 
+  /// Ent extension: each instance's uv offset (x, y) and scale (z, w), applied to the uvs before the maps'
+  /// transforms, as a texture sheet's frame. Without it, every instance reads the whole map.
+  InstancedBufferAttribute? instanceUv;
+
   /// Represents the morph target weights of all instances. You have to set its [Texture.needsUpdate] flag
   /// to true if you modify instanced data via [setMorphAt].
   DataTexture? morphTexture;
@@ -107,6 +111,7 @@ class InstancedMesh extends Mesh {
 
     morphTexture = source.morphTexture?.clone();
     instanceColor = source.instanceColor?.clone();
+    instanceUv = source.instanceUv?.clone();
 
     count = source.count;
 
@@ -128,7 +133,7 @@ class InstancedMesh extends Mesh {
     if (instanceColor == null) {
       return color.setRGB(1, 1, 1);
     } else {
-      return color.fromArray(instanceColor.array, index * 3);
+      return color.fromArray(instanceColor.array, index * instanceColor.itemSize);
     }
   }
 
@@ -209,13 +214,16 @@ class InstancedMesh extends Mesh {
 
   /// Sets the given color to the defined instance. Make sure you set the `needsUpdate` flag of
   /// [instanceColor] to `true` after updating all the colors.
+  ///
+  /// Ent extension: an [instanceColor] of item size 4 also gives each instance an alpha, which multiplies the
+  /// material's opacity as the color multiplies its color; this keeps an instance's alpha as it is.
   InstancedMesh setColorAt(int index, Color color) {
     instanceColor ??= InstancedBufferAttribute(
       Float32List(instanceMatrix.count * 3)..fillRange(0, instanceMatrix.count * 3, 1),
       3,
     );
 
-    color.toArray(instanceColor!.array as List<double>, index * 3);
+    color.toArray(instanceColor!.array as List<double>, index * instanceColor!.itemSize);
     return this;
   }
 
@@ -266,6 +274,7 @@ class InstancedMesh extends Mesh {
     instanceMatrix.dispose();
 
     instanceColor?.dispose();
+    instanceUv?.dispose();
 
     if (morphTexture != null) {
       morphTexture!.dispose();

@@ -2704,8 +2704,17 @@ class GpuRenderer implements EffectComposerRenderer {
     final attribute = switch (spec.name) {
       'color' => null,
       'instanceColor' => object.instanceColor,
+      'instanceUv' => object.instanceUv,
       _ => object.instanceMatrix,
     };
+
+    if (attribute == null && spec.name == 'instanceUv') {
+      pass.bindVertexBuffer(
+        gpu.BufferView(_geometries.frames(object.count), offsetInBytes: 0, lengthInBytes: object.count * spec.stride),
+        slot: slot,
+      );
+      return;
+    }
 
     if (attribute == null) {
       final count = spec.instance ? object.count : vertices;

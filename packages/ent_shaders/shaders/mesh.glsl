@@ -113,7 +113,13 @@ in vec4 instanceMatrix0;
 in vec4 instanceMatrix1;
 in vec4 instanceMatrix2;
 in vec4 instanceMatrix3;
-in vec3 instanceColor;
+// Ent extension: an instanceColor of item size 4 carries an alpha; one of size 3 (the reference's) is uploaded with
+// alpha 1.
+in vec4 instanceColor;
+
+// Ent extension: instanceUv, each instance's uv offset (xy) and scale (zw), applied to the uvs before the maps'
+// transforms, as a texture sheet's frame; (0, 0, 1, 1) without it.
+in vec4 instanceUv;
 
 #endif
 
@@ -234,7 +240,13 @@ layout(location = 17) out float v_line_distance;
 #endif
 
 vec2 mapUv(mat4 transform, float channel) {
-	return (mat3(transform) * vec3(channel > 0.5 ? uv1 : uv, 1.0)).xy;
+	vec2 coordinates = channel > 0.5 ? uv1 : uv;
+
+#ifdef INSTANCING
+	coordinates = coordinates * instanceUv.zw + instanceUv.xy;
+#endif
+
+	return (mat3(transform) * vec3(coordinates, 1.0)).xy;
 }
 
 void main() {
@@ -259,8 +271,9 @@ void main() {
 
 	mat4 instanceMatrix = mat4(instanceMatrix0, instanceMatrix1, instanceMatrix2, instanceMatrix3);
 
-	// color_vertex: USE_INSTANCING_COLOR, before morphcolor_vertex as in the reference.
-	v_color.rgb *= instanceColor;
+	// color_vertex: USE_INSTANCING_COLOR, before morphcolor_vertex as in the reference, with the alpha of Ent's
+	// four-component instance colors.
+	v_color *= instanceColor;
 
 #endif
 
