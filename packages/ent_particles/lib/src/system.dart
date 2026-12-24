@@ -15,6 +15,9 @@ enum RenderMode {
   mesh,
 }
 
+/// Which way a particle faces, as Unity's render alignment: the camera's way, the system's, or the world's.
+enum Alignment { view, local, world }
+
 /// A burst of [count] particles at [time] seconds into each cycle of the system, repeated [cycles] times [interval]
 /// apart (0 cycles: every [interval] for good), each with [probability].
 class Burst {
@@ -49,6 +52,7 @@ class ParticleSystem extends Object3D {
     required this.material,
     BufferGeometry? geometry,
     this.renderMode = RenderMode.billboard,
+    this.alignment = Alignment.view,
     this.maxParticles = 1000,
     this.duration = 5,
     this.looping = true,
@@ -101,6 +105,10 @@ class ParticleSystem extends Object3D {
   final Material material;
 
   final RenderMode renderMode;
+
+  /// Which way a billboard faces, and the space a mesh's turn is in: [Alignment.view] turns a mesh as the camera
+  /// is turned, as a billboard is.
+  final Alignment alignment;
 
   final int maxParticles;
 
@@ -381,11 +389,24 @@ class ParticleSystem extends Object3D {
       mesh.matrixWorld.identity();
     }
 
-    // The camera's turn, in the particles' space.
-    _view.setFromRotationMatrix(camera.matrixWorld);
-    if (!worldSpace) {
-      _own.setFromRotationMatrix(matrixWorld).invert();
-      _view.premultiply(_own);
+    // The turn a particle starts from, in the particles' space: the camera's, the system's own, or the world's.
+    _own.setFromRotationMatrix(matrixWorld).invert();
+    switch (alignment) {
+      case Alignment.view:
+        _view.setFromRotationMatrix(camera.matrixWorld);
+        if (!worldSpace) {
+          _view.premultiply(_own);
+        }
+      case Alignment.local:
+        _view.identity();
+        if (worldSpace) {
+          _view.setFromRotationMatrix(matrixWorld);
+        }
+      case Alignment.world:
+        _view.identity();
+        if (!worldSpace) {
+          _view.copy(_own);
+        }
     }
 
     final matrices = mesh.instanceMatrix.array as Float32List;
@@ -406,7 +427,7 @@ class ParticleSystem extends Object3D {
         case RenderMode.horizontalBillboard:
           _turn.setFromAxisAngle(_x, -math.pi / 2).multiply(_spin.setFromAxisAngle(_z, p.rotation));
         case RenderMode.mesh:
-          _turn.setFromEuler(_euler.set(p.rotationX, p.rotationY, p.rotation, 'YXZ'));
+          _turn.copy(_view).multiply(_spin.setFromEuler(_euler.set(p.rotationX, p.rotationY, p.rotation, 'YXZ')));
       }
 
       _matrix.compose(p.position, _turn, _capped(p, camera)).toArray(matrices, i * 16);

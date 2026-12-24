@@ -236,6 +236,27 @@ void main() {
       expect(Vector3().setFromMatrixScale(m).x, closeTo(2, 1e-6));
     });
 
+    test('a locally aligned billboard faces the system’s way, whichever way the camera looks', () {
+      final system = ParticleSystem(
+        material: MeshBasicMaterial(),
+        alignment: Alignment.local,
+        emissionOverTime: const ConstantValue(0),
+        emissionBursts: [const Burst(count: ConstantValue(1))],
+        startLife: const ConstantValue(1),
+      )..rotation.y = math.pi / 2;
+      final turned = PerspectiveCamera(60, 1, 0.1, 100)
+        ..position.set(0, 10, 0)
+        ..lookAt(Vector3());
+      turned.updateMatrixWorld(true);
+      system.update(1 / 60, turned);
+      final m = Matrix4()..fromArray(system.mesh.instanceMatrix.array, 0);
+
+      // In the system's space the square keeps facing +z; the system's own turn takes it to face +x in the world.
+      expect(Vector3(0, 0, 1).transformDirection(m).z, closeTo(1, 1e-6));
+      final world = Vector3(0, 0, 1).transformDirection(m).transformDirection(system.matrixWorld);
+      expect(world.x, closeTo(1, 1e-6));
+    });
+
     test('a texture sheet frame runs left to right and top to bottom', () {
       final system =
           ParticleSystem(
