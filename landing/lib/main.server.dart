@@ -3,13 +3,12 @@
 // leaves out the pages for those who work on Ent itself).
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
-import 'package:jaspr_content/components/header.dart';
-import 'package:jaspr_content/components/sidebar.dart';
 import 'package:jaspr_content/jaspr_content.dart';
 import 'package:jaspr_content/theme.dart';
 
 import 'code.dart';
 import 'docs.dart';
+import 'home.dart';
 import 'layout.dart';
 import 'main.server.options.dart';
 import 'title.dart';
@@ -24,47 +23,30 @@ void main() {
         parsers: [MarkdownParser()],
         extensions: [Title(), HeadingAnchorsExtension(), TableOfContentsExtension()],
         components: [Code()],
-        layouts: [
-          Layout(
-            top: Header(
-              title: 'Ent Engine',
-              logo: '/logo.svg',
-              items: [
-                a(href: 'https://github.com/kamora/ent', [.text('GitHub')]),
-              ],
-            ),
-            sidebar: Sidebar(
-              groups: [
-                SidebarGroup(
-                  links: [
-                    SidebarLink(text: 'Overview', href: '/'),
-                    SidebarLink(text: 'Quickstart', href: '/quickstart'),
-                  ],
-                ),
-                SidebarGroup(
-                  title: 'Guides',
-                  links: [
-                    SidebarLink(text: 'Usage', href: '/usage'),
-                    SidebarLink(text: 'Shader variants', href: '/shader-variants'),
-                    SidebarLink(text: 'Flutter GPU renderer', href: '/flutter-gpu'),
-                    SidebarLink(text: 'OpenGL ES renderer', href: '/opengl'),
-                    SidebarLink(text: 'Audio', href: '/audio'),
-                  ],
-                ),
-                SidebarGroup(
-                  title: 'Reference',
-                  links: [
-                    SidebarLink(text: 'Differences from three.js', href: '/compatibility-exceptions'),
-                    SidebarLink(text: 'Roadmap', href: '/implementation-roadmap'),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
+        layouts: [Layout(), const Home()],
         theme: ContentTheme(
-          primary: ThemeColor(Color('#548A42'), dark: Color('#8DB56A')),
-          background: ThemeColor(ThemeColors.stone.$50, dark: ThemeColors.stone.$950),
+          primary: Color('#8DB56A'),
+          background: Color('#0E1610'),
+          text: Color('#D6DCCB'),
+          font: FontFamily('Archivo'),
+          codeFont: FontFamily('JetBrains Mono'),
+          colors: [
+            ContentColors.headings.apply(Color('#ECEEE2')),
+            ContentColors.lead.apply(Color('#A3AE97')),
+            ContentColors.links.apply(Color('#8DB56A')),
+            ContentColors.bold.apply(Color('#ECEEE2')),
+            ContentColors.code.apply(Color('#ECEEE2')),
+            ContentColors.preCode.apply(Color('#D6DCCB')),
+            ContentColors.preBg.apply(Color('#0A100B')),
+            ContentColors.hr.apply(Color('#2C3E2A')),
+            ContentColors.bullets.apply(Color('#5C7052')),
+            ContentColors.counters.apply(Color('#A3AE97')),
+            ContentColors.thBorders.apply(Color('#3C5234')),
+            ContentColors.tdBorders.apply(Color('#2C3E2A')),
+            ContentColors.quotes.apply(Color('#D6DCCB')),
+            ContentColors.quoteBorders.apply(Color('#3C5234')),
+            ContentColors.captions.apply(Color('#A3AE97')),
+          ],
         ),
       ),
     ),
