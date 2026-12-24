@@ -18,34 +18,18 @@ import (
 // and no other key may use it.
 type Gate struct {
 	store *Store
-	hosts map[string]bool
 	next  http.Handler
 
 	mu     sync.Mutex
 	owners map[string]int64
 }
 
-// NewGate guards next with store's keys, answering only to the host names in hosts.
-func NewGate(store *Store, hosts []string, next http.Handler) *Gate {
-	allowed := map[string]bool{}
-	for _, host := range hosts {
-		allowed[host] = true
-	}
-
-	return &Gate{store: store, hosts: allowed, next: next, owners: map[string]int64{}}
+// NewGate guards next with store's keys.
+func NewGate(store *Store, next http.Handler) *Gate {
+	return &Gate{store: store, next: next, owners: map[string]int64{}}
 }
 
 func (g *Gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if !g.hosts[hostname(r.Host)] {
-		refuse(w, http.StatusForbidden, fmt.Sprintf("This server does not answer to %s.", r.Host), nil)
-		return
-	}
-
-	if r.URL.Path != "/mcp" {
-		refuse(w, http.StatusNotFound, "Not found.", nil)
-		return
-	}
-
 	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok {
 		refuse(w, http.StatusUnauthorized, "Ent's MCP server needs a personal key, free of charge: send it as the "+
@@ -134,6 +118,24 @@ func call(body []byte) bool {
 	}
 
 	return message.Method == "tools/call"
+}
+
+// Hosts answers through next only to requests for the host names in names; others get 403. Behind nginx it is the
+// guard against DNS rebinding.
+func Hosts(names []string, next http.Handler) http.Handler {
+	allowed := map[string]bool{}
+	for _, name := range names {
+		allowed[name] = true
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !allowed[hostname(r.Host)] {
+			refuse(w, http.StatusForbidden, fmt.Sprintf("This server does not answer to %s.", r.Host), nil)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }
 
 func hostname(host string) string {

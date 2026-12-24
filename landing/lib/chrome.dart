@@ -97,6 +97,9 @@ class Footer extends StatelessComponent {
             li([
               a(href: '$github/blob/master/LICENSE', [.text('Licence')]),
             ]),
+            li([
+              a(href: '/privacy', [.text('Privacy')]),
+            ]),
           ]),
         ]),
       ]),

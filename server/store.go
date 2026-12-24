@@ -21,6 +21,9 @@ type Key struct {
 	Limit   int
 	Blocked bool
 	Created time.Time
+
+	// Hint is the key's last characters, so its owner can tell which key it is.
+	Hint string
 }
 
 // Store keeps the keys and their daily calls in MariaDB.
@@ -38,6 +41,23 @@ var schema = []string{
 		blocked BOOLEAN NOT NULL DEFAULT FALSE,
 		created TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 	)`,
+	`CREATE TABLE IF NOT EXISTS users (
+		id BIGINT AUTO_INCREMENT PRIMARY KEY,
+		github_id BIGINT NOT NULL UNIQUE,
+		login VARCHAR(100) NOT NULL,
+		created TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+	)`,
+	`CREATE TABLE IF NOT EXISTS sessions (
+		hash CHAR(64) PRIMARY KEY,
+		user_id BIGINT NOT NULL,
+		expires TIMESTAMP NOT NULL,
+		FOREIGN KEY (user_id) REFERENCES users (id)
+	)`,
+
+	// A key made on the account page belongs to its user, one key each; hint is its last characters, to recognise it.
+	`ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS user_id BIGINT NULL UNIQUE`,
+	`ALTER TABLE api_keys ADD FOREIGN KEY IF NOT EXISTS api_keys_user (user_id) REFERENCES users (id)`,
+	`ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS hint VARCHAR(8) NOT NULL DEFAULT ''`,
 	`CREATE TABLE IF NOT EXISTS api_usage (
 		key_id BIGINT NOT NULL,
 		day DATE NOT NULL,
@@ -89,13 +109,13 @@ func Hash(token string) string {
 // Add makes a key for name with limit calls a day and returns it as the caller must send it: it is shown this once
 // and never stored.
 func (s *Store) Add(name string, limit int) (string, error) {
-	random := make([]byte, 24)
-	if _, err := rand.Read(random); err != nil {
+	token, err := secret("ent_")
+	if err != nil {
 		return "", err
 	}
 
-	token := "ent_" + base64.RawURLEncoding.EncodeToString(random)
-	if _, err := s.db.Exec(`INSERT INTO api_keys (name, hash, daily_limit) VALUES (?, ?, ?)`, name, Hash(token), limit); err != nil {
+	if _, err := s.db.Exec(`INSERT INTO api_keys (name, hash, hint, daily_limit) VALUES (?, ?, ?, ?)`, name, Hash(token),
+		hint(token), limit); err != nil {
 		return "", err
 	}
 
@@ -104,17 +124,17 @@ func (s *Store) Add(name string, limit int) (string, error) {
 
 // Find is the key a caller sent, or nil when there is no such key.
 func (s *Store) Find(token string) (*Key, error) {
-	return s.key(`SELECT id, name, daily_limit, blocked, created FROM api_keys WHERE hash = ?`, Hash(token))
+	return s.key(`SELECT id, name, daily_limit, blocked, created, hint FROM api_keys WHERE hash = ?`, Hash(token))
 }
 
 // ByID is the key with id, or nil when there is none.
 func (s *Store) ByID(id int64) (*Key, error) {
-	return s.key(`SELECT id, name, daily_limit, blocked, created FROM api_keys WHERE id = ?`, id)
+	return s.key(`SELECT id, name, daily_limit, blocked, created, hint FROM api_keys WHERE id = ?`, id)
 }
 
 func (s *Store) key(query string, arg any) (*Key, error) {
 	var key Key
-	err := s.db.QueryRow(query, arg).Scan(&key.ID, &key.Name, &key.Limit, &key.Blocked, &key.Created)
+	err := s.db.QueryRow(query, arg).Scan(&key.ID, &key.Name, &key.Limit, &key.Blocked, &key.Created, &key.Hint)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -177,7 +197,7 @@ func (s *Store) Calls(id int64) (int, error) {
 
 // List is every key, oldest first.
 func (s *Store) List() (keys []Key, err error) {
-	rows, err := s.db.Query(`SELECT id, name, daily_limit, blocked, created FROM api_keys ORDER BY id`)
+	rows, err := s.db.Query(`SELECT id, name, daily_limit, blocked, created, hint FROM api_keys ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +209,7 @@ func (s *Store) List() (keys []Key, err error) {
 	}()
 	for rows.Next() {
 		var key Key
-		if err := rows.Scan(&key.ID, &key.Name, &key.Limit, &key.Blocked, &key.Created); err != nil {
+		if err := rows.Scan(&key.ID, &key.Name, &key.Limit, &key.Blocked, &key.Created, &key.Hint); err != nil {
 			return nil, err
 		}
 
@@ -197,4 +217,102 @@ func (s *Store) List() (keys []Key, err error) {
 	}
 
 	return keys, rows.Err()
+}
+
+// secret is a new random token with prefix, 24 random bytes in URL-safe base64.
+func secret(prefix string) (string, error) {
+	random := make([]byte, 24)
+	if _, err := rand.Read(random); err != nil {
+		return "", err
+	}
+
+	return prefix + base64.RawURLEncoding.EncodeToString(random), nil
+}
+
+func hint(token string) string {
+	return token[len(token)-4:]
+}
+
+// User is someone who signed in with GitHub.
+type User struct {
+	ID     int64
+	Login  string
+	GitHub int64
+}
+
+// SignIn records the GitHub account with id and login, a new one or one seen before, and returns its user.
+func (s *Store) SignIn(github int64, login string) (*User, error) {
+	if _, err := s.db.Exec(`INSERT INTO users (github_id, login) VALUES (?, ?) ON DUPLICATE KEY UPDATE login = ?`,
+		github, login, login); err != nil {
+		return nil, err
+	}
+
+	var user User
+	if err := s.db.QueryRow(`SELECT id, login, github_id FROM users WHERE github_id = ?`, github).Scan(&user.ID,
+		&user.Login, &user.GitHub); err != nil {
+		return nil, err
+	}
+
+	return &user, nil
+}
+
+// NewSession starts a session for the user with id, lasting length, and returns its token for the cookie; the
+// database keeps only its hash.
+func (s *Store) NewSession(id int64, length time.Duration) (string, error) {
+	token, err := secret("")
+	if err != nil {
+		return "", err
+	}
+
+	if _, err := s.db.Exec(`INSERT INTO sessions (hash, user_id, expires) VALUES (?, ?, ?)`, Hash(token), id,
+		time.Now().UTC().Add(length)); err != nil {
+		return "", err
+	}
+
+	return token, nil
+}
+
+// SessionUser is the user of the session with token, or nil when there is no such session or it has expired.
+func (s *Store) SessionUser(token string) (*User, error) {
+	var user User
+	err := s.db.QueryRow(`SELECT users.id, users.login, users.github_id FROM sessions JOIN users ON users.id = `+
+		`sessions.user_id WHERE sessions.hash = ? AND sessions.expires > UTC_TIMESTAMP()`, Hash(token)).Scan(&user.ID,
+		&user.Login, &user.GitHub)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &user, nil
+}
+
+// EndSession ends the session with token.
+func (s *Store) EndSession(token string) error {
+	_, err := s.db.Exec(`DELETE FROM sessions WHERE hash = ?`, Hash(token))
+	return err
+}
+
+// UserKey is the key of the user with id, or nil when they have none yet.
+func (s *Store) UserKey(id int64) (*Key, error) {
+	return s.key(`SELECT id, name, daily_limit, blocked, created, hint FROM api_keys WHERE user_id = ?`, id)
+}
+
+// GiveKey makes a key for user, or replaces theirs, and returns it as they must send it: it is shown this once. A
+// replaced key stops working at once; the new one keeps its record, so today's calls still count.
+func (s *Store) GiveKey(user *User, limit int) (string, error) {
+	token, err := secret("ent_")
+	if err != nil {
+		return "", err
+	}
+
+	if _, err := s.db.Exec(`INSERT INTO api_keys (name, hash, hint, daily_limit, user_id) VALUES (?, ?, ?, ?, ?) `+
+		`ON DUPLICATE KEY UPDATE hash = VALUES(hash), hint = VALUES(hint)`, "github:"+user.Login, Hash(token),
+		hint(token), limit, user.ID); err != nil {
+		return "", err
+	}
+
+	return token, nil
 }

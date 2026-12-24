@@ -5,6 +5,9 @@
 //	    [--host 127.0.0.1] [--port 8090] [--database <dsn>]
 //	ent-server keys [--database <dsn>] add <name> [<calls a day>] | list | limit <id> <calls> | block <id> | unblock <id>
 //
+// Sign-in with GitHub needs the OAuth app's client in ENT_GITHUB_ID and ENT_GITHUB_SECRET; without them the account
+// page says sign-in is not set up, and the MCP server works as before.
+//
 // The database is MariaDB, reached through its local socket as the system user the command runs as, so no password
 // is stored anywhere; --database or ENT_DATABASE names another, in the driver's form
 // (user:password@tcp(host:3306)/ent).
@@ -26,8 +29,6 @@ import (
 	"syscall"
 	"text/tabwriter"
 	"time"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // limit is the tool calls a day a new key may make, unless `keys add` names another number.
@@ -78,6 +79,7 @@ func serve(args []string) error {
 	host := flags.String("host", "127.0.0.1", "the address to listen on")
 	port := flags.Int("port", 8090, "the port to listen on")
 	database := flags.String("database", os.Getenv("ENT_DATABASE"), "the database, in the driver's form")
+	public := flags.String("origin", "", "the site's public address (https:// and the first --allow name by default)")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -115,18 +117,19 @@ func serve(args []string) error {
 			log.Printf("closing the database: %v", err)
 		}
 	}()
-	server := NewMCP(docs)
-	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
-		return server
-	}, &mcp.StreamableHTTPOptions{
+	origin := *public
+	if origin == "" {
+		origin = "https://" + allow[0]
+	}
 
-		// Behind nginx every request comes from 127.0.0.1 with the public host name, which the SDK's own guard
-		// refuses; the gate answers only to the names in --allow instead.
-		DisableLocalhostProtection: true,
-	})
+	var github *GitHub
+	if id, secret := os.Getenv("ENT_GITHUB_ID"), os.Getenv("ENT_GITHUB_SECRET"); id != "" && secret != "" {
+		github = NewGitHub(id, secret, origin+"/auth/github/callback")
+	}
+
 	web := &http.Server{
 		Addr:              net.JoinHostPort(*host, strconv.Itoa(*port)),
-		Handler:           NewGate(store, allow, handler),
+		Handler:           NewSite(store, docs, allow, github, origin),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

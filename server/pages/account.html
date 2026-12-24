@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Your MCP key | Ent Engine</title>
+	<meta name="description" content="Sign in with GitHub to get your free, personal key for Ent Engine's MCP server.">
+	<link rel="icon" type="image/svg+xml" href="/icon.svg">
+	<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+	<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<div class="home account">
+	<div class="bar">
+		<div class="wrap">
+			<a class="brand" href="/"><img src="/logo.svg" alt="">Ent Engine</a>
+			<nav>
+				<a href="/quickstart">Docs</a>
+				<a href="/#examples">Examples</a>
+				<a href="/implementation-roadmap">Roadmap</a>
+				<a href="/#ai">AI</a>
+			</nav>
+			<a class="button small" href="https://github.com/kamora/ent">GitHub</a>
+			<details class="menu">
+				<summary>Menu</summary>
+				<div>
+					<a href="/">Overview</a>
+					<a href="/quickstart">Quickstart</a>
+					<a href="/usage">Guides</a>
+					<a href="/implementation-roadmap">Roadmap</a>
+					<a href="https://github.com/kamora/ent">GitHub</a>
+				</div>
+			</details>
+		</div>
+	</div>
+	<main>
+		<div class="wrap">
+			<h1>Your MCP key</h1>
+			<p class="intro">Ent's MCP server answers your AI assistant from the docs of the Ent version your app uses. It is free; a personal key keeps it fair for everyone.</p>
+			{{if .Problem}}<p class="problem" role="alert">{{.Problem}}</p>{{end}}
+
+			{{if not .User}}
+			<div class="card">
+				{{if .SignIn}}
+				<p>Sign in with GitHub to get your key. Ent sees only your public GitHub name, never your email or your code.</p>
+				<a class="button primary" href="/auth/github">Sign in with GitHub</a>
+				{{else}}
+				<p>Sign-in is not set up on this server yet.</p>
+				{{end}}
+			</div>
+			{{else}}
+			<div class="card">
+				{{if .Token}}
+				<h2>Your new key</h2>
+				<p>It is shown only now: copy it before you leave this page. Ent keeps only a fingerprint of it, so nobody can show it again.</p>
+				<pre><code>{{.Token}}</code></pre>
+				<p>Add the server to Claude Code with it:</p>
+				<pre><code>claude mcp add --transport http ent https://ent-engine.org/mcp --header "Authorization: Bearer {{.Token}}"</code></pre>
+				<p class="note">Any assistant that speaks MCP over HTTP works: send the key as the header Authorization: Bearer, then the key.</p>
+				{{else if .Key}}
+				<h2>Your key</h2>
+				{{if .Key.Blocked}}
+				<p class="problem">This key is blocked.</p>
+				{{else}}
+				<p>Your key ends in <code>…{{.Key.Hint}}</code>. Today it has made <strong>{{.Calls}}</strong> of its {{.Key.Limit}} calls; the count starts again at midnight UTC.</p>
+				{{end}}
+				<form method="post" action="/account/key">
+					<button class="button" type="submit">Replace my key</button>
+				</form>
+				<p class="note">If your key leaked, replace it: the old one stops working at once.</p>
+				{{else}}
+				<h2>No key yet</h2>
+				<p>Your key lets your assistant make {{.Limit}} calls a day.</p>
+				<form method="post" action="/account/key">
+					<button class="button primary" type="submit">Create my key</button>
+				</form>
+				{{end}}
+			</div>
+			<form class="signout" method="post" action="/auth/signout">
+				<p>Signed in with GitHub as <strong>{{.User.Login}}</strong>. <button type="submit">Sign out</button></p>
+			</form>
+			{{end}}
+		</div>
+	</main>
+</div>
+</body>
+</html>

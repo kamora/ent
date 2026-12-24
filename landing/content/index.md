@@ -116,7 +116,8 @@ runApp(
 <pre><code class="language-sh">claude mcp add --transport http ent \
   https://ent-engine.org/mcp \
   --header "Authorization: Bearer YOUR_KEY"</code></pre>
-<p class="note">Keys are personal and free. Works with any assistant that speaks MCP over HTTP.</p>
+<div class="actions"><a class="button primary" href="/account">Get your free key</a></div>
+<p class="note">Sign in with GitHub for your personal key. Works with any assistant that speaks MCP over HTTP.</p>
 </div>
 </div>
 </section>

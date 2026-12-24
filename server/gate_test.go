@@ -9,8 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // These tests need a MariaDB database they may empty, named by ENT_TEST_DATABASE in the driver's form, such as
@@ -53,11 +51,7 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 
-	server := NewMCP(docs)
-	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
-		return server
-	}, &mcp.StreamableHTTPOptions{DisableLocalhostProtection: true})
-	web := httptest.NewServer(NewGate(store, []string{"127.0.0.1"}, handler))
+	web := httptest.NewServer(NewSite(store, docs, []string{"127.0.0.1"}, nil, "http://127.0.0.1"))
 	t.Cleanup(func() {
 		web.Close()
 		if err := store.Close(); err != nil {
@@ -354,7 +348,7 @@ func TestTheGateStopsABatchBeforeTheServerSeesIt(t *testing.T) {
 	f := newFixture(t)
 	key := f.key("someone", 10)
 	reached := false
-	web := httptest.NewServer(NewGate(f.store, []string{"127.0.0.1"}, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+	web := httptest.NewServer(NewGate(f.store, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		reached = true
 	})))
 	t.Cleanup(web.Close)

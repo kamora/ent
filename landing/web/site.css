@@ -760,3 +760,110 @@ body {
 .docs .content-container .footer .brand {
 	color: var(--text);
 }
+
+/* The account page, which the backend renders with the site's bar. */
+
+.account main {
+	padding: 136px 0 96px;
+}
+
+.account main .wrap {
+	max-width: 760px;
+}
+
+.account h1 {
+	font-weight: 900;
+	font-stretch: 112%;
+	font-size: clamp(40px, 6vw, 64px);
+	line-height: 1;
+	letter-spacing: -0.02em;
+	margin: 0 0 18px;
+}
+
+.account .intro {
+	font-size: 19px;
+	color: var(--dim);
+	margin: 0 0 36px;
+}
+
+.account .card {
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: 16px;
+	padding: 32px 36px;
+}
+
+.account .card h2 {
+	font-weight: 800;
+	font-size: 26px;
+	margin: 0 0 12px;
+}
+
+.account .card p {
+	color: var(--text);
+	margin: 0 0 18px;
+}
+
+.account .card .note {
+	color: var(--dim);
+	font-size: 14px;
+}
+
+.account pre {
+	margin: 0 0 22px;
+	padding: 16px 18px;
+	background: #0A100B;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	font: 14px/1.6 'JetBrains Mono', monospace;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.account code {
+	font-family: 'JetBrains Mono', monospace;
+	font-size: .92em;
+}
+
+.account form {
+	margin: 0 0 14px;
+}
+
+.account button.button {
+	font-family: inherit;
+	cursor: pointer;
+}
+
+.account .problem {
+	padding: 14px 18px;
+	border: 1px solid #7A4A2A;
+	border-radius: 12px;
+	background: rgba(242, 194, 48, .08);
+	color: #F2D79A;
+}
+
+.account .signout {
+	margin-top: 22px;
+	color: var(--dim);
+	font-size: 15px;
+}
+
+.account .signout button {
+	background: none;
+	border: 0;
+	padding: 0;
+	color: var(--leaf);
+	font: inherit;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+@media (max-width: 900px) {
+	.account main {
+		padding-top: 104px;
+	}
+
+	.account .card {
+		padding: 24px;
+	}
+}
