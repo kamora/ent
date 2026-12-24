@@ -8,8 +8,12 @@ import 'package:voxels/main.dart';
 import 'frames.dart';
 
 // Records a clip of the app for the website: from the beach, the character fires two rockets at the grass among the
-// creatures, which run from the blasts. The game steps at 60 fps and every second frame is written to clip/ in the app's temporary directory as
-// 000.png, 001.png, ..., 30 frames a second, for `ffmpeg` to turn into a GIF or a video.
+// creatures, which run from the blasts. The game steps at 60 fps and every second frame is written to clip/ in the app's
+// temporary directory as 000.png, 001.png, ..., 30 frames a second, for `ffmpeg` to turn into a GIF or a video. The size
+// is 640 by 400 unless `--dart-define=WIDTH=1920 --dart-define=HEIGHT=1080` asks for another, such as the site's hero.
+
+const width = int.fromEnvironment('WIDTH', defaultValue: 640);
+const height = int.fromEnvironment('HEIGHT', defaultValue: 400);
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -17,10 +21,9 @@ void main() {
   testWidgets('a clip of the voxels demo', (tester) async {
     await tester.runAsync(() async {
       final landscape = Landscape(await createRenderer());
-      final input = landscape.game.input;
-      landscape.renderer.setSize(640, 400);
+      landscape.renderer.setSize(width.toDouble(), height.toDouble());
       landscape.camera
-        ..aspect = 640 / 400
+        ..aspect = width / height
         ..updateProjectionMatrix();
 
       final directory = Directory('${Directory.systemTemp.path}/clip');
