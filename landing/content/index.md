@@ -125,7 +125,7 @@ runApp(
 <div class="art"><img src="/concept.webp" alt="Ent Engine's mascot, an old tree spirit, smoking"></div>
 <div>
 <h2>Free and open source</h2>
-<p>Ent is MIT licensed: use it, change it and ship it in your games. It is developed by KAMORA Ltd. and inspired by three.js, with its own design for Dart and games.</p>
+<p>Ent is MIT licensed: use it, change it and ship it in your games. It is developed by KAMORA and inspired by three.js, with its own design for Dart and games.</p>
 <p>Within 0.1 the API only grows; breaking changes come with 0.2.</p>
 <div class="actions"><a class="button primary" href="https://github.com/kamora/ent">Star on GitHub</a><a class="button" href="/implementation-roadmap">See the roadmap</a></div>
 </div>
