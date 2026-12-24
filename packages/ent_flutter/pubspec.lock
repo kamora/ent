@@ -69,10 +69,10 @@ packages:
     dependency: "direct main"
     description:
       name: ent
-      sha256: c1ab4698954afe971eee38952c95216a78bac9616d31efa8eeb4af021864794d
+      sha256: "883eac0a278d081cddfffc665b32bb8eee45c72896499a1c2fbb482102cfc5dc"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0"
+    version: "0.1.1"
   ent_impeller:
     dependency: "direct main"
     description:
@@ -85,18 +85,18 @@ packages:
     dependency: "direct main"
     description:
       name: ent_renderer
-      sha256: b10ceef2f54d0361f36090fa4b62924121a8bc88f4f3086a2a17f8b58d9778fc
+      sha256: ad7ccb0620796c134981ad279911b4a4f0a91d1fa19871d11c2a843265375b88
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0"
+    version: "0.1.1"
   ent_shaders:
     dependency: "direct dev"
     description:
       name: ent_shaders
-      sha256: "23b983ca008be29392da20eff396954ed3ab296e9664b7da4abc64ab78309f5d"
+      sha256: "1e46b8e138cc709b8306b855b3af639ed5cd860c80af60b423d115806981d095"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0"
+    version: "0.1.1"
   fake_async:
     dependency: transitive
     description:
