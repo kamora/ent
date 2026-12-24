@@ -45,7 +45,7 @@ It follows Unity's particle system where an effect's look depends on it:
 - `Noise` is a smooth wander standing in for Unity's curl noise, not the same field.
 
 Each particle's color and alpha reach the GPU through the mesh's four-component `instanceColor`, and its texture
-sheet frame through `instanceUv`: both Ent extensions to `InstancedMesh`, after `ent` 0.1.0.
+sheet frame through `instanceUv`: both Ent extensions to `InstancedMesh`, from `ent` 0.1.1.
 
 [ent]: https://pub.dev/packages/ent
 [quarks]: https://github.com/Alchemist0823/three.quarks

@@ -1,3 +1,8 @@
+## 0.1.1
+
+- On `ent` and `ent_shaders` 0.1.1: an `InstancedMesh`'s `instanceColor` reaches the shaders with alpha (a
+  three-component one is uploaded with alpha 1), and its `instanceUv` per instance, (0, 0, 1, 1) without one.
+
 ## 0.1.0
 
 - The first stable version, on `ent` and `ent_shaders` 0.1.0. Within 0.1 its API only grows; a change that breaks it

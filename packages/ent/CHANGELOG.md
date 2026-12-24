@@ -1,3 +1,10 @@
+## 0.1.1
+
+- Two Ent extensions to `InstancedMesh`, for particles: an `instanceColor` of item size 4 gives each instance an alpha
+  (`setColorAt` and `getColorAt` keep to the attribute's item size, so `setColorAt` leaves the alpha as it is), and
+  `instanceUv` gives each instance its uv offset and scale, as a texture sheet's frame. A three-component
+  `instanceColor` and a mesh without `instanceUv` draw as before.
+
 ## 0.1.0
 
 - The first stable version: the API of 0.1.0-dev.9, unchanged. Within 0.1 it only grows; a change that breaks it comes
