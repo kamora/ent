@@ -27,10 +27,10 @@ class Home extends PageLayoutBase {
   }
 }
 
-/// What every page's head adds: the icon (the logo, with PNG copies for browsers without SVG icons and for a phone's
-/// home screen), the fonts and the site's stylesheet.
+/// What every page's head adds: the icon (two E's facing each other, with PNG copies for browsers without SVG icons
+/// and for a phone's home screen), the fonts and the site's stylesheet.
 Iterable<Component> head() sync* {
-  yield link(rel: 'icon', type: 'image/svg+xml', href: '/logo.svg');
+  yield link(rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg');
   yield link(rel: 'icon', type: 'image/png', href: '/favicon-32.png', attributes: {'sizes': '32x32'});
   yield link(rel: 'apple-touch-icon', href: '/apple-touch-icon.png');
   yield link(
