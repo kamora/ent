@@ -73,7 +73,7 @@ class Footer extends StatelessComponent {
       div(classes: 'wrap', [
         div([
           a(classes: 'brand', href: '/', [img(src: '/logo.svg', alt: ''), .text('Ent Engine')]),
-          small([.text('© 2026 KAMORA. Released under the MIT licence.')]),
+          small([.text('© 2026 KAMORA Ltd. Released under the MIT licence.')]),
         ]),
         for (final (title, links) in guides.skip(1))
           div([
