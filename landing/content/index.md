@@ -84,7 +84,7 @@ runApp(
 
 <section>
 <div class="wrap">
-<h2>Everything a game needs</h2>
+<h2>Everything your game needs</h2>
 <p class="intro">The scene code is pure Dart. Pick a renderer per platform without rewriting your world.</p>
 <div class="cells">
 <div><h3>Scenes with depth</h3><p>Physically based materials, shadows, environment maps, bloom and anti-aliasing.</p></div>
