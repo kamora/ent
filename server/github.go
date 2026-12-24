@@ -129,8 +129,9 @@ func (g *GitHub) fetch(request *http.Request, into any) (err error) {
 		return err
 	}
 
+	// GitHub says why in the body; the log keeps it, as GitHub never repeats the secret there.
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("github %s: %s", request.URL.Path, response.Status)
+		return fmt.Errorf("github %s: %s: %s", request.URL.Path, response.Status, strings.TrimSpace(string(body[:min(len(body), 500)])))
 	}
 
 	return json.Unmarshal(body, into)

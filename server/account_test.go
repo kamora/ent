@@ -5,10 +5,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -37,6 +39,7 @@ func newFakeGitHub(t *testing.T) *fakeGitHub {
 		answer := map[string]string{"access_token": "gh_token"}
 		switch {
 		case g.broken:
+			w.WriteHeader(http.StatusBadRequest)
 			answer = map[string]string{"error": "server_error", "error_description": "down"}
 		case r.Form.Get("client_id") != "id" || r.Form.Get("client_secret") != "secret":
 			answer = map[string]string{"error": "incorrect_client_credentials"}
@@ -312,11 +315,20 @@ func TestACodeGitHubDoesNotConfirmSignsNobodyIn(t *testing.T) {
 	}
 }
 
-func TestWhenGitHubFailsTheSignInSaysSo(t *testing.T) {
+func TestWhenGitHubFailsTheSignInSaysSoAndTheLogKeepsGitHubsReason(t *testing.T) {
 	s := newSite(t, true)
 	s.github.broken = true
+	var logged strings.Builder
+	log.SetOutput(&logged)
+	t.Cleanup(func() {
+		log.SetOutput(os.Stderr)
+	})
 	if status := s.signIn("good"); status != http.StatusBadGateway {
 		t.Errorf("status %d", status)
+	}
+
+	if !strings.Contains(logged.String(), "server_error") {
+		t.Errorf("the log does not say why: %q", logged.String())
 	}
 }
 
