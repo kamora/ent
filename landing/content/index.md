@@ -122,7 +122,7 @@ runApp(
 
 <section>
 <div class="wrap open">
-<div class="art"><img src="/concept.jpg" alt="Ent Engine's mascot, an old tree spirit, smoking"></div>
+<div class="art"><img src="/concept.webp" alt="Ent Engine's mascot, an old tree spirit, smoking"></div>
 <div>
 <h2>Free and open source</h2>
 <p>Ent is MIT licensed: use it, change it and ship it in your games. It is developed by KAMORA Ltd. and inspired by three.js, with its own design for Dart and games.</p>

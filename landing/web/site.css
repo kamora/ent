@@ -578,17 +578,21 @@ body {
 
 .home .content .open {
 	display: grid;
-	grid-template-columns: 340px 1fr;
+	grid-template-columns: 420px 1fr;
 	gap: 64px;
 	align-items: center;
 }
 
 .home .content .open .art {
-	background: #F3F4ED;
-	border-radius: 24px;
-	padding: 18px;
-	transform: rotate(-2deg);
-	box-shadow: 0 30px 60px rgba(0, 0, 0, .4);
+	position: relative;
+}
+
+.home .content .open .art::before {
+	content: '';
+	position: absolute;
+	inset: 8% 4% 0;
+	z-index: -1;
+	background: radial-gradient(closest-side, rgba(141, 181, 106, .22), rgba(141, 181, 106, 0));
 }
 
 .home .content .open .art img {
