@@ -1,3 +1,8 @@
+## 0.1.1
+
+- The instanced mesh vertex stage reads `instanceColor` as four components, alpha included, and `instanceUv`, each
+  instance's uv offset and scale, which it applies to the uvs before the maps' transforms.
+
 ## 0.1.0
 
 - The first stable version: the shaders and variant scheme of 0.1.0-dev.4, unchanged. Within 0.1 they only grow; a

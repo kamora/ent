@@ -36,6 +36,7 @@ jobs:
           (cd packages/ent_impeller && dart pub get)
           (cd packages/ent_audio && dart pub get)
           (cd packages/ent_physics && dart pub get)
+          (cd packages/ent_particles && dart pub get)
           (cd packages/ent_renderer && flutter pub get)
           (cd packages/ent_flutter && flutter pub get)
           (cd examples/worm && flutter pub get)
@@ -43,7 +44,8 @@ jobs:
       - name: Format
         run: >-
           dart format --output=none --set-exit-if-changed packages/ent packages/ent_shaders packages/ent_impeller
-          packages/ent_audio packages/ent_physics packages/ent_renderer packages/ent_flutter examples/worm examples/voxels
+          packages/ent_audio packages/ent_physics packages/ent_particles packages/ent_renderer packages/ent_flutter
+          examples/worm examples/voxels
       - name: Analyze ent
         working-directory: packages/ent
         run: dart analyze --fatal-infos
@@ -78,6 +80,12 @@ jobs:
         run: dart analyze --fatal-infos
       - name: ent_physics tests
         working-directory: packages/ent_physics
+        run: dart test
+      - name: Analyze ent_particles
+        working-directory: packages/ent_particles
+        run: dart analyze --fatal-infos
+      - name: ent_particles tests
+        working-directory: packages/ent_particles
         run: dart test
       - name: Analyze ent_renderer
         working-directory: packages/ent_renderer
