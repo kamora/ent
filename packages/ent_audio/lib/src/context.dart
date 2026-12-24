@@ -95,6 +95,27 @@ final class NativeAudioContext implements AudioContext, AudioDecodingContext, Fi
     return NativeBufferSource._(this);
   }
 
+  /// A source that streams an encoded WAV, FLAC or MP3 file, [data], decoding it a little at a time as it plays, at
+  /// the context's rate: for music, which decoded whole would take far more memory than the file. It plays as a
+  /// buffer source does (`start`, `stop`, `loop`, `onended`), from its start or the start's offset and looping whole;
+  /// it has no buffer, and ignores `playbackRate`, `detune` and the loop points. An Ent extension to Web Audio, whose
+  /// media element source would do this.
+  AudioBufferSourceNode createStreamSource(Uint8List data) {
+    final source = NativeBufferSource._(this);
+    final code = using((arena) {
+      final copy = arena<Uint8>(data.length);
+      copy.asTypedList(data.length).setAll(0, data);
+      return native.sourceStream(source.pointer, copy, data.length);
+    });
+
+    if (code != 0) {
+      throw FormatException('ENT.NativeAudioContext: the stream could not be decoded (miniaudio error $code).');
+    }
+
+    source._streaming = true;
+    return source;
+  }
+
   @override
   GainNode createGain() {
     return NativeGain._(this);
@@ -275,6 +296,7 @@ class NativeBufferSource extends NativeNode implements AudioBufferSourceNode {
   void Function()? onended;
 
   NativeBuffer? _buffer;
+  bool _streaming = false;
   bool _loop = false;
   double _loopStart = 0;
   double _loopEnd = 0;
@@ -300,6 +322,10 @@ class NativeBufferSource extends NativeNode implements AudioBufferSourceNode {
 
     if (_buffer != null) {
       throw StateError('ENT.NativeBufferSource: the buffer can be set only once.');
+    }
+
+    if (_streaming) {
+      throw StateError('ENT.NativeBufferSource: a stream source takes no buffer.');
     }
 
     _buffer = value;

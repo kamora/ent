@@ -125,6 +125,9 @@ external Pointer<Node> sourceCreate(Pointer<Context> context);
 @Native<Void Function(Pointer<Node>, Pointer<Buffer>)>(symbol: 'ent_source_buffer')
 external void sourceBuffer(Pointer<Node> node, Pointer<Buffer> buffer);
 
+@Native<Int Function(Pointer<Node>, Pointer<Uint8>, Size)>(symbol: 'ent_source_stream')
+external int sourceStream(Pointer<Node> node, Pointer<Uint8> data, int size);
+
 @Native<Void Function(Pointer<Node>, Int32, Double, Double)>(symbol: 'ent_source_loop')
 external void sourceLoop(Pointer<Node> node, int loop, double start, double end);
 
