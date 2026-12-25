@@ -15,6 +15,12 @@ class MainFlutterWindow: NSWindow {
 		mouse.attach(to: flutterViewController.engine.binaryMessenger)
 
 		super.awakeFromNib()
+
+		// The game opens full screen.
+		self.collectionBehavior.insert(.fullScreenPrimary)
+		DispatchQueue.main.async {
+			self.toggleFullScreen(nil)
+		}
 	}
 
 	override func resignKey() {

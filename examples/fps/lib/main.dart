@@ -1,19 +1,22 @@
-// A first-person walk through an industrial yard laid out from the PSX Industrial Environment Asset Pack, pistol in hand
-// (the assets and their licences are in the README): a click captures the mouse to look around, W, A, S, D or the
-// arrows walk, Shift runs, Space jumps, a click fires, and Escape gives the mouse back. Warehouses, walls, containers
-// and crates stop the walker; it climbs onto what it can jump onto. A shot kicks, flashes and throws out a shell, and
-// marks what it hits with a puff of dust. Under an overcast sky, in a haze, with the sun's shadows.
+// A first-person shooter in an industrial yard laid out from the PSX Industrial Environment Asset Pack, a revolver in
+// hand (the assets and their licences are in the README): a click captures the mouse to look around, W, A, S, D or
+// the arrows walk, Shift runs, Space jumps, a click fires, R reloads, Escape gives the mouse back and Command-Q quits.
+// Warehouses, walls, containers and crates stop the walker; it climbs onto what it can jump onto. A shot kicks and
+// flashes, and marks what it hits with a puff of dust. Creatures roam the yard; one that sees or hears the player runs
+// at them and lunges, and one revolver round brings it down. Under an overcast sky, in a haze, with the sun's
+// shadows.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui show Color;
+import 'dart:ui' as ui show AppExitType, Color;
 
 import 'package:ent_flutter/ent_flutter.dart';
 import 'package:ent_renderer/ent_renderer.dart' show GpuRenderer;
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show ServicesBinding, rootBundle;
 import 'package:flutter/widgets.dart' hide Color, Texture;
 
 import 'collision.dart';
+import 'enemy.dart';
 import 'mouse.dart';
 import 'player.dart';
 import 'shots.dart';
@@ -27,7 +30,7 @@ Future<void> main() async {
 
 /// The scene and its per-frame loop, without widgets, so a test can drive it directly.
 class Level {
-  Level(this.renderer, Object3D kit, GLTF arms, Object3D pistol) : yard = Yard(kit) {
+  Level(this.renderer, Object3D kit, GLTF arms, GLTF revolver, GLTF creature) : yard = Yard(kit) {
     renderer
       ..shadowMap.enabled = true
       ..shadowMap.type = PCFShadowMap;
@@ -56,20 +59,38 @@ class Level {
       ..add(camera);
     collision = Collision(yard);
     player = Player(collision, camera)..place(Vector3(0, 0, 30), 0);
-    weapon = Weapon(camera, arms.scene!, arms.animations, pistol, scene);
+    weapon = Weapon(camera, arms.scene!, arms.animations, revolver, scene);
     sounds = Sounds.create(camera);
+
+    // Four creatures about the yard, each facing away from the gate.
+    enemies = [
+      for (final (x, z, facing) in [
+        (-26.0, 20.0, math.pi),
+        (-20.0, -28.0, 0.5),
+        (-4.0, -32.0, 0.0),
+        (24.0, 20.0, -1.2),
+      ])
+        Enemy(collision, creature.scene!, creature.animations, Vector3(x, 0, z), facing),
+    ];
+
+    for (final enemy in enemies) {
+      scene.add(enemy.holder);
+    }
 
     game
       ..input.bind('jump', ['Space'])
       ..input.bind('run', ['ShiftLeft', 'ShiftRight'])
       ..input.bind('letGo', ['Escape'])
       ..input.bind('fire', ['Pointer'])
+      ..input.bind('reload', ['KeyR'])
+      ..input.bind('quit', ['KeyQ'])
+      ..input.bind('command', ['MetaLeft', 'MetaRight'])
       ..input.bindAxis('forward', negative: ['KeyS', 'ArrowDown'], positive: ['KeyW', 'ArrowUp'])
       ..input.bindAxis('side', negative: ['KeyA', 'ArrowLeft'], positive: ['KeyD', 'ArrowRight'])
       ..everyFrame(frame);
   }
 
-  /// Reads the yard's pack, the arms and the pistol from the app's assets, and lays the yard out.
+  /// Reads the yard's pack, the arms, the revolver and the creature from the app's assets, and lays the yard out.
   static Future<Level> load(GpuRenderer renderer) async {
     FlutterPlatform.install();
 
@@ -83,7 +104,8 @@ class Level {
       renderer,
       (await read('Industrial_exterior_v2.glb')).scene!,
       await read('arms.glb'),
-      (await read('pistol.glb')).scene!,
+      await read('revolver.glb'),
+      await read('enemy.glb'),
     );
   }
 
@@ -109,6 +131,17 @@ class Level {
 
   late final Weapon weapon;
 
+  late final List<Enemy> enemies;
+
+  /// The player's health, from 100 down; at 0 they are dead until [restart].
+  final ValueNotifier<double> health = ValueNotifier(100);
+
+  /// The gun in hand's name, its rounds and spare rounds, and whether it is reloading, for the HUD.
+  final ValueNotifier<(String, int, int, bool)> ammunition = ValueNotifier(('', 0, 0, false));
+
+  /// How much it hurts just now, from 1 just after a bite to 0, for the red at the edges of the view.
+  final ValueNotifier<double> pain = ValueNotifier(0);
+
   final Impacts impacts = Impacts();
 
   /// The shots' sounds, or `null` without an output device.
@@ -121,6 +154,9 @@ class Level {
 
   /// Hears Escape, which gives the mouse back.
   void Function()? onLetGo;
+
+  /// Hears Command-Q, which quits.
+  void Function()? onQuit;
 
   /// The sky as an equirectangular gradient: the haze below the horizon, then up to [overhead].
   static DataTexture sky() {
@@ -143,17 +179,55 @@ class Level {
       ..needsUpdate = true;
   }
 
-  /// Fires a shot straight ahead, where the crosshair is: the pistol kicks the view up a little, and what the shot
-  /// hits is marked. Returns where it hit, if it hit anything within 200 metres.
+  /// Fires a shot straight ahead, where the crosshair is, if the gun in hand is ready and loaded (an empty one clicks
+  /// and starts reloading): the gun kicks the view up a little, every creature within 45 metres hears it, and what the
+  /// shot hits is marked. Returns where it hit, if it fired and hit anything within 200 metres.
   Vector3? shoot() {
-    weapon.shoot();
-    sounds?.fire(game);
+    final empty = weapon.ready && weapon.loaded == 0;
+
+    if (!weapon.shoot()) {
+      if (empty) {
+        sounds?.click(game);
+      }
+
+      return null;
+    }
+
+    sounds?.fire(game, Weapon.loudness);
+    player.look(0, -14 * Weapon.recoil);
+
+    for (final enemy in enemies) {
+      if (enemy.body.position.distanceTo(player.position) < 45) {
+        enemy.alert();
+      }
+    }
+
     camera.updateMatrixWorld(true);
     raycaster
       ..far = 200
       ..setFromCamera(Vector2(0, 0), camera);
     final hits = raycaster.intersectObject(yard);
-    player.look(0, -14);
+
+    // The nearest creature in the line of fire, if nothing of the yard stands before it.
+    Enemy? struck;
+    var nearest = hits.isEmpty ? 200.0 : hits.first.distance;
+
+    for (final enemy in enemies) {
+      final along = enemy.meets(raycaster.ray);
+
+      if (along != null && along < nearest) {
+        nearest = along;
+        struck = enemy;
+      }
+    }
+
+    if (struck != null) {
+      final point = raycaster.ray.at(nearest, Vector3());
+      struck.hit(Weapon.damage);
+      impacts.splash(point, raycaster.ray.direction.clone().negate());
+      sounds?.strike(game, scene, point);
+      return point;
+    }
 
     if (hits.isEmpty) {
       return null;
@@ -172,8 +246,39 @@ class Level {
     return hit.point;
   }
 
-  /// One frame of [delta] seconds: the player walks where the keys point it and fires on a click; the arms, shots'
-  /// shells and dust move on.
+  /// Whether a clear line runs from [from] to [to], through nothing of the yard.
+  bool clear(Vector3 from, Vector3 to) {
+    final way = to.clone().sub(from);
+    raycaster
+      ..set(from, way.clone().normalize())
+      ..far = way.length();
+    return raycaster.intersectObject(yard).isEmpty;
+  }
+
+  /// A creature's lunge landed: it takes [Enemy.damage] of the player's health.
+  void bitten() {
+    if (health.value <= 0) {
+      return;
+    }
+
+    health.value = math.max(0, health.value - Enemy.damage);
+    pain.value = 1;
+  }
+
+  /// Starts again: the player whole at the start, the creatures back where they stood.
+  void restart() {
+    health.value = 100;
+    pain.value = 0;
+    player.place(Vector3(0, 0, 30), 0);
+    weapon.reset();
+
+    for (final enemy in enemies) {
+      enemy.reset();
+    }
+  }
+
+  /// One frame of [delta] seconds: the player walks where the keys point it and fires on a click; the creatures hunt
+  /// them; the arms and the shots' dust move on.
   void frame(double delta) {
     final input = game.input;
 
@@ -181,11 +286,20 @@ class Level {
       onLetGo?.call();
     }
 
-    if (!playing) {
+    // The game's keys are its own, so the menu never sees Command-Q: it quits from here.
+    if (input.isDown('command') && input.wasPressed('quit')) {
+      onQuit?.call();
+      return;
+    }
+
+    // The dead stand still until they start again.
+    final moving = playing && health.value > 0;
+
+    if (!moving) {
       player.step(delta, 0, 0);
     }
 
-    if (playing) {
+    if (moving) {
       player.step(
         delta,
         input.axis('forward'),
@@ -196,10 +310,22 @@ class Level {
     }
 
     // The click that captures the mouse does not fire: only one made while playing.
-    if (playing && input.wasPressed('fire')) {
+    if (moving && input.wasPressed('fire')) {
       shoot();
     }
 
+    if (moving && input.wasPressed('reload')) {
+      weapon.reload();
+    }
+
+    for (final enemy in enemies) {
+      enemy.update(delta, player.position, clear, bitten, enemies);
+    }
+
+    // What the HUD shows of the gun in hand.
+    ammunition.value = (Weapon.name, weapon.loaded, weapon.spare, weapon.action == Handling.reloading);
+
+    pain.value = math.max(0, pain.value - delta * 1.5);
     weapon.update(delta);
     impacts.update(delta);
   }
@@ -228,10 +354,24 @@ class _AppState extends State<App> {
   @override
   void initState() {
     super.initState();
-    level.onLetGo = mouse.release;
+    level
+      ..onLetGo = mouse.release
+      ..onQuit = () => ServicesBinding.instance.exitApplication(ui.AppExitType.required);
     mouse
       ..onMove = level.player.look
       ..captured.addListener(() => level.playing = mouse.captured.value);
+
+    // The dead get the mouse back, to press Play again.
+    level.health.addListener(() {
+      if (level.health.value <= 0) {
+        mouse.release();
+      }
+    });
+  }
+
+  void _again() {
+    level.restart();
+    mouse.capture();
   }
 
   @override
@@ -251,7 +391,11 @@ class _AppState extends State<App> {
         child: PointerInput(
           input: level.game.input,
           child: GestureDetector(
-            onTapDown: (_) => mouse.capture(),
+            onTapDown: (_) {
+              if (level.health.value > 0) {
+                mouse.capture();
+              }
+            },
             child: Stack(
               children: [
                 Positioned.fill(
@@ -262,10 +406,38 @@ class _AppState extends State<App> {
                     onFrame: level.game.frame,
                   ),
                 ),
-                ValueListenableBuilder<bool>(
-                  valueListenable: mouse.captured,
-                  builder: (context, captured, _) {
-                    if (captured) {
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: level.pain,
+                      builder: (context, pain, _) => _Pain(pain),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 28,
+                  bottom: 28,
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: level.health,
+                    builder: (context, health, _) => _Health(health),
+                  ),
+                ),
+                Positioned(
+                  right: 28,
+                  bottom: 28,
+                  child: ValueListenableBuilder<(String, int, int, bool)>(
+                    valueListenable: level.ammunition,
+                    builder: (context, ammunition, _) => _Ammunition(ammunition),
+                  ),
+                ),
+                ListenableBuilder(
+                  listenable: Listenable.merge([mouse.captured, level.health]),
+                  builder: (context, _) {
+                    if (level.health.value <= 0) {
+                      return Positioned.fill(child: _Dead(onAgain: _again));
+                    }
+
+                    if (mouse.captured.value) {
                       return const Center(child: _Crosshair());
                     }
 
@@ -305,9 +477,172 @@ class _Hint extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       decoration: BoxDecoration(color: const ui.Color(0xa0101410), borderRadius: BorderRadius.circular(8)),
       child: const Text(
-        'Click to look around\nW A S D to walk, Shift to run, Space to jump, Esc to let go',
+        'Click to look around\nW A S D to walk, Shift to run, Space to jump\nClick to fire, R to reload\nEsc to let go, ⌘Q to quit',
         textAlign: TextAlign.center,
         style: TextStyle(color: ui.Color(0xffe8e4d8), fontSize: 15, height: 1.5),
+      ),
+    );
+  }
+}
+
+/// Red at the edges of the view, as strong as [pain], from 0 to 1.
+class _Pain extends StatelessWidget {
+  const _Pain(this.pain);
+
+  final double pain;
+
+  @override
+  Widget build(BuildContext context) {
+    if (pain <= 0) {
+      return const SizedBox.shrink();
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          radius: 0.9,
+          colors: [const ui.Color(0x00800000), ui.Color.fromARGB((pain * 170).round(), 150, 0, 0)],
+          stops: const [0.45, 1],
+        ),
+      ),
+    );
+  }
+}
+
+/// The HUD's look: light figures over a dark plate.
+const _plate = ui.Color(0xa0101410);
+const _light = ui.Color(0xffe8e4d8);
+const _dim = ui.Color(0xffa8a498);
+
+/// The player's health, from 100 down: its number over a bar that reddens as it falls.
+class _Health extends StatelessWidget {
+  const _Health(this.health);
+
+  final double health;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 260,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+      decoration: BoxDecoration(color: _plate, borderRadius: BorderRadius.circular(8)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '${health.round()}',
+                style: const TextStyle(color: _light, fontSize: 30, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(width: 8),
+              const Text('Health', style: TextStyle(color: _dim, fontSize: 13)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: SizedBox(
+              height: 10,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  const ColoredBox(color: ui.Color(0x40ffffff)),
+                  FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: health / 100,
+                    child: ColoredBox(
+                      color: ui.Color.lerp(const ui.Color(0xffd23a2a), const ui.Color(0xff8cc04a), health / 100)!,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The gun in hand: its name, the rounds in it over the spare ones, and "Reloading" while it reloads.
+class _Ammunition extends StatelessWidget {
+  const _Ammunition(this.ammunition);
+
+  final (String, int, int, bool) ammunition;
+
+  @override
+  Widget build(BuildContext context) {
+    final (name, loaded, spare, reloading) = ammunition;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      decoration: BoxDecoration(color: _plate, borderRadius: BorderRadius.circular(8)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(name, style: const TextStyle(color: _dim, fontSize: 13)),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                reloading ? '··' : '$loaded',
+                style: TextStyle(
+                  color: loaded == 0 ? const ui.Color(0xffd23a2a) : _light,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                ' / $spare',
+                style: const TextStyle(color: _dim, fontSize: 18, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+          if (reloading) const Text('Reloading', style: TextStyle(color: _dim, fontSize: 12)),
+          if (!reloading && loaded == 0 && spare == 0)
+            const Text('Out of rounds', style: TextStyle(color: _dim, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+/// The screen once the player is dead: Play again starts over.
+class _Dead extends StatelessWidget {
+  const _Dead({required this.onAgain});
+
+  final VoidCallback onAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: const ui.Color(0xb0200404),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'You died',
+              style: TextStyle(color: ui.Color(0xffe8e4d8), fontSize: 44, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 24),
+            GestureDetector(
+              onTap: onAgain,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                decoration: BoxDecoration(color: const ui.Color(0xffe8e4d8), borderRadius: BorderRadius.circular(8)),
+                child: const Text(
+                  'Play again',
+                  style: TextStyle(color: ui.Color(0xff201010), fontSize: 17, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
