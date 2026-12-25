@@ -9,7 +9,7 @@ import 'package:ent_flutter/ent_flutter.dart';
 
 /// The shots' sounds, heard by a listener on the camera.
 class Sounds {
-  Sounds._(this.listener, this.bang, this.tick);
+  Sounds._(this.listener, this.bang, this.tick, this.dry);
 
   /// The sounds heard from [camera], or `null` when there is no output device to play on.
   static Sounds? create(Camera camera) {
@@ -21,7 +21,7 @@ class Sounds {
       // The first HRTF panner builds the database every later one shares: build it while the app starts.
       context.createPanner().panningModel = 'HRTF';
 
-      return Sounds._(listener, _bang(context), _tick(context));
+      return Sounds._(listener, _bang(context), _tick(context), _dry(context));
     } on StateError {
       return null;
     }
@@ -35,18 +35,33 @@ class Sounds {
   /// A bullet striking something.
   final AudioBuffer tick;
 
+  /// The hammer falling on an empty gun.
+  final AudioBuffer dry;
+
   final math.Random _random = math.Random(3);
 
-  /// Plays a shot on the camera, and forgets it in [game] once it has played.
-  void fire(Game game) {
+  /// Plays a shot on the camera, deeper and louder the lower [loudness] is below 1, and forgets it in [game] once it
+  /// has played.
+  void fire(Game game, double loudness) {
     final sound = Sound(listener)
       ..setBuffer(bang)
-      ..setVolume(0.8)
-      ..setPlaybackRate(0.96 + _random.nextDouble() * 0.08);
+      ..setVolume(math.min(1, 0.8 / loudness))
+      ..setPlaybackRate(loudness * (0.96 + _random.nextDouble() * 0.08));
 
     listener.parent!.add(sound);
     sound.play();
     game.after(1.2, () => sound.parent?.remove(sound));
+  }
+
+  /// Plays the click of an empty gun on the camera.
+  void click(Game game) {
+    final sound = Sound(listener)
+      ..setBuffer(dry)
+      ..setVolume(0.6);
+
+    listener.parent!.add(sound);
+    sound.play();
+    game.after(0.3, () => sound.parent?.remove(sound));
   }
 
   /// Plays a strike at [at], in the world's space, and forgets it in [game] once it has played.
@@ -89,6 +104,23 @@ class Sounds {
               1.4 * low * math.exp(-t * 22) +
               0.8 * math.sin(phase) * math.exp(-t * 25) +
               (t < 0.14 ? 0.0 : 0.35 * body * math.exp(-(t - 0.14) * 5)));
+    }
+
+    return buffer;
+  }
+
+  static AudioBuffer _dry(NativeAudioContext context) {
+    final rate = context.sampleRate;
+    final buffer = context.createBuffer(1, (0.08 * rate).round(), rate);
+    final data = buffer.getChannelData(0);
+    final random = math.Random(21);
+
+    // A bright, dry tick of metal: noise gone in five milliseconds, ringing at 3.2 kHz a little longer.
+    for (var i = 0; i < data.length; i++) {
+      final t = i / rate;
+      data[i] =
+          (random.nextDouble() * 2 - 1) * math.exp(-t * 900) +
+          0.4 * math.sin(2 * math.pi * 3200 * t) * math.exp(-t * 120);
     }
 
     return buffer;
@@ -156,6 +188,11 @@ class Impacts extends Group {
       ..needsUpdate = true;
   }
 
+  /// A spray of dark red off a creature hit at [point], back towards [normal].
+  void splash(Vector3 point, Vector3 normal) {
+    _spray(point, normal, 0x5a0d0a, 10);
+  }
+
   /// Marks the surface at [point], whose outward normal is [normal], and throws dust off it.
   void hit(Vector3 point, Vector3 normal) {
     final mark = Mesh(_mark, _spot)
@@ -169,10 +206,15 @@ class Impacts extends Group {
       remove(_marks.removeAt(0));
     }
 
-    for (var k = 0; k < 7; k++) {
+    _spray(point, normal, 0xb8b0a2, 7);
+  }
+
+  // Throws [count] grains of [color] off [point], mostly along [normal].
+  void _spray(Vector3 point, Vector3 normal, int color, int count) {
+    for (var k = 0; k < count; k++) {
       final grain = Mesh(
         _grain,
-        MeshBasicMaterial({'color': 0xb8b0a2, 'transparent': true, 'opacity': 0.9, 'depthWrite': false}),
+        MeshBasicMaterial({'color': color, 'transparent': true, 'opacity': 0.9, 'depthWrite': false}),
       )..position.copy(point);
       add(grain);
       _dust.add((
