@@ -49,6 +49,12 @@ void main() {
     level.player.look(0, 0);
   }
 
+  // Where [name], a part of the arms and revolver, is in the camera's space.
+  Vector3 part(String name) {
+    level.camera.updateMatrixWorld(true);
+    return level.camera.worldToLocal(level.weapon.model.getObjectByName(name)!.getWorldPosition(Vector3()));
+  }
+
   // Runs the game for [seconds] at 60 frames a second with [keys] held.
   void hold(double seconds, List<String> keys) {
     for (final key in keys) {
@@ -181,40 +187,44 @@ void main() {
     expect(weapon.spare, Weapon.spareRounds - Weapon.capacity);
   });
 
-  testWidgets('a reload tilts the revolver about the grip, and the left hand loads it', (tester) async {
+  testWidgets('a reload swings the cylinder out, takes six fresh rounds in, and closes it', (tester) async {
     level.player.place(Vector3(0, 0, 140), 0);
     final weapon = level.weapon;
     hold(0.3, []);
     weapon.shoot();
     hold(0.7, []);
-
-    // Out of a reload the left arm is folded away.
-    expect(weapon.shoulder.scale.x, lessThan(0.01));
+    // The cylinder in the revolver's own frame, in its centimetres: closed is where it sits in the frame, wherever the
+    // gun is.
+    Vector3 cylinder() =>
+        weapon.base.worldToLocal(weapon.model.getObjectByName('cylinder')!.getWorldPosition(Vector3()));
+    final closed = cylinder();
+    final rounds = [for (var k = 1; k <= 6; k++) part('bullet$k')];
     weapon.reload();
-    final rest = Weapon.rest.clone();
-    var farthest = 0.0;
-    var nearest = double.infinity;
+    var open = 0.0;
+    final moved = List.filled(6, 0.0);
 
     for (var k = 0; k < (Weapon.reloading * 60).round(); k++) {
       step();
-      final grip = rest.clone().applyMatrix4(
-        Matrix4()..compose(weapon.kick.position, weapon.kick.quaternion, weapon.kick.scale),
-      );
-      farthest = math.max(farthest, grip.distanceTo(rest));
+      open = math.max(open, cylinder().distanceTo(closed));
 
-      // While the loader is up, the left hand holds it, within a hand's breadth of the rounds it carries.
-      if (weapon.loader.visible) {
-        final carried = Box3().setFromObject(weapon.loader).getCenter(Vector3());
-        nearest = math.min(nearest, weapon.left.getWorldPosition(Vector3()).distanceTo(carried));
-        expect(weapon.shoulder.scale.x, 1);
+      for (var j = 0; j < 6; j++) {
+        moved[j] = math.max(moved[j], part('bullet${j + 1}').distanceTo(rounds[j]));
       }
     }
 
-    debugPrint('grip moves at most $farthest; the left hand comes within $nearest of the loader');
-    expect(farthest, lessThan(0.08));
-    expect(nearest, lessThan(0.12));
-    expect(weapon.loader.visible, isFalse);
-    expect(weapon.rounds.visible, isTrue);
+    step();
+    debugPrint(
+      'the cylinder swings out ${open.toStringAsFixed(1)} cm; the rounds move ${moved.map((m) => m.toStringAsFixed(2))}',
+    );
+    expect(open, greaterThan(2));
+
+    // Every round leaves its chamber (thrown out, a fresh one put in); the cylinder ends back where it was.
+    for (final distance in moved) {
+      expect(distance, greaterThan(0.03));
+    }
+
+    expect(cylinder().distanceTo(closed), lessThan(0.1));
+    expect(weapon.action, Handling.ready);
   });
 
   testWidgets('Command-Q quits', (tester) async {
@@ -229,6 +239,31 @@ void main() {
       ..release('MetaLeft');
     level.onQuit = null;
     expect(quit, isTrue);
+  });
+
+  testWidgets('a shot pulls the trigger, the trigger finger with it, and turns the cylinder', (tester) async {
+    level.player.place(Vector3(0, 0, 140), 0);
+    final weapon = level.weapon;
+    hold(0.3, []);
+    final trigger = weapon.model.getObjectByName('trigger')!.quaternion.clone();
+    final finger = weapon.model.getObjectByName('R_point2')!.quaternion.clone();
+    final cylinder = weapon.model.getObjectByName('cylinder')!.quaternion.clone();
+    var pulled = 0.0;
+    var curled = 0.0;
+    var turned = 0.0;
+    weapon.shoot();
+
+    for (var k = 0; k < 30; k++) {
+      step();
+      pulled = math.max(pulled, weapon.model.getObjectByName('trigger')!.quaternion.angleTo(trigger));
+      curled = math.max(curled, weapon.model.getObjectByName('R_point2')!.quaternion.angleTo(finger));
+      turned = math.max(turned, weapon.model.getObjectByName('cylinder')!.quaternion.angleTo(cylinder));
+    }
+
+    debugPrint('the trigger turns $pulled, the finger $curled, the cylinder $turned');
+    expect(pulled, greaterThan(0.1));
+    expect(curled, greaterThan(0.05));
+    expect(turned, greaterThan(0.5));
   });
 
   testWidgets('a reload does nothing with a full revolver', (tester) async {
@@ -247,9 +282,7 @@ void main() {
     hold(0.1, []);
     expect(level.weapon.action, Handling.ready);
     expect(level.weapon.loaded, Weapon.capacity);
-    expect(level.weapon.loader.visible, isFalse);
-    expect(level.weapon.rounds.visible, isTrue);
-    expect(level.weapon.shoulder.scale.x, lessThan(0.01));
+    expect(level.weapon.cycle.isRunning(), isFalse);
   });
 
   testWidgets('one revolver round takes a creature down, and it sinks away', (tester) async {
@@ -382,7 +415,7 @@ void main() {
       level.player.place(Vector3(0, 0, 0), -math.pi / 2);
       hold(0.3, []);
       level.camera.updateMatrixWorld(true);
-      final grip = level.weapon.frame.getWorldPosition(Vector3());
+      final grip = level.weapon.base.getWorldPosition(Vector3());
       final side = PerspectiveCamera(35, 1.6, 0.01, 50)
         ..position.copy(grip).add(Vector3(0, 0.05, 0.6))
         ..lookAt(grip);

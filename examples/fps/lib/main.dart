@@ -30,7 +30,7 @@ Future<void> main() async {
 
 /// The scene and its per-frame loop, without widgets, so a test can drive it directly.
 class Level {
-  Level(this.renderer, Object3D kit, GLTF arms, GLTF revolver, GLTF creature) : yard = Yard(kit) {
+  Level(this.renderer, Object3D kit, GLTF revolver, GLTF creature) : yard = Yard(kit) {
     renderer
       ..shadowMap.enabled = true
       ..shadowMap.type = PCFShadowMap;
@@ -59,7 +59,7 @@ class Level {
       ..add(camera);
     collision = Collision(yard);
     player = Player(collision, camera)..place(Vector3(0, 0, 30), 0);
-    weapon = Weapon(camera, arms.scene!, arms.animations, revolver, scene);
+    weapon = Weapon(camera, revolver, scene);
     sounds = Sounds.create(camera);
 
     // Four creatures about the yard, each facing away from the gate.
@@ -90,7 +90,7 @@ class Level {
       ..everyFrame(frame);
   }
 
-  /// Reads the yard's pack, the arms, the revolver and the creature from the app's assets, and lays the yard out.
+  /// Reads the yard's pack, the arms with their revolver and the creature from the app's assets, and lays the yard out.
   static Future<Level> load(GpuRenderer renderer) async {
     FlutterPlatform.install();
 
@@ -103,7 +103,6 @@ class Level {
     return Level(
       renderer,
       (await read('Industrial_exterior_v2.glb')).scene!,
-      await read('arms.glb'),
       await read('revolver.glb'),
       await read('enemy.glb'),
     );

@@ -29,7 +29,7 @@ void main() {
     final png = await tester.runAsync(() => image!.toByteData(format: ui.ImageByteFormat.png));
     File('${Directory.systemTemp.path}/hud.png').writeAsBytesSync(png!.buffer.asUint8List());
     expect(find.text('55'), findsOneWidget);
-    expect(find.text('629 Classic'), findsOneWidget);
+    expect(find.text('Revolver'), findsOneWidget);
     expect(find.text('6'), findsOneWidget);
     expect(find.text(' / 18'), findsOneWidget);
   });
