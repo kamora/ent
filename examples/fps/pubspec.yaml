@@ -23,7 +23,6 @@ dev_dependencies:
 flutter:
   assets:
     - assets/Industrial_exterior_v2.glb
-    - assets/arms.glb
     - assets/enemy.glb
     - assets/revolver.glb
 
