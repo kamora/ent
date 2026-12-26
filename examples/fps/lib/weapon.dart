@@ -9,7 +9,8 @@ enum Handling { ready, reloading }
 /// stay in view wherever it looks: both hands hold it out ahead. Its one animation is cut in two: a shot, which pulls
 /// the trigger, drops the hammer, turns the cylinder and kicks the revolver up, with fire and light at the muzzle; and
 /// the reload, which swings the cylinder out, throws the spent rounds out, puts six fresh ones in one by one, closes the
-/// cylinder and spins it.
+/// cylinder and spins it. The animation pushes the rounds out and back in; here they leave, as casings that fall to the
+/// ground, and each chamber stays empty until its fresh round goes in.
 class Weapon {
   /// Hangs [rig] (the arms and revolver's glTF) from [camera], its eye on the camera; [world] is the scene.
   Weapon(this.camera, GLTF rig, this.world) : model = rig.scene! {
@@ -97,6 +98,24 @@ class Weapon {
   /// The revolver's frame, which the muzzle's fire hangs from.
   late final Object3D base;
 
+  /// The six rounds in the cylinder, in the order the reload puts them back.
+  late final List<Object3D> rounds = [for (var k = 1; k <= capacity; k++) model.getObjectByName('bullet$k')!];
+
+  /// The reload's frames, on the animation's timeline: the ejector has pushed the rounds out by [thrown], and the k-th
+  /// fresh round (from 0) leaves the hand for its chamber at [refilled] plus [every] times k.
+  static const thrown = 43.0;
+  static const refilled = 52.0;
+  static const every = 23.0;
+
+  /// A spent casing: a round without its bullet, cut off past [mouth] along the round's length (in its centimetres;
+  /// the rim is at -2.2, the bullet from 2.5 to its tip), its open mouth drawn from inside too.
+  late final Mesh shell = _cut(rounds.first as Mesh);
+  static const mouth = 2.45;
+
+  /// The spent casings falling or lying on the ground, until they are [kept] seconds old.
+  final List<Casing> casings = [];
+  static const kept = 5.0;
+
   late final AnimationMixer mixer;
 
   /// The animation's parts: a shot, whose first frame is also the hold, and the reload.
@@ -173,10 +192,14 @@ class Weapon {
     return group;
   }
 
-  // The hold: the shot's first frame, held.
+  // The hold: the shot's first frame, held, every round in its chamber.
   void _rest() {
     _play(shot);
     shot.paused = true;
+
+    for (final round in rounds) {
+      round.visible = true;
+    }
   }
 
   // Plays [action] alone, from its start.
@@ -240,6 +263,12 @@ class Weapon {
     _cooling = 0;
     _burning = 0;
     _rest();
+
+    for (final casing in casings) {
+      casing.mesh.removeFromParent();
+    }
+
+    casings.clear();
   }
 
   /// The muzzle, in the world's space.
@@ -255,6 +284,7 @@ class Weapon {
 
     if (action == Handling.reloading) {
       _time += delta;
+      _empty(delta);
     }
 
     if (action == Handling.reloading && _time >= reloading) {
@@ -265,9 +295,114 @@ class Weapon {
       _rest();
     }
 
+    _fall(delta);
     _burning -= delta;
     fire.visible = _burning > 0;
     flash.intensity = _burning > 0 ? 6 * recoil : 0;
     flash.position.copy(camera.worldToLocal(muzzleInWorld()));
   }
+
+  // During a reload: once the ejector has pushed the rounds out, they leave as casings, and each chamber shows empty
+  // until its fresh round sets off for it.
+  void _empty(double delta) {
+    final frame = 15 + cycle.time * frames;
+    final before = frame - delta * pace * frames;
+    camera.updateMatrixWorld(true);
+
+    for (final (k, round) in rounds.indexed) {
+      if (before < thrown && frame >= thrown) {
+        _throw(round);
+      }
+
+      round.visible = frame < thrown || frame >= refilled + every * k;
+    }
+  }
+
+  // A casing where [round] is, thrown out the way the ejector pushed it, falling with a little spin.
+  void _throw(Object3D round) {
+    final mesh = shell.clone()..castShadow = true;
+    final size = round.getWorldScale(Vector3()).z;
+    round.getWorldPosition(mesh.position);
+    round.getWorldQuaternion(mesh.quaternion);
+    mesh.scale.setScalar(size);
+    world.add(mesh);
+    final out = Vector3(0, -1, 0).transformDirection(round.parent!.matrixWorld);
+    final aside = Vector3(_random.nextDouble() - 0.5, 0, _random.nextDouble() - 0.5);
+    casings.add(
+      Casing(
+        mesh,
+        out.multiplyScalar(0.8).addScaledVector(aside, 0.4),
+        Vector3(_random.nextDouble() - 0.5, _random.nextDouble() - 0.5, _random.nextDouble() - 0.5)..multiplyScalar(12),
+      ),
+    );
+  }
+
+  static Mesh _cut(Mesh round) {
+    final geometry = round.geometry.clone();
+    final position = geometry.attributes['position'] as BufferAttribute;
+    final index = geometry.index!;
+    final kept = <int>[];
+
+    for (var i = 0; i < index.count; i += 3) {
+      final corners = [for (var j = i; j < i + 3; j++) index.getX(j).toInt()];
+      if (corners.every((corner) => position.getY(corner) < mouth)) {
+        kept.addAll(corners);
+      }
+    }
+
+    geometry.setIndex(kept);
+    return Mesh(geometry, (round.material as Material).clone()..side = DoubleSide);
+  }
+
+  // The casings fall to the ground, at height 0, lie there on their sides, and go once [kept] seconds old.
+  void _fall(double delta) {
+    for (final casing in casings) {
+      casing.age += delta;
+
+      if (casing.lying) {
+        continue;
+      }
+
+      casing.velocity.y -= 9.8 * delta;
+      casing.mesh.position.addScaledVector(casing.velocity, delta);
+      casing.mesh.rotation.set(
+        casing.mesh.rotation.x + casing.spin.x * delta,
+        casing.mesh.rotation.y + casing.spin.y * delta,
+        casing.mesh.rotation.z + casing.spin.z * delta,
+      );
+
+      if (casing.mesh.position.y > Casing.radius) {
+        continue;
+      }
+
+      // Landed: on its side, its length (the round's y) along the ground, turned any way.
+      casing.lying = true;
+      casing.mesh.position.y = Casing.radius;
+      casing.mesh.quaternion
+        ..setFromAxisAngle(Vector3(0, 1, 0), _random.nextDouble() * math.pi * 2)
+        ..multiply(Quaternion().setFromAxisAngle(Vector3(1, 0, 0), math.pi / 2));
+    }
+
+    for (final casing in casings.where((casing) => casing.age > kept)) {
+      casing.mesh.removeFromParent();
+    }
+
+    casings.removeWhere((casing) => casing.age > kept);
+  }
+}
+
+/// A spent casing thrown out of the cylinder: its mesh in the world, how fast it moves and spins, and its age in seconds.
+class Casing {
+  Casing(this.mesh, this.velocity, this.spin);
+
+  final Object3D mesh;
+  final Vector3 velocity;
+  final Vector3 spin;
+  double age = 0;
+
+  /// Whether it has landed and lies still.
+  bool lying = false;
+
+  /// How high its middle lies off the ground: about a casing's radius, in metres.
+  static const radius = 0.006;
 }
