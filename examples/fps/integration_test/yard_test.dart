@@ -70,6 +70,18 @@ void main() {
     }
   }
 
+  testWidgets('every pipe piece stands on the ground, none hangs in the air', (tester) async {
+    final pipes = level.yard.getObjectByName('Pipes')!;
+    level.yard.updateMatrixWorld(true);
+
+    for (final piece in pipes.children) {
+      final box = Box3().setFromObject(piece);
+      expect(box.min.y, lessThan(0.1), reason: '${piece.name} starts ${box.min.y.toStringAsFixed(2)} m up');
+    }
+
+    expect(pipes.children, isNotEmpty);
+  });
+
   testWidgets('it stands on the asphalt', (tester) async {
     level.player.place(Vector3(0, 1, 30), 0);
     hold(1, []);
@@ -420,6 +432,11 @@ void main() {
       await shot('yard_north', Vector3(-10, 0, 10), 0.3, 0.05);
       await shot('yard_west', Vector3(10, 0, -10), math.pi / 2 + 0.3, 0);
       await shot('yard_south', Vector3(0, 0, -20), math.pi, 0);
+      await shot('yard_pipes', Vector3(0, 0, -4), -0.54, 0.1);
+
+      // The arch face on, from the side its support towers stand on.
+      final arch = Box3().setFromObject(level.yard.getObjectByName('Pipes_arch')!).getCenter(Vector3());
+      await shot('yard_arch', Vector3(arch.x + 9, 0, arch.z), math.pi / 2, 0.15);
 
       // A shot at the barn, just after it leaves (the fire at the muzzle), then a moment later (the shell in the air).
       level.player.place(Vector3(-14, 0, 8), math.pi / 2);

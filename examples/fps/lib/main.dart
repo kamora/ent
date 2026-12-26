@@ -3,8 +3,8 @@
 // mouse looks around, W, A, S, D or the arrows walk, Shift runs, Space jumps, a click fires, R reloads, ~ shows or
 // hides the help, and Command-Q quits. Warehouses, walls, containers and crates stop the walker; it climbs onto what it
 // can jump onto. A shot kicks and flashes, and marks what it hits with a puff of dust. Creatures roam the yard; one
-// that sees or hears the player runs at them and lunges, and one revolver round brings it down. Under an overcast sky,
-// in a haze, with the sun's shadows.
+// that sees or hears the player runs at them and lunges, and one revolver round brings it down. Under a cloudy sky with
+// a low sun, in a thick mist, with the sun's shadows.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -30,16 +30,17 @@ Future<void> main() async {
 
 /// The scene and its per-frame loop, without widgets, so a test can drive it directly.
 class Level {
-  Level(this.renderer, Object3D kit, GLTF revolver, GLTF creature) : yard = Yard(kit) {
+  Level(this.renderer, Object3D kit, GLTF revolver, GLTF creature, Texture sky) : yard = Yard(kit) {
     renderer
       ..shadowMap.enabled = true
       ..shadowMap.type = PCFShadowMap;
+    // The sun where the sky has it: about 24° up, toward +z (its place in the panorama, a quarter of the way round).
     sun
       ..castShadow = true
       ..shadow.mapSize.set(4096, 4096)
       ..shadow.bias = -0.0004
       ..shadow.normalBias = 0.04
-      ..position.set(-40, 70, 30)
+      ..position.copy(Vector3(0.02, 0.41, 0.91).normalize().multiplyScalar(85))
       ..target.position.set(0, 0, 0);
     (sun.shadow.camera as OrthographicCamera)
       ..left = -60
@@ -49,13 +50,16 @@ class Level {
       ..near = 1
       ..far = 200;
     scene
-      ..background = sky()
-      ..fog = FogExp2(haze, 0.018)
+      ..background = (sky
+        ..mapping = EquirectangularReflectionMapping
+        ..colorSpace = SRGBColorSpace)
+      ..fog = FogExp2(haze, mist)
       ..add(HemisphereLight(0xc8d0d8, 0x4a4438, 1.4))
       ..add(sun)
       ..add(sun.target)
       ..add(yard)
       ..add(impacts)
+      ..add(veil)
       ..add(camera);
     collision = Collision(yard);
     player = Player(collision, camera)..place(Vector3(0, 0, 30), 0);
@@ -106,12 +110,47 @@ class Level {
       (await read('Industrial_exterior_v2.glb')).scene!,
       await read('revolver.glb'),
       await read('enemy.glb'),
+      await TextureLoader().loadAsync('assets/sky.png'),
     );
   }
 
-  /// The overcast sky's colors overhead and at the horizon; the haze takes the horizon's, so the asphalt fades into it.
-  static const overhead = 0x8e979c;
-  static const haze = 0xb4b8b2;
+  /// The haze: the sky's color at the horizon, so the asphalt fades into it.
+  static const haze = 0xcfccc3;
+
+  /// The mist: how thick it lies over the yard, and how much of the sky it still hides straight overhead.
+  static const mist = 0.045;
+  static const overhead = 0.55;
+
+  /// The mist over the sky, which the fog does not reach: a sphere round the player in the haze's color, as thick as
+  /// the mist at the horizon and below it, thinning to [overhead] straight up. It is drawn behind everything nearer.
+  final Mesh veil = Mesh(
+    SphereGeometry(150, 48, 24),
+    MeshBasicMaterial({
+      'color': haze,
+      'map': _thinning(),
+      'transparent': true,
+      'depthWrite': false,
+      'fog': false,
+      'side': BackSide,
+    }),
+  );
+
+  // The veil's thickness from straight down (the first row) to straight up, in its alpha.
+  static DataTexture _thinning() {
+    const rows = 64;
+    final data = Uint8List(rows * 4);
+
+    for (var row = 0; row < rows; row++) {
+      final height = math.max(row / (rows - 1) * 2 - 1, 0.0);
+      final alpha = 1 - (1 - overhead) * math.pow(height, 0.6);
+      data.setAll(row * 4, [255, 255, 255, (alpha * 255).round()]);
+    }
+
+    return DataTexture(data, 1, rows)
+      ..magFilter = LinearFilter
+      ..minFilter = LinearFilter
+      ..needsUpdate = true;
+  }
 
   final GpuRenderer renderer;
 
@@ -161,27 +200,6 @@ class Level {
 
   /// Hears Command-Q, which quits.
   void Function()? onQuit;
-
-  /// The sky as an equirectangular gradient: the haze below the horizon, then up to [overhead].
-  static DataTexture sky() {
-    const rows = 64;
-    final data = Uint8List(rows * 4);
-
-    for (var row = 0; row < rows; row++) {
-      // The row's elevation, from -1 straight down to 1 straight up; below the horizon it is all haze.
-      final hex = Color(haze)
-          .lerp(Color(overhead), math.pow(math.max(row / (rows - 1) * 2 - 1, 0.0), 0.5).toDouble())
-          .getHex();
-      data.setAll(row * 4, [hex >> 16 & 0xff, hex >> 8 & 0xff, hex & 0xff, 255]);
-    }
-
-    return DataTexture(data, 1, rows)
-      ..mapping = EquirectangularReflectionMapping
-      ..magFilter = LinearFilter
-      ..minFilter = LinearFilter
-      ..colorSpace = SRGBColorSpace
-      ..needsUpdate = true;
-  }
 
   /// Fires a shot straight ahead, where the crosshair is, if the gun in hand is ready and loaded (an empty one clicks
   /// and starts reloading): the gun kicks the view up a little, every creature within 45 metres hears it, and what the
@@ -302,6 +320,9 @@ class Level {
 
     // What the HUD shows of the gun in hand.
     ammunition.value = (weapon.loaded, weapon.spare, weapon.action == Handling.reloading);
+
+    // The mist over the sky stays round the player.
+    veil.position.copy(player.eye);
 
     // Paused, nothing moves; the dead are not paused, the creatures go on round them.
     if (!playing && health.value > 0) {

@@ -76,23 +76,26 @@ class Yard extends Group {
     put('Liquid_reservoir_1', 16, -26);
     put('Liquid_reservoir_2', 6, -32);
     put('Liquid_reservoir_2', 8.5, -33.5);
-    group(
-      const [
-        'Pipes_arch',
-        'Pipes_horizontal_long',
-        'Pipes_horizontal_short',
-        'Pipes_horizontal_turn_1',
-        'Pipes_horizontal_turn_2',
-        'Pipes_out_1',
-        'Pipes_out_2',
-        'Pipes_support',
-        'Pipes_vertical_long',
-        'Pipes_vertical_short',
-        'Pipes_vertical_turn',
-      ],
+    // The pack's pipe pieces that stand on the ground by themselves, as it lays them out side by side; its elbows,
+    // vents and the column in three parts join onto nothing here, and would hang in the air.
+    final pipes = group(
+      const ['Pipes_arch', 'Pipes_horizontal_long', 'Pipes_horizontal_short', 'Pipes_support'],
       6,
       -14,
     );
+
+    // The arch comes out of the ground: sunk so its open ends are under the asphalt, its legs clamped to a support
+    // tower each, on the side away from the long run (in the pack's metres: the legs' clamps reach out to x 30.35, the
+    // legs stand at z -35.9 and -30.1).
+    pipes.getObjectByName('Pipes_arch')!.position.y -= 1;
+
+    for (final leg in [-35.9, -30.1]) {
+      pipes.add(
+        standing('Pipes_support')
+          ..position.set(30.35 + 0.42, 0, leg)
+          ..rotation.y = math.pi / 2,
+      );
+    }
 
     // Barrels, crates, pallets and sacks in the middle, for cover.
     for (final (k, (x, z)) in [(-2.0, 2.0), (-1.3, 2.5), (-2.2, 3.0), (-1.4, 3.4), (12.0, 10.0), (12.7, 9.6)].indexed) {
@@ -129,34 +132,48 @@ class Yard extends Group {
   /// Adds a copy of the pack's piece [name], standing on the ground (or [up] metres above it) with the middle of its
   /// footprint at [x], [z], turned by [facing] around the vertical.
   Object3D put(String name, double x, double z, {double up = 0, double facing = 0}) {
-    final piece = kit.getObjectByName(name)!.clone()..position.set(0, 0, 0);
-    final holder = Group()..add(piece);
-    holder.updateMatrixWorld(true);
-    final box = Box3().setFromObject(piece);
-    final center = box.getCenter(Vector3());
-    piece.position.set(-center.x, -box.min.y, -center.z);
-    holder
-      ..name = name
+    final holder = standing(name)
       ..position.set(x, up, z)
       ..rotation.y = facing;
     add(holder);
     return holder;
   }
 
-  /// Adds copies of the pack's pieces [names] as the pack lays them out together, moved so the middle of their
-  /// footprint is at [x], [z], on the ground.
-  void group(List<String> names, double x, double z) {
-    final holder = Group();
+  /// A copy of the pack's piece [name] in a holder named for it, the middle of its footprint at the holder's origin and
+  /// its foot on the holder's ground.
+  Object3D standing(String name) {
+    final piece = kit.getObjectByName(name)!.clone()..position.set(0, 0, 0);
+    final holder = Group()
+      ..name = name
+      ..add(piece);
+    holder.updateMatrixWorld(true);
+    final box = Box3().setFromObject(piece);
+    final center = box.getCenter(Vector3());
+    piece.position.set(-center.x, -box.min.y, -center.z);
+    return holder;
+  }
+
+  /// Adds copies of the pack's pieces [names] as the pack lays them out together, each on the ground, moved so the
+  /// middle of their footprint is at [x], [z].
+  Object3D group(List<String> names, double x, double z) {
+    final holder = Group()..name = 'Pipes';
 
     for (final name in names) {
       holder.add(kit.getObjectByName(name)!.clone());
     }
 
     holder.updateMatrixWorld(true);
-    final box = Box3().setFromObject(holder);
-    final center = box.getCenter(Vector3());
-    holder.position.set(x - center.x, -box.min.y, z - center.z);
+
+    // Each on the ground: the pack has them at slightly different heights.
+    for (final piece in holder.children) {
+      piece.position.y -= Box3().setFromObject(piece).min.y;
+    }
+
+    holder.updateMatrixWorld(true);
+    final center = Box3().setFromObject(holder).getCenter(Vector3());
+    holder.position.set(x - center.x, 0, z - center.z);
     add(holder);
+    return holder;
   }
 
   /// Puts [names] side by side along a line of the yard, 2 metres apart, from [from]: along z at x = [side] when
