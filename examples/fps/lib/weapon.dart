@@ -109,9 +109,6 @@ class Weapon {
   /// How much faster than drawn the reload plays.
   static const pace = 1.5;
 
-  /// What the HUD calls it.
-  static const name = 'Revolver';
-
   /// How many rounds it holds, and how many spare ones it starts with.
   static const capacity = 6;
   static const spareRounds = 18;
