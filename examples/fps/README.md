@@ -6,9 +6,9 @@ pauses again, and Command-Q quits. Warehouses, a concrete wall, a fence, contain
 around and between, under an overcast sky, in a haze, with the sun's shadows. Both gloved hands hold a big revolver out
 ahead, 6 rounds and 18 spare: a shot pulls the trigger, drops the hammer, turns the cylinder, kicks the revolver up,
 flashes at the muzzle, and marks what it hits with a puff of dust. An empty revolver clicks and reloads: the cylinder
-swings out, the spent rounds are thrown out, the left hand puts six fresh ones in one by one, and the cylinder closes
-and spins. The bottom right corner shows a bullet for each round in the revolver, an outline for each empty chamber, and
-the spare rounds under them.
+swings out, the spent casings are thrown out and fall to the ground, where they lie a few seconds, the empty chambers
+wait, the left hand puts six fresh ones in one by one, and the cylinder closes and spins. The bottom right corner shows
+a bullet for each round in the revolver, an outline for each empty chamber, and the spare rounds under them.
 
 Four creatures roam the yard, each about where it started, stopping to watch. One that sees you within 40 metres, or
 hears a shot within 45, screams and runs at you, faster than you walk, stepping round what stops it, and never gives

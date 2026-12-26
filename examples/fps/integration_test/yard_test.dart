@@ -227,6 +227,55 @@ void main() {
     expect(weapon.action, Handling.ready);
   });
 
+  testWidgets('a reload throws six casings to the ground, and leaves each chamber empty until its fresh round', (
+    tester,
+  ) async {
+    level.player.place(Vector3(0, 0, 140), 0);
+    final weapon = level.weapon;
+    hold(0.3, []);
+    weapon.shoot();
+    hold(0.7, []);
+    weapon.reload();
+    final empty = List.filled(6, false);
+    var thrown = 0;
+    var landed = 0;
+
+    for (var k = 0; k < (Weapon.reloading * 60).round(); k++) {
+      step();
+      thrown = math.max(thrown, weapon.casings.length);
+      landed = math.max(landed, weapon.casings.where((casing) => casing.lying).length);
+
+      // Before the first fresh round goes in, all six chambers are empty at once.
+      final frame = 15 + weapon.cycle.time * Weapon.frames;
+      if (frame > Weapon.thrown + 1 && frame < Weapon.refilled) {
+        for (final (j, round) in weapon.rounds.indexed) {
+          empty[j] = !round.visible;
+        }
+      }
+    }
+
+    step();
+    debugPrint('casings: $thrown thrown, $landed on the ground');
+    expect(thrown, 6);
+
+    // A casing is the round without its bullet: what it draws ends before the round's tip.
+    double tip(BufferGeometry geometry) {
+      final position = geometry.attributes['position'] as BufferAttribute;
+      final index = geometry.index!;
+      return [for (var i = 0; i < index.count; i++) position.getY(index.getX(i).toInt()).toDouble()].reduce(math.max);
+    }
+
+    expect(tip(weapon.shell.geometry), lessThan(Weapon.mouth));
+    expect(tip((weapon.rounds.first as Mesh).geometry), greaterThan(Weapon.mouth + 1));
+    expect(landed, 6);
+    expect(empty, everyElement(isTrue));
+    expect(weapon.rounds.every((round) => round.visible), isTrue);
+
+    // They lie there a while, then go.
+    hold(Weapon.kept, []);
+    expect(weapon.casings, isEmpty);
+  });
+
   testWidgets('paused, a hunting creature stops where it is, and goes on once playing again', (tester) async {
     final enemy = level.enemies.first;
     level.player.place(Vector3(-18, 0, 14), 0);
@@ -437,6 +486,39 @@ void main() {
         level.renderer.render(level.scene, level.camera);
         await save(level.renderer, 'revolver_$name');
       }
+
+      // A reload: the casings just thrown out, the empty cylinder, and the casings on the ground.
+      level.restart();
+      level.player.place(Vector3(0, 0, 0), -math.pi / 2);
+      hold(0.3, []);
+      level.weapon.shoot();
+      hold(0.7, []);
+      level.weapon.reload();
+
+      Future<void> until(double frame, String name) async {
+        while (15 + level.weapon.cycle.time * Weapon.frames < frame) {
+          step();
+        }
+
+        level.renderer.render(level.scene, level.camera);
+        await save(level.renderer, name);
+      }
+
+      await until(Weapon.thrown + 2, 'reload_thrown');
+      await until(Weapon.thrown + 6, 'reload_falling');
+      await until(Weapon.refilled - 1, 'reload_empty');
+      hold(1.5, []);
+      final lying = Vector3();
+
+      for (final casing in level.weapon.casings) {
+        lying.addScaledVector(casing.mesh.position, 1 / level.weapon.casings.length);
+      }
+
+      final down = PerspectiveCamera(40, 1.6, 0.01, 50)
+        ..position.copy(lying).add(Vector3(0.5, 0.12, 0.5))
+        ..lookAt(lying);
+      level.renderer.render(level.scene, down);
+      await save(level.renderer, 'reload_ground');
 
       // The revolver from the side, in the hand.
       level.restart();
