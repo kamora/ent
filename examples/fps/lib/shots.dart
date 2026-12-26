@@ -13,6 +13,8 @@ class Sounds {
 
   /// The sounds heard from [camera], or `null` when there is no output device to play on.
   static Sounds? create(Camera camera) {
+    NativeAudioContext.install();
+
     try {
       final listener = AudioListener();
       camera.add(listener);
@@ -51,6 +53,17 @@ class Sounds {
     listener.parent!.add(sound);
     sound.play();
     game.after(1.2, () => sound.parent?.remove(sound));
+  }
+
+  /// Plays [data], an encoded file, over and over at [volume], to the listener's ears rather than from a place.
+  void loop(Uint8List data, double volume) {
+    final context = listener.context as NativeAudioContext;
+    final gain = context.createGain()..gain.value = volume;
+    gain.connect(listener.getInput());
+    context.createStreamSource(data)
+      ..loop = true
+      ..connect(gain)
+      ..start();
   }
 
   /// Plays the click of an empty gun on the camera.

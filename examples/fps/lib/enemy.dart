@@ -8,33 +8,152 @@ import 'walker.dart';
 /// What a creature is doing.
 enum Mood { watching, roaming, screaming, hunting, lunging, flinching, falling, gone }
 
+/// An animation a creature plays for one of its moods: its [clip] by name, at [pace] (0 holds its first frame), once
+/// or looping.
+class Motion {
+  const Motion(this.clip, {this.pace = 1, this.once = false});
+
+  final String clip;
+  final double pace;
+  final bool once;
+}
+
+/// What sort of creature it is: its animations for each mood, how fast it walks and hunts, how long it screams and
+/// lunges (null: as long as the animation), when in a lunge it springs forward and bites, and its lunge's spring.
+class Kind {
+  const Kind({
+    required this.watch,
+    required this.walk,
+    required this.run,
+    required this.scream,
+    required this.lunge,
+    required this.slam,
+    this.fall,
+    required this.walking,
+    required this.running,
+    this.screaming,
+    this.lunging,
+    this.springs = (0.3, 0.65),
+    this.spring = 2.5,
+    this.bites = 0.55,
+    this.lies = 1.5,
+    this.rises,
+  });
+
+  final Motion watch;
+  final Motion walk;
+  final Motion run;
+  final Motion scream;
+  final Motion lunge;
+  final Motion slam;
+
+  /// How it dies, if it has its own way; without one it tips over backwards.
+  final Motion? fall;
+
+  final double walking;
+  final double running;
+  final double? screaming;
+  final double? lunging;
+  final (double, double) springs;
+  final double spring;
+  final double bites;
+
+  /// How many seconds it lies felled before it sinks into the ground.
+  final double lies;
+
+  /// For a death that falls through the ground: from when to when in it, in seconds, and how far, in metres, it is
+  /// lifted back onto it.
+  final (double, double, double)? rises;
+
+  /// The wrapped creatures: they run faster than the player walks.
+  static const creature = Kind(
+    watch: Motion('Idle_Watchful'),
+    walk: Motion('Walk_Nervous'),
+    run: Motion('Run_Frantic'),
+    scream: Motion('Scream.lol', once: true),
+    lunge: Motion('Attack_Lunge', once: true),
+    slam: Motion('WallSlam_Recover', once: true),
+    walking: 1.6,
+    running: 4.8,
+  );
+
+  /// The doll, which has only a walk: it stands still, and when it sees the player it freezes a second, staring, then
+  /// walks at them, faster than they walk but slower than they run; within reach it stops half a second, then grabs.
+  static const doll = Kind(
+    watch: Motion('Walk', pace: 0),
+    walk: Motion('Walk', pace: 0.8),
+    run: Motion('Walk', pace: 2.4),
+    scream: Motion('Walk', pace: 0),
+    lunge: Motion('Walk', pace: 0),
+    slam: Motion('Walk', pace: 0),
+    walking: 1.0,
+    running: 5.0,
+    screaming: 1.0,
+    lunging: 1.0,
+    spring: 0,
+    bites: 0.5,
+  );
+
+  /// The scissorman, on stilts with blades for hands: it walks and runs at its clips' own stride, half as fast again
+  /// and twice as fast, faster than the player walks but slower than they run, and dies its own death.
+  static const scissorman = Kind(
+    watch: Motion('Scissorman_Idle'),
+    walk: Motion('Scissorman_Walk', pace: 1.5),
+    run: Motion('Scissorman_Run', pace: 2),
+    scream: Motion('Scissorman_ReactPlayer', pace: 1.5, once: true),
+    lunge: Motion('Scissorman_SimplesAttack', once: true),
+    slam: Motion('Scissorman_Hit', pace: 1.5, once: true),
+    fall: Motion('Scissorman_Dead', once: true),
+    walking: 1.6,
+    running: 5.0,
+    screaming: 3.25 / 1.5,
+    lies: 2.2,
+    rises: (0.9, 2.0, 0.6),
+  );
+}
+
 /// A creature of the yard: it roams about where it started, stopping to watch, until it sees the player within [sight]
 /// metres or hears a shot; then it screams and runs at them, never giving up, round what stands in its way, and lunges
-/// once within reach. Its health takes three hits; a revolver round counts for all three.
+/// once within reach. Its health takes three hits; a revolver round counts for all three. Its [kind] says how it
+/// moves and looks doing it: a wrapped creature or a doll.
 class Enemy {
   /// A creature from [model], the creature's glTF scene, copied with its skeleton, and its [clips], standing at
   /// [at] facing [facing].
-  Enemy(Collision collision, Object3D model, List<AnimationClip> clips, Vector3 at, double facing)
-    : body = Walker(collision, radius: 0.3, height: 1.75),
-      figure = SkeletonUtils.clone(model) {
+  Enemy(
+    Collision collision,
+    Object3D model,
+    List<AnimationClip> clips,
+    Vector3 at,
+    double facing, {
+    this.kind = Kind.creature,
+  }) : body = Walker(collision, radius: 0.3, height: 1.75),
+       figure = SkeletonUtils.clone(model) {
     holder
       ..add(figure)
       ..rotation.order = 'YXZ';
     mixer = AnimationMixer(figure);
-    AnimationAction action(String name) => mixer.clipAction(clips.firstWhere((clip) => clip.name == name))!;
 
-    watch = action('Idle_Watchful');
-    walk = action('Walk_Nervous');
-    run = action('Run_Frantic');
-    lunge = action('Attack_Lunge')
-      ..setLoop(LoopOnce)
-      ..clampWhenFinished = true;
-    scream = action('Scream.lol')
-      ..setLoop(LoopOnce)
-      ..clampWhenFinished = true;
-    slam = action('WallSlam_Recover')
-      ..setLoop(LoopOnce)
-      ..clampWhenFinished = true;
+    // Each mood its own action, on its own copy of the clip, so one clip can play at several paces.
+    AnimationAction action(Motion motion) {
+      final played = mixer.clipAction(clips.firstWhere((clip) => clip.name == motion.clip).clone())!
+        ..timeScale = motion.pace;
+
+      if (motion.once) {
+        played
+          ..setLoop(LoopOnce)
+          ..clampWhenFinished = true;
+      }
+
+      return played;
+    }
+
+    watch = action(kind.watch);
+    walk = action(kind.walk);
+    run = action(kind.run);
+    lunge = action(kind.lunge);
+    scream = action(kind.scream);
+    slam = action(kind.slam);
+    fall = kind.fall == null ? watch : action(kind.fall!);
     figure.traverse((part) {
       part
         ..castShadow = true
@@ -48,6 +167,9 @@ class Enemy {
 
   final Walker body;
 
+  /// What sort of creature it is.
+  final Kind kind;
+
   /// The creature's copy of the model, and the group that stands it where its body is, turned where it faces.
   final Object3D figure;
   final Group holder = Group();
@@ -60,15 +182,16 @@ class Enemy {
   late final AnimationAction lunge;
   late final AnimationAction scream;
   late final AnimationAction slam;
+  late final AnimationAction fall;
 
   /// How far it sees, how far from where it started it roams, and how far a lunge reaches, in metres.
   static const sight = 40.0;
   static const range = 10.0;
   static const reach = 1.8;
 
-  /// Its walking and running speeds, in metres a second: it runs faster than the player walks.
-  static const walking = 1.6;
-  static const running = 4.8;
+  /// How many seconds after it has gone it comes back, and how far from where it started the player must be then.
+  static const comeback = 20.0;
+  static const away = 30.0;
 
   /// What a lunge that lands takes from the player's health.
   static const damage = 20.0;
@@ -201,7 +324,7 @@ class Enemy {
       case Mood.roaming:
         final way = _goal.clone().sub(body.position)..y = 0;
         _turn(delta, way);
-        wish.set(math.sin(facing), 0, math.cos(facing)).multiplyScalar(walking);
+        wish.set(math.sin(facing), 0, math.cos(facing)).multiplyScalar(kind.walking);
 
         // There, or as near as it gets in eight seconds.
         if (way.length() < 0.6 || _time > 8) {
@@ -211,13 +334,13 @@ class Enemy {
       case Mood.screaming:
         _turn(delta, toward);
 
-        if (_time > scream.getClip().duration) {
+        if (_time > (kind.screaming ?? scream.getClip().duration)) {
           _enter(Mood.hunting);
         }
 
       case Mood.hunting:
         _turn(delta, toward);
-        wish.set(math.sin(facing), 0, math.cos(facing)).multiplyScalar(running);
+        wish.set(math.sin(facing), 0, math.cos(facing)).multiplyScalar(kind.running);
         _steer(delta, wish);
 
         if (distance < reach) {
@@ -228,16 +351,16 @@ class Enemy {
         _turn(delta, toward);
 
         // It springs forward in the middle of the lunge, and bites if the player is still within reach then.
-        if (_time > 0.3 && _time < 0.65) {
-          wish.set(math.sin(facing), 0, math.cos(facing)).multiplyScalar(2.5);
+        if (_time > kind.springs.$1 && _time < kind.springs.$2) {
+          wish.set(math.sin(facing), 0, math.cos(facing)).multiplyScalar(kind.spring);
         }
 
-        if (!_landed && _time > 0.55 && distance < reach + 0.5) {
+        if (!_landed && _time > kind.bites && distance < reach + 0.5) {
           _landed = true;
           onBite();
         }
 
-        if (_time > lunge.getClip().duration) {
+        if (_time > (kind.lunging ?? lunge.getClip().duration)) {
           _enter(Mood.hunting);
         }
 
@@ -247,10 +370,16 @@ class Enemy {
         }
 
       case Mood.falling:
-        // It tips over backwards in half a second, lies a moment, then sinks into the ground.
-        holder.rotation.x = -math.min(1.0, _time / 0.5) * math.pi * 0.47;
+        // It dies its own death, or tips over backwards in half a second; lies a moment, then sinks into the ground.
+        if (kind.fall == null) {
+          holder.rotation.x = -math.min(1.0, _time / 0.5) * math.pi * 0.47;
+        }
 
-        if (_time > 1.5) {
+        if (kind.rises case (final from, final to, final height) when _time > from && _time < to) {
+          holder.position.y += delta * height / (to - from);
+        }
+
+        if (_time > kind.lies) {
           holder.position.y -= delta * 0.4;
         }
 
@@ -259,7 +388,10 @@ class Enemy {
         }
 
       case Mood.gone:
-        break;
+        // It comes back where it started a while after, once the player is not near there.
+        if (_time > comeback && target.distanceTo(_start) > away) {
+          reset();
+        }
     }
 
     if (mood == Mood.falling) {
@@ -333,7 +465,7 @@ class Enemy {
       case Mood.flinching:
         _show(slam);
       case Mood.falling:
-        _show(watch);
+        _show(fall);
       case Mood.gone:
         holder.visible = false;
     }

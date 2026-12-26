@@ -2,9 +2,9 @@
 // hand (the assets and their licences are in the README): it starts paused, and Escape plays and pauses again; the
 // mouse looks around, W, A, S, D or the arrows walk, Shift runs, Space jumps, a click fires, R reloads, ~ shows or
 // hides the help, and Command-Q quits. Warehouses, walls, containers and crates stop the walker; it climbs onto what it
-// can jump onto. A shot kicks and flashes, and marks what it hits with a puff of dust. Creatures roam the yard; one
-// that sees or hears the player runs at them and lunges, and one revolver round brings it down. Under a cloudy sky with
-// a low sun, in a thick mist, with the sun's shadows.
+// can jump onto. A shot kicks and flashes, and marks what it hits with a puff of dust. Creatures, dolls and a
+// scissorman roam the yard; one that sees or hears the player comes at them and strikes, and one revolver round brings
+// it down. Under a cloudy sky with a low sun, in a thick mist, with the sun's shadows and music.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -30,7 +30,16 @@ Future<void> main() async {
 
 /// The scene and its per-frame loop, without widgets, so a test can drive it directly.
 class Level {
-  Level(this.renderer, Object3D kit, GLTF revolver, GLTF creature, Texture sky) : yard = Yard(kit) {
+  Level(
+    this.renderer,
+    Object3D kit,
+    GLTF revolver,
+    GLTF creature,
+    GLTF doll,
+    GLTF scissorman,
+    Texture sky,
+    Uint8List this.music,
+  ) : yard = Yard(kit) {
     renderer
       ..shadowMap.enabled = true
       ..shadowMap.type = PCFShadowMap;
@@ -75,6 +84,24 @@ class Level {
         (24.0, 20.0, -1.2),
       ])
         Enemy(collision, creature.scene!, creature.animations, Vector3(x, 0, z), facing),
+
+      // Two dolls in quiet corners, out of sight of the start.
+      for (final (x, z, facing) in [(-20.0, -10.0, 2.4), (24.0, -32.0, -0.6)])
+        Enemy(collision, doll.scene!, doll.animations, Vector3(x, 0, z), facing, kind: Kind.doll),
+
+      // A scissorman on the open west side: the pack's model is 9.9 units tall, its feet 6.76 below its origin, facing
+      // +x; here it stands 2.5 metres tall on the ground, facing +z as the others do.
+      Enemy(
+        collision,
+        scissorman.scene!
+          ..scale.setScalar(2.5 / 9.9)
+          ..position.y = 6.76 * 2.5 / 9.9
+          ..rotation.y = -math.pi / 2,
+        scissorman.animations,
+        Vector3(-24, 0, 4),
+        0,
+        kind: Kind.scissorman,
+      ),
     ];
 
     for (final enemy in enemies) {
@@ -110,9 +137,18 @@ class Level {
       (await read('Industrial_exterior_v2.glb')).scene!,
       await read('revolver.glb'),
       await read('enemy.glb'),
+      await read('doll.glb'),
+      await read('scissorman.glb'),
       await TextureLoader().loadAsync('assets/sky.png'),
+      (await rootBundle.load('assets/hiding_place.mp3')).buffer.asUint8List(),
     );
   }
+
+  /// Makoto Hiramatsu's "Hiding Place", until the game first plays: from then on it loops under everything.
+  Uint8List? music;
+
+  /// How loud the music plays, under the shots.
+  static const score = 0.4;
 
   /// The haze: the sky's color at the horizon, so the asphalt fades into it.
   static const haze = 0xcfccc3;
@@ -216,7 +252,6 @@ class Level {
     }
 
     sounds?.fire(game, Weapon.loudness);
-    player.look(0, -14 * Weapon.recoil);
 
     for (final enemy in enemies) {
       if (enemy.body.position.distanceTo(player.position) < 45) {
@@ -229,6 +264,9 @@ class Level {
       ..far = 200
       ..setFromCamera(Vector2(0, 0), camera);
     final hits = raycaster.intersectObject(yard);
+
+    // The kick comes after the shot has left, along where the crosshair was.
+    player.look(0, -14 * Weapon.recoil);
 
     // The nearest creature in the line of fire, if nothing of the yard stands before it.
     Enemy? struck;
@@ -323,6 +361,12 @@ class Level {
 
     // The mist over the sky stays round the player.
     veil.position.copy(player.eye);
+
+    // The music starts the first time the game plays, and goes on through every pause after.
+    if (playing && music != null) {
+      sounds?.loop(music!, score);
+      music = null;
+    }
 
     // Paused, nothing moves; the dead are not paused, the creatures go on round them.
     if (!playing && health.value > 0) {

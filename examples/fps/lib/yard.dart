@@ -4,8 +4,8 @@ import 'package:ent_flutter/ent_flutter.dart';
 
 /// An industrial yard laid out from the pieces of the PSX Industrial Environment Asset Pack (godgoldfear, CC BY 4.0):
 /// asphalt 64 by 80 metres, warehouses along its east and north sides facing in, a concrete wall on the west, a fence
-/// on the south, and containers, tanks, a pipe rack, barrels and crates between. The asphalt runs on past the edges
-/// into the fog.
+/// on the south, fences across every gap between them, and containers, tanks, a pipe rack, barrels and crates between.
+/// The asphalt runs on past the edges into the fog.
 class Yard extends Group {
   /// Lays the yard out from [kit], the pack's scene, whose pieces stand in rows, each at its own place.
   Yard(this.kit) {
@@ -58,6 +58,19 @@ class Yard extends Group {
     // The east side past the last warehouse.
     put('Fence_long', 32, 35.6);
     put('Fence_short', 32, 39);
+
+    // Fences closing the yard all round, so nobody walks out: across the gaps between the warehouses, at the ends of
+    // the rows, behind the roadblocks at the gate, and at the wall's south end.
+    for (final x in [-9.5, 5.7, 20.6]) {
+      put('Fence_short', x, -40, facing: math.pi / 2);
+    }
+
+    for (final z in [-16.4, -0.9, 15.0]) {
+      put('Fence_short', 32, z);
+    }
+
+    put('Fence_long', 5.2, 40, facing: math.pi / 2);
+    put('Fence_short', -32, 39);
 
     // A red barn and two small sheds along the wall, a transformer near the gate.
     put('Building_7', -26, 8);

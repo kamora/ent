@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fps/enemy.dart';
 import 'package:fps/main.dart';
+import 'package:fps/player.dart';
 import 'package:fps/weapon.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -82,6 +83,63 @@ void main() {
     expect(pipes.children, isNotEmpty);
   });
 
+  testWidgets('nobody walks out of the yard: from anywhere along its edges, running and jumping outwards', (
+    tester,
+  ) async {
+    final out = <String>[];
+    final box = Box3().setFromObject(level.yard.getObjectByName('Building_3')!);
+    bool inShed(Vector3 at) => at.x > box.min.x && at.x < box.max.x && at.z > box.min.z && at.z < box.max.z;
+
+    // Lines every half metre along each side, short of the corners, from 4 metres inside it, straight out, with the
+    // player facing out.
+    for (final (side, from, to, yaw) in [
+      ('east', -39.0, 39.0, -math.pi / 2),
+      ('west', -39.0, 39.0, math.pi / 2),
+      ('north', -31.0, 31.0, 0.0),
+      ('south', -31.0, 31.0, math.pi),
+    ]) {
+      for (var along = from; along <= to; along += 0.5) {
+        final start = switch (side) {
+          'east' => Vector3(28, 0, along),
+          'west' => Vector3(-28, 0, along),
+          'north' => Vector3(along, 0, -36),
+          _ => Vector3(along, 0, 36),
+        };
+        level.player.place(start, yaw);
+
+        for (var k = 0; k < 240; k++) {
+          level.player.step(1 / 60, 1, 0, jump: k % 40 == 0, running: true);
+        }
+
+        // The open-fronted shed on the east side lets one in, as far as its back wall.
+        final at = level.player.position;
+        if (inShed(at)) {
+          continue;
+        }
+
+        if (at.x.abs() > 33.5 || at.z.abs() > 41.5) {
+          out.add('$side ${along.toStringAsFixed(1)} to ${at.x.toStringAsFixed(0)},${at.z.toStringAsFixed(0)}');
+        }
+      }
+    }
+
+    // Nor out of the shed, through its sides or its back.
+    for (final yaw in [0.0, math.pi, -math.pi / 2]) {
+      level.player.place(box.getCenter(Vector3())..y = 0, yaw);
+
+      for (var k = 0; k < 240; k++) {
+        level.player.step(1 / 60, 1, 0, jump: k % 40 == 0, running: true);
+      }
+
+      if (!inShed(level.player.position)) {
+        out.add('the shed, facing $yaw');
+      }
+    }
+
+    debugPrint('walked out at: $out');
+    expect(out, isEmpty);
+  });
+
   testWidgets('it stands on the asphalt', (tester) async {
     level.player.place(Vector3(0, 1, 30), 0);
     hold(1, []);
@@ -150,6 +208,88 @@ void main() {
     hold(3, []);
     expect(enemy.mood, isIn([Mood.hunting, Mood.lunging]));
     expect(enemy.body.position.distanceTo(level.player.position), lessThan(start - 1));
+  });
+
+  testWidgets('a doll that sees the player freezes a moment, staring, then walks at them, slower than they run', (
+    tester,
+  ) async {
+    final doll = level.enemies.firstWhere((enemy) => enemy.kind == Kind.doll);
+    level.player.place(doll.body.position.clone()..x += 12, 0);
+    hold(0.5, []);
+    expect(doll.mood, Mood.screaming);
+    final start = doll.body.position.clone();
+    hold(0.4, []);
+    expect(doll.body.position.distanceTo(start), lessThan(0.05));
+    hold(0.8, []);
+    expect(doll.mood, Mood.hunting);
+    final from = doll.body.position.clone();
+    hold(0.5, []);
+    final speed = doll.body.position.distanceTo(from) / 0.5;
+    debugPrint('the doll comes at ${speed.toStringAsFixed(1)} m/s');
+    expect(speed, greaterThan(Player.walk));
+    expect(speed, lessThan(Player.run));
+  });
+
+  testWidgets('a doll grabs once within reach, and one revolver round fells it', (tester) async {
+    final doll = level.enemies.firstWhere((enemy) => enemy.kind == Kind.doll);
+    level.player.place(doll.body.position.clone()..x += 4, 0);
+    final before = level.health.value;
+    hold(3, []);
+    expect(level.health.value, lessThan(before));
+    face(doll);
+    hold(0.6, []);
+    face(doll);
+    expect(level.shoot(), isNotNull);
+    expect(doll.mood, Mood.falling);
+  });
+
+  testWidgets(
+    'a scissorman that sees the player rears up, then runs at them, faster than they walk, slower than they run',
+    (tester) async {
+      final scissorman = level.enemies.firstWhere((enemy) => enemy.kind == Kind.scissorman);
+      level.player.place(scissorman.body.position.clone()..x += 14, 0);
+      hold(0.5, []);
+      expect(scissorman.mood, Mood.screaming);
+      hold(2.0, []);
+      expect(scissorman.mood, Mood.hunting);
+      final from = scissorman.body.position.clone();
+      hold(0.5, []);
+      final speed = scissorman.body.position.distanceTo(from) / 0.5;
+      debugPrint('the scissorman comes at ${speed.toStringAsFixed(1)} m/s');
+      expect(speed, greaterThan(Player.walk));
+      expect(speed, lessThan(Player.run));
+    },
+  );
+
+  testWidgets('a scissorman slashes within reach, and one revolver round fells it in its own death, not tipped over', (
+    tester,
+  ) async {
+    final scissorman = level.enemies.firstWhere((enemy) => enemy.kind == Kind.scissorman);
+    level.player.place(scissorman.body.position.clone()..x += 4, 0);
+    final before = level.health.value;
+    hold(5, []);
+    expect(level.health.value, lessThan(before));
+    face(scissorman);
+    expect(level.shoot(), isNotNull);
+    expect(scissorman.mood, Mood.falling);
+    hold(0.6, []);
+    expect(scissorman.fall.isRunning(), isTrue);
+    expect(scissorman.holder.rotation.x, 0);
+
+    // Dead, before it sinks, it lies on the ground: not under it, as its pack's death leaves it, nor above it.
+    hold(1.5, []);
+    expect(scissorman.mood, Mood.falling);
+    final mesh = scissorman.figure.getObjectsByProperty('type', 'SkinnedMesh').single as SkinnedMesh;
+    scissorman.holder.updateMatrixWorld(true);
+    mesh
+      ..skeleton!.update()
+      ..computeBoundingBox();
+    final lying = mesh.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
+    debugPrint(
+      'the dead scissorman lies from ${lying.min.y.toStringAsFixed(2)} to ${lying.max.y.toStringAsFixed(2)} m',
+    );
+    expect(lying.min.y, closeTo(0, 0.15));
+    expect(lying.max.y, greaterThan(0.4));
   });
 
   testWidgets('one that neither sees nor hears the player roams where it started', (tester) async {
@@ -374,6 +514,39 @@ void main() {
     expect(level.weapon.cycle.isRunning(), isFalse);
   });
 
+  testWidgets('a felled creature comes back where it started, but not while the player is near there', (tester) async {
+    final enemy = level.enemies.first;
+    final start = enemy.body.position.clone();
+
+    // Felled with the player close by: it stays gone however long they wait there.
+    level.player.place(start.clone()..x += 5, 0);
+    face(enemy);
+    level.shoot();
+    hold(Enemy.comeback + 5, []);
+    expect(enemy.mood, Mood.gone);
+
+    // Once they are away, it is back, whole, where it started.
+    level.player.place(start.clone()..x += Enemy.away + 10, 0);
+    hold(0.5, []);
+    expect(enemy.alive, isTrue);
+    expect(enemy.holder.visible, isTrue);
+    expect(enemy.body.position.distanceTo(start), lessThan(1));
+  });
+
+  testWidgets('a round aimed at a creature fells it near and far, out to 90 metres', (tester) async {
+    for (final distance in [5.0, 15.0, 30.0, 60.0, 90.0]) {
+      level.restart();
+      final enemy = level.enemies.first;
+
+      // Out past the south fence, on open asphalt with nothing in between.
+      enemy.body.position.set(-50, 0, 55);
+      level.player.place(Vector3(-50 + distance, 0, 55), 0);
+      face(enemy);
+      expect(level.shoot(), isNotNull, reason: 'at $distance m');
+      expect(enemy.mood, Mood.falling, reason: 'at $distance m');
+    }
+  });
+
   testWidgets('one revolver round takes a creature down, and it sinks away', (tester) async {
     final enemy = level.enemies.first;
     level.player.place(Vector3(-26, 0, 14), 0);
@@ -536,6 +709,33 @@ void main() {
         ..lookAt(lying);
       level.renderer.render(level.scene, down);
       await save(level.renderer, 'reload_ground');
+
+      // A doll coming.
+      level.restart();
+      final doll = level.enemies.firstWhere((enemy) => enemy.kind == Kind.doll);
+      level.player.place(doll.body.position.clone()..x += 14, 0);
+      hold(2.2, []);
+      face(doll);
+      level.renderer.render(level.scene, level.camera);
+      await save(level.renderer, 'doll_coming');
+
+      // A scissorman rearing up at the player, then dying.
+      level.restart();
+      final scissorman = level.enemies.firstWhere((enemy) => enemy.kind == Kind.scissorman);
+      level.player.place(scissorman.body.position.clone()..x += 7, 0);
+      hold(0.8, []);
+      face(scissorman);
+      level.renderer.render(level.scene, level.camera);
+      await save(level.renderer, 'scissorman_rearing');
+      hold(2.4, []);
+      face(scissorman);
+      level.renderer.render(level.scene, level.camera);
+      await save(level.renderer, 'scissorman_coming');
+      face(scissorman);
+      level.shoot();
+      hold(1.6, []);
+      level.renderer.render(level.scene, level.camera);
+      await save(level.renderer, 'scissorman_dying');
 
       // The revolver from the side, in the hand.
       level.restart();

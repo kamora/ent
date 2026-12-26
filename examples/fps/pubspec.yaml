@@ -26,6 +26,9 @@ flutter:
     - assets/enemy.glb
     - assets/revolver.glb
     - assets/sky.png
+    - assets/doll.glb
+    - assets/scissorman.glb
+    - assets/hiding_place.mp3
   fonts:
     - family: Handymandi
       fonts:
