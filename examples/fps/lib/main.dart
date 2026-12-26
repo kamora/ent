@@ -1,10 +1,10 @@
 // A first-person shooter in an industrial yard laid out from the PSX Industrial Environment Asset Pack, a revolver in
-// hand (the assets and their licences are in the README): a click captures the mouse to look around, W, A, S, D or
-// the arrows walk, Shift runs, Space jumps, a click fires, R reloads, Escape gives the mouse back and Command-Q quits.
-// Warehouses, walls, containers and crates stop the walker; it climbs onto what it can jump onto. A shot kicks and
-// flashes, and marks what it hits with a puff of dust. Creatures roam the yard; one that sees or hears the player runs
-// at them and lunges, and one revolver round brings it down. Under an overcast sky, in a haze, with the sun's
-// shadows.
+// hand (the assets and their licences are in the README): it starts paused, and Escape plays and pauses again; the
+// mouse looks around, W, A, S, D or the arrows walk, Shift runs, Space jumps, a click fires, R reloads, ~ shows or
+// hides the help, and Command-Q quits. Warehouses, walls, containers and crates stop the walker; it climbs onto what it
+// can jump onto. A shot kicks and flashes, and marks what it hits with a puff of dust. Creatures roam the yard; one
+// that sees or hears the player runs at them and lunges, and one revolver round brings it down. Under an overcast sky,
+// in a haze, with the sun's shadows.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -80,7 +80,8 @@ class Level {
     game
       ..input.bind('jump', ['Space'])
       ..input.bind('run', ['ShiftLeft', 'ShiftRight'])
-      ..input.bind('letGo', ['Escape'])
+      ..input.bind('pause', ['Escape'])
+      ..input.bind('help', ['Backquote'])
       ..input.bind('fire', ['Pointer'])
       ..input.bind('reload', ['KeyR'])
       ..input.bind('quit', ['KeyQ'])
@@ -148,11 +149,15 @@ class Level {
 
   final Raycaster raycaster = Raycaster();
 
-  /// Whether the player's keys walk it: only while the mouse is captured, as in a game.
+  /// Whether the player's keys walk it: only while the mouse is captured, as in a game. Until then, alive, the whole
+  /// yard waits: the game starts paused, and Escape pauses it again.
   bool playing = false;
 
-  /// Hears Escape, which gives the mouse back.
-  void Function()? onLetGo;
+  /// Whether the help is shown: the ~ key turns it on and off.
+  final ValueNotifier<bool> help = ValueNotifier(false);
+
+  /// Hears Escape, which pauses the game or plays it again.
+  void Function()? onPause;
 
   /// Hears Command-Q, which quits.
   void Function()? onQuit;
@@ -281,13 +286,25 @@ class Level {
   void frame(double delta) {
     final input = game.input;
 
-    if (input.wasPressed('letGo')) {
-      onLetGo?.call();
+    if (input.wasPressed('pause')) {
+      onPause?.call();
     }
 
     // The game's keys are its own, so the menu never sees Command-Q: it quits from here.
     if (input.isDown('command') && input.wasPressed('quit')) {
       onQuit?.call();
+      return;
+    }
+
+    if (input.wasPressed('help')) {
+      help.value = !help.value;
+    }
+
+    // What the HUD shows of the gun in hand.
+    ammunition.value = (weapon.loaded, weapon.spare, weapon.action == Handling.reloading);
+
+    // Paused, nothing moves; the dead are not paused, the creatures go on round them.
+    if (!playing && health.value > 0) {
       return;
     }
 
@@ -308,7 +325,7 @@ class Level {
       );
     }
 
-    // The click that captures the mouse does not fire: only one made while playing.
+    // Only a click made while playing fires.
     if (moving && input.wasPressed('fire')) {
       shoot();
     }
@@ -320,9 +337,6 @@ class Level {
     for (final enemy in enemies) {
       enemy.update(delta, player.position, clear, bitten, enemies);
     }
-
-    // What the HUD shows of the gun in hand.
-    ammunition.value = (weapon.loaded, weapon.spare, weapon.action == Handling.reloading);
 
     pain.value = math.max(0, pain.value - delta * 1.5);
     weapon.update(delta);
@@ -354,7 +368,7 @@ class _AppState extends State<App> {
   void initState() {
     super.initState();
     level
-      ..onLetGo = mouse.release
+      ..onPause = _pause
       ..onQuit = () => ServicesBinding.instance.exitApplication(ui.AppExitType.required);
     mouse
       ..onMove = level.player.look
@@ -366,6 +380,18 @@ class _AppState extends State<App> {
         mouse.release();
       }
     });
+  }
+
+  /// Escape: playing, it gives the mouse back and pauses; paused, and alive, it captures the mouse and plays again.
+  void _pause() {
+    if (mouse.captured.value) {
+      mouse.release();
+      return;
+    }
+
+    if (level.health.value > 0) {
+      mouse.capture();
+    }
   }
 
   void _again() {
@@ -382,19 +408,15 @@ class _AppState extends State<App> {
 
   @override
   Widget build(BuildContext context) {
-    // A click captures the mouse; Escape gives it back (Level.onLetGo).
+    // Escape captures the mouse and plays, or gives it back and pauses (Level.onPause).
     return Directionality(
       textDirection: TextDirection.ltr,
-      child: KeyboardInput(
-        input: level.game.input,
-        child: PointerInput(
+      child: DefaultTextStyle(
+        style: const TextStyle(fontFamily: 'Handymandi', color: _light),
+        child: KeyboardInput(
           input: level.game.input,
-          child: GestureDetector(
-            onTapDown: (_) {
-              if (level.health.value > 0) {
-                mouse.capture();
-              }
-            },
+          child: PointerInput(
+            input: level.game.input,
             child: Stack(
               children: [
                 Positioned.fill(
@@ -418,7 +440,7 @@ class _AppState extends State<App> {
                   bottom: 28,
                   child: ValueListenableBuilder<double>(
                     valueListenable: level.health,
-                    builder: (context, health, _) => DefaultTextStyle.merge(style: _font, child: _Health(health)),
+                    builder: (context, health, _) => _Health(health),
                   ),
                 ),
                 Positioned(
@@ -426,22 +448,33 @@ class _AppState extends State<App> {
                   bottom: 28,
                   child: ValueListenableBuilder<(int, int, bool)>(
                     valueListenable: level.ammunition,
-                    builder: (context, ammunition, _) =>
-                        DefaultTextStyle.merge(style: _font, child: _Ammunition(ammunition)),
+                    builder: (context, ammunition, _) => _Ammunition(ammunition),
                   ),
                 ),
                 ListenableBuilder(
-                  listenable: Listenable.merge([mouse.captured, level.health]),
+                  listenable: Listenable.merge([mouse.captured, level.health, level.help]),
                   builder: (context, _) {
                     if (level.health.value <= 0) {
                       return Positioned.fill(child: _Dead(onAgain: _again));
                     }
 
-                    if (mouse.captured.value) {
-                      return const Center(child: _Crosshair());
-                    }
-
-                    return const Center(child: _Hint());
+                    return Positioned.fill(
+                      child: Stack(
+                        children: [
+                          if (mouse.captured.value) const Center(child: _Crosshair()),
+                          Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (!mouse.captured.value) const _Paused(),
+                                if (!mouse.captured.value && level.help.value) const SizedBox(height: 24),
+                                if (level.help.value) const _Help(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
                   },
                 ),
               ],
@@ -467,19 +500,36 @@ class _Crosshair extends StatelessWidget {
   }
 }
 
-/// What to do before the mouse is captured.
-class _Hint extends StatelessWidget {
-  const _Hint();
+/// Over the view while the game waits: "Paused", and how to go on.
+class _Paused extends StatelessWidget {
+  const _Paused();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('Paused', style: TextStyle(fontSize: 72)),
+        SizedBox(height: 8),
+        Text('Esc to play', style: TextStyle(fontSize: 20)),
+      ],
+    );
+  }
+}
+
+/// The keys, shown while ~ has turned the help on.
+class _Help extends StatelessWidget {
+  const _Help();
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      decoration: BoxDecoration(color: const ui.Color(0xa0101410), borderRadius: BorderRadius.circular(8)),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      decoration: BoxDecoration(color: const ui.Color(0x50101410), borderRadius: BorderRadius.circular(8)),
       child: const Text(
-        'Click to look around\nW A S D to walk, Shift to run, Space to jump\nClick to fire, R to reload\nEsc to let go, ⌘Q to quit',
-        textAlign: TextAlign.center,
-        style: TextStyle(color: ui.Color(0xffe8e4d8), fontSize: 15, height: 1.5),
+        'Move the mouse to look around\nW A S D to walk, Shift to run, Space to jump\nClick to fire, R to reload\n'
+        'Esc to pause or play, ~ to show or hide this help, ⌘Q to quit',
+        style: TextStyle(fontSize: 18, height: 1.5),
       ),
     );
   }
@@ -509,15 +559,12 @@ class _Pain extends StatelessWidget {
   }
 }
 
-/// The HUD's look: light figures over a dark plate.
+/// The HUD's colours: light figures, dimmer outlines, and the dark band across a bullet.
 const _plate = ui.Color(0xa0101410);
 const _light = ui.Color(0xffe8e4d8);
 const _dim = ui.Color(0xffa8a498);
 
-/// The HUD's typeface: Handymandi, a hand-drawn pixel font.
-const _font = TextStyle(fontFamily: 'Handymandi');
-
-/// The player's health, from 100 down: its number over a bar that reddens as it falls.
+/// The player's health, from 100 down: a bar that shortens and reddens as it falls, straight over the view.
 class _Health extends StatelessWidget {
   const _Health(this.health);
 
@@ -525,46 +572,24 @@ class _Health extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 260,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-      decoration: BoxDecoration(color: _plate, borderRadius: BorderRadius.circular(8)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                '${health.round()}',
-                style: const TextStyle(color: _light, fontSize: 30, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(width: 8),
-              const Text('Health', style: TextStyle(color: _dim, fontSize: 13)),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: SizedBox(
-              height: 10,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  const ColoredBox(color: ui.Color(0x40ffffff)),
-                  FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: health / 100,
-                    child: ColoredBox(
-                      color: ui.Color.lerp(const ui.Color(0xffd23a2a), const ui.Color(0xff8cc04a), health / 100)!,
-                    ),
-                  ),
-                ],
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(3),
+      child: SizedBox(
+        width: 260,
+        height: 10,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const ColoredBox(color: ui.Color(0x40ffffff)),
+            FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: health / 100,
+              child: ColoredBox(
+                color: ui.Color.lerp(const ui.Color(0xffd23a2a), const ui.Color(0xff8cc04a), health / 100)!,
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -589,11 +614,10 @@ class _Ammunition extends StatelessWidget {
           '$spare',
           style: TextStyle(
             color: spare == 0 ? const ui.Color(0xffd23a2a) : _light,
-            fontSize: 22,
+            fontSize: 44,
             fontWeight: FontWeight.w600,
           ),
         ),
-        if (reloading) const Text('Reloading', style: TextStyle(color: _dim, fontSize: 12)),
         if (!reloading && loaded == 0 && spare == 0)
           const Text('Out of rounds', style: TextStyle(color: _dim, fontSize: 12)),
       ],

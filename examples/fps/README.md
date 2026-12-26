@@ -1,18 +1,18 @@
 # fps
 
-A first-person shooter in an industrial yard, opening full screen. A click captures the mouse to look around; W, A, S,
-D or the arrows walk, Shift runs, Space jumps, a click fires, R reloads, Escape gives the mouse back, and Command-Q
-quits. Warehouses, a concrete wall, a fence, containers, tanks, a pipe rack and crates stand around and between, under
-an overcast sky, in a haze, with the sun's shadows. Both gloved hands hold a big revolver out ahead, 6 rounds and 18
-spare: a shot pulls the trigger, drops the hammer, turns the cylinder, kicks the revolver up, flashes at the muzzle,
-and marks what it hits with a puff of dust. An empty revolver clicks and reloads: the cylinder swings out, the spent
-rounds are thrown out, the left hand puts six fresh ones in one by one, and the cylinder closes and spins. The bottom
-right corner shows a bullet for each round in the revolver, an outline for each empty chamber, and the spare rounds
-under them.
+A first-person shooter in an industrial yard, opening full screen and paused. Escape plays, and the mouse looks around;
+W, A, S, D or the arrows walk, Shift runs, Space jumps, a click fires, R reloads, ~ shows or hides the help, Escape
+pauses again, and Command-Q quits. Warehouses, a concrete wall, a fence, containers, tanks, a pipe rack and crates stand
+around and between, under an overcast sky, in a haze, with the sun's shadows. Both gloved hands hold a big revolver out
+ahead, 6 rounds and 18 spare: a shot pulls the trigger, drops the hammer, turns the cylinder, kicks the revolver up,
+flashes at the muzzle, and marks what it hits with a puff of dust. An empty revolver clicks and reloads: the cylinder
+swings out, the spent rounds are thrown out, the left hand puts six fresh ones in one by one, and the cylinder closes
+and spins. The bottom right corner shows a bullet for each round in the revolver, an outline for each empty chamber, and
+the spare rounds under them.
 
 Four creatures roam the yard, each about where it started, stopping to watch. One that sees you within 40 metres, or
 hears a shot within 45, screams and runs at you, faster than you walk, stepping round what stops it, and never gives
-up; it lunges when it reaches you. A lunge that lands takes a fifth of your health, shown in the bottom left corner,
+up; it lunges when it reaches you. A lunge that lands takes a fifth of your health, a bar in the bottom left corner,
 and reddens the edges of the view. One revolver round brings a creature down. With your health gone you are dead until
 Play again starts over.
 
@@ -60,5 +60,6 @@ The creatures, `assets/enemy.glb`, are [THE WRAPPED](https://codyanka.itch.io/th
 under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). They were converted from the pack's
 Blender file to glTF, its six animations baked, its lights, cameras and rig controls left out.
 
-The HUD's font, `assets/fonts/HandymandiFree.ttf`, is [Handymandi Free](https://narehop.itch.io/handimandy-free) by
-Notokapixel, whose page says: "Feel free to use it on your games without license." The file is unchanged.
+The font of every text in the app, `assets/fonts/HandymandiFree.ttf`, is
+[Handymandi Free](https://narehop.itch.io/handimandy-free) by Notokapixel, whose page says: "Feel free to use it on your
+games without license." The file is unchanged.
