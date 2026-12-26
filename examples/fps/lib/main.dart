@@ -8,7 +8,7 @@
 
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui show AppExitType, Color;
+import 'dart:ui' as ui show AppExitType, Color, Path;
 
 import 'package:ent_flutter/ent_flutter.dart';
 import 'package:ent_renderer/ent_renderer.dart' show GpuRenderer;
@@ -135,8 +135,8 @@ class Level {
   /// The player's health, from 100 down; at 0 they are dead until [restart].
   final ValueNotifier<double> health = ValueNotifier(100);
 
-  /// The gun in hand's name, its rounds and spare rounds, and whether it is reloading, for the HUD.
-  final ValueNotifier<(String, int, int, bool)> ammunition = ValueNotifier(('', 0, 0, false));
+  /// The gun in hand's rounds and spare rounds, and whether it is reloading, for the HUD.
+  final ValueNotifier<(int, int, bool)> ammunition = ValueNotifier((0, 0, false));
 
   /// How much it hurts just now, from 1 just after a bite to 0, for the red at the edges of the view.
   final ValueNotifier<double> pain = ValueNotifier(0);
@@ -322,7 +322,7 @@ class Level {
     }
 
     // What the HUD shows of the gun in hand.
-    ammunition.value = (Weapon.name, weapon.loaded, weapon.spare, weapon.action == Handling.reloading);
+    ammunition.value = (weapon.loaded, weapon.spare, weapon.action == Handling.reloading);
 
     pain.value = math.max(0, pain.value - delta * 1.5);
     weapon.update(delta);
@@ -418,15 +418,16 @@ class _AppState extends State<App> {
                   bottom: 28,
                   child: ValueListenableBuilder<double>(
                     valueListenable: level.health,
-                    builder: (context, health, _) => _Health(health),
+                    builder: (context, health, _) => DefaultTextStyle.merge(style: _font, child: _Health(health)),
                   ),
                 ),
                 Positioned(
                   right: 28,
                   bottom: 28,
-                  child: ValueListenableBuilder<(String, int, int, bool)>(
+                  child: ValueListenableBuilder<(int, int, bool)>(
                     valueListenable: level.ammunition,
-                    builder: (context, ammunition, _) => _Ammunition(ammunition),
+                    builder: (context, ammunition, _) =>
+                        DefaultTextStyle.merge(style: _font, child: _Ammunition(ammunition)),
                   ),
                 ),
                 ListenableBuilder(
@@ -513,6 +514,9 @@ const _plate = ui.Color(0xa0101410);
 const _light = ui.Color(0xffe8e4d8);
 const _dim = ui.Color(0xffa8a498);
 
+/// The HUD's typeface: Handymandi, a hand-drawn pixel font.
+const _font = TextStyle(fontFamily: 'Handymandi');
+
 /// The player's health, from 100 down: its number over a bar that reddens as it falls.
 class _Health extends StatelessWidget {
   const _Health(this.health);
@@ -566,48 +570,95 @@ class _Health extends StatelessWidget {
   }
 }
 
-/// The gun in hand: its name, the rounds in it over the spare ones, and "Reloading" while it reloads.
+/// The gun in hand, straight over the view: a bullet for each round in it, an outline for each empty chamber, and the
+/// spare rounds centred under them.
 class _Ammunition extends StatelessWidget {
   const _Ammunition(this.ammunition);
 
-  final (String, int, int, bool) ammunition;
+  final (int, int, bool) ammunition;
 
   @override
   Widget build(BuildContext context) {
-    final (name, loaded, spare, reloading) = ammunition;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-      decoration: BoxDecoration(color: _plate, borderRadius: BorderRadius.circular(8)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(name, style: const TextStyle(color: _dim, fontSize: 13)),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                reloading ? '··' : '$loaded',
-                style: TextStyle(
-                  color: loaded == 0 ? const ui.Color(0xffd23a2a) : _light,
-                  fontSize: 30,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                ' / $spare',
-                style: const TextStyle(color: _dim, fontSize: 18, fontWeight: FontWeight.w600),
-              ),
-            ],
+    final (loaded, spare, reloading) = ammunition;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Rounds(loaded: loaded, capacity: Weapon.capacity),
+        const SizedBox(height: 6),
+        Text(
+          '$spare',
+          style: TextStyle(
+            color: spare == 0 ? const ui.Color(0xffd23a2a) : _light,
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
           ),
-          if (reloading) const Text('Reloading', style: TextStyle(color: _dim, fontSize: 12)),
-          if (!reloading && loaded == 0 && spare == 0)
-            const Text('Out of rounds', style: TextStyle(color: _dim, fontSize: 12)),
-        ],
-      ),
+        ),
+        if (reloading) const Text('Reloading', style: TextStyle(color: _dim, fontSize: 12)),
+        if (!reloading && loaded == 0 && spare == 0)
+          const Text('Out of rounds', style: TextStyle(color: _dim, fontSize: 12)),
+      ],
     );
   }
+}
+
+/// The gun's chambers in a row: a filled bullet for each of the [loaded] rounds, then an outline for each empty one.
+class Rounds extends StatelessWidget {
+  const Rounds({super.key, required this.loaded, required this.capacity});
+
+  final int loaded;
+  final int capacity;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(size: Size(capacity * 24 - 9, 48), painter: _Bullets(loaded, capacity));
+  }
+}
+
+/// Draws [Rounds]: each bullet 15 by 48, 9 apart, a pointed tip over a case with a rim at its foot.
+class _Bullets extends CustomPainter {
+  _Bullets(this.loaded, this.capacity);
+
+  final int loaded;
+  final int capacity;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final full = Paint()..color = _light;
+    final empty = Paint()
+      ..color = _dim
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+
+    for (var k = 0; k < capacity; k++) {
+      final x = k * 24.0;
+      final shape = ui.Path()
+        ..moveTo(x + 1.5, 43.5)
+        ..lineTo(x + 1.5, 16.5)
+        ..quadraticBezierTo(x + 1.5, 3, x + 7.5, 0)
+        ..quadraticBezierTo(x + 13.5, 3, x + 13.5, 16.5)
+        ..lineTo(x + 13.5, 43.5)
+        ..lineTo(x + 15, 43.5)
+        ..lineTo(x + 15, 48)
+        ..lineTo(x, 48)
+        ..lineTo(x, 43.5)
+        ..close();
+      if (k < loaded) {
+        canvas.drawPath(shape, full);
+        canvas.drawLine(
+          Offset(x + 1.5, 18),
+          Offset(x + 13.5, 18),
+          Paint()
+            ..color = _plate
+            ..strokeWidth = 1.5,
+        );
+      } else {
+        canvas.drawPath(shape, empty);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Bullets old) => old.loaded != loaded || old.capacity != capacity;
 }
 
 /// The screen once the player is dead: Play again starts over.

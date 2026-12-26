@@ -25,6 +25,10 @@ flutter:
     - assets/Industrial_exterior_v2.glb
     - assets/enemy.glb
     - assets/revolver.glb
+  fonts:
+    - family: Handymandi
+      fonts:
+        - asset: assets/fonts/HandymandiFree.ttf
 
 # The shader variants the scene draws with.
 hooks:
