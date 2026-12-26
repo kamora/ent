@@ -4,6 +4,7 @@
 	},
 	"variants": [
 		"basic",
+		"basic map",
 		"basic map polygon_offset",
 		"depth map",
 		"physical map",
