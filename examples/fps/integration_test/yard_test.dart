@@ -227,6 +227,34 @@ void main() {
     expect(weapon.action, Handling.ready);
   });
 
+  testWidgets('paused, a hunting creature stops where it is, and goes on once playing again', (tester) async {
+    final enemy = level.enemies.first;
+    level.player.place(Vector3(-18, 0, 14), 0);
+    hold(2, []);
+    expect(enemy.mood, isIn([Mood.hunting, Mood.lunging]));
+    level.playing = false;
+    final paused = enemy.body.position.clone();
+    hold(1, []);
+    expect(enemy.body.position.distanceTo(paused), 0);
+    level.playing = true;
+    hold(0.5, []);
+    expect(enemy.body.position.distanceTo(paused), greaterThan(0.5));
+  });
+
+  testWidgets('~ turns the help on, paused or playing, and off again', (tester) async {
+    expect(level.help.value, isFalse);
+    level.game.input.press('Backquote');
+    step();
+    level.game.input.release('Backquote');
+    expect(level.help.value, isTrue);
+    level.playing = false;
+    level.game.input.press('Backquote');
+    step();
+    level.game.input.release('Backquote');
+    level.playing = true;
+    expect(level.help.value, isFalse);
+  });
+
   testWidgets('Command-Q quits', (tester) async {
     var quit = false;
     level.onQuit = () => quit = true;
