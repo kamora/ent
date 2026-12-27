@@ -56,6 +56,10 @@ flutter:
     - assets/scissorman_wounded.mp3
     - assets/scissorman_death.mp3
     - assets/scissorman_footsteps.mp3
+    - assets/zombie_scream.mp3
+    - assets/zombie_attack.mp3
+    - assets/zombie_wounded.mp3
+    - assets/zombie_death.mp3
   fonts:
     - family: Handymandi
       fonts:

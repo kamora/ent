@@ -343,7 +343,7 @@ void main() {
     expect(level.shoot(), isNull);
   });
 
-  testWidgets('a wrapper, a doll or the scissorman screams as it sees the player, strikes, cries out, and dies aloud', (
+  testWidgets('every creature screams as it sees the player, strikes, cries out when hurt, and dies aloud', (
     tester,
   ) async {
     final sounds = level.sounds!;
@@ -353,6 +353,7 @@ void main() {
       (Kind.wrapper, 'wrapper', Vector3(0, 0, 8)),
       (Kind.doll, 'doll', Vector3(0, 0, 8)),
       (Kind.scissorman, 'scissorman', Vector3(14, 0, 0)),
+      (Kind.zombie, 'zombie', Vector3(0, 0, 5)),
     ]) {
       level.restart();
       final enemy = level.enemies.firstWhere((each) => each.kind == kind);
@@ -375,7 +376,8 @@ void main() {
       expect(enemy.mood, Mood.screaming, reason: name);
       expect(saying(), '${name}_scream');
 
-      for (var k = 0; k < 600 && enemy.mood != Mood.lunging; k++) {
+      // The zombie comes slowly: up to half a minute.
+      for (var k = 0; k < 60 * 30 && enemy.mood != Mood.lunging; k++) {
         step();
       }
 
@@ -392,7 +394,9 @@ void main() {
       level.restart();
       level.player.place(enemy.body.position.clone()..z += 6, 0);
       hold(0.05, []);
-      aim(enemy.centre(kind.parts.firstWhere((part) => part.damage == 2)));
+      // A lower leg, its last part, which nothing stands before: a zombie's hunched head can come in front of her chest.
+      expect(kind.parts.last.damage, 1);
+      aim(enemy.centre(kind.parts.last));
       expect(level.shoot(), isNotNull, reason: name);
       expect(enemy.mood, Mood.flinching, reason: name);
       expect(saying(), '${name}_wounded');
@@ -406,6 +410,50 @@ void main() {
 
       expect(enemy.mood, Mood.falling, reason: name);
       expect(saying(), '${name}_death');
+    }
+  });
+
+  testWidgets(
+    'five zombies stand about the map, two inside buildings, none in sight of the start, swaying as zombies',
+    (tester) async {
+      final zombies = level.enemies.where((enemy) => enemy.kind == Kind.zombie).toList();
+      expect(zombies, hasLength(5));
+      final start = level.player.position.clone()..y = 1.5;
+      var roofed = 0;
+
+      for (final zombie in zombies) {
+        final eyes = zombie.body.position.clone()..y = 1.5;
+        final seen = level.clear(eyes, start) && eyes.distanceTo(start) < Enemy.sight;
+        expect(seen, isFalse, reason: 'a zombie at ${zombie.body.position.x}, ${zombie.body.position.z}');
+        if (!level.clear(eyes, eyes.clone()..y = 30)) {
+          roofed++;
+        }
+
+        expect(zombie.mood, Mood.watching);
+        expect(zombie.watch.getClip().name, 'Zombie_Idle_Loop');
+        expect(zombie.watch.isRunning(), isTrue);
+      }
+
+      expect(roofed, 2);
+    },
+  );
+
+  testWidgets('every creature walks on footsteps as it roams, the zombie at her drift too', (tester) async {
+    // Far out past the asphalt, beyond any creature's sight, so each roams about where it started.
+    level.player.place(Vector3(0, 0, 140), 0);
+    final heard = List.filled(level.enemies.length, false);
+
+    for (var k = 0; k < 60 * 12; k++) {
+      step();
+      for (final (n, steps) in level.enemySteps.indexed) {
+        if (steps.playing != null) {
+          heard[n] = true;
+        }
+      }
+    }
+
+    for (final (n, enemy) in level.enemies.indexed) {
+      expect(heard[n], isTrue, reason: 'creature $n, ${enemy.kind == Kind.zombie ? 'the zombie' : 'not the zombie'}');
     }
   });
 

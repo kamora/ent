@@ -53,7 +53,8 @@ class Steps {
     final hurrying = speed > hurry;
     AudioBuffer? wanted;
 
-    if (on && body.grounded && speed > 0.4) {
+    // Moving at all, the zombie's slow drift too, it steps; standing, it does not.
+    if (on && body.grounded && speed > 0.2) {
       wanted = hurrying ? running : walking;
     }
 

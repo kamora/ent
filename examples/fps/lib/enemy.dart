@@ -176,11 +176,11 @@ class Kind {
     sparks: true,
   );
 
-  /// The zombie, a woman in white: unseen she floats, standing and drifting very slowly; when she sees the player she
-  /// freezes a second, then shambles at them, never fast: at a quarter of their walking speed, her walk
-  /// slowed to match so her feet keep to the ground, and claws them within reach.
+  /// The zombie, a woman in white: unseen she stands swaying as a zombie does, or drifts very slowly, floating; when
+  /// she sees the player she freezes a second, screaming, then shambles at them, never fast: at a quarter of their
+  /// walking speed, her walk slowed to match so her feet keep to the ground, and claws them within reach.
   static const zombie = Kind(
-    watch: Motion('Stalking 1'),
+    watch: Motion('Zombie_Idle_Loop'),
     walk: Motion('Stalking 2'),
     run: Motion('Zombie_Walk_Fwd_Loop', pace: 0.9),
     scream: Motion('Stalking 3', once: true),
@@ -202,6 +202,12 @@ class Kind {
       Part('LegUp_R', 'LegLow_R', 0.07, 1),
       Part('LegLow_R', 'Foot_R', 0.05, 1),
     ],
+    voices: {
+      Mood.screaming: 'zombie_scream',
+      Mood.lunging: 'zombie_attack',
+      Mood.flinching: 'zombie_wounded',
+      Mood.falling: 'zombie_death',
+    },
   );
 
   /// The scissorman, on stilts with blades for hands: it walks and runs at its clips' own stride, half as fast again

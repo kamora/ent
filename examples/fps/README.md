@@ -27,11 +27,12 @@ claws at you, the claw landing as it swings through, for a fifth of your health 
 round throws electric sparks off it rather than blood. A two-headed scissorman, on stilts with blades for hands, 2.5
 metres tall, idles on the west side. One that sees you, or hears a shot, rears up and runs at you, faster than you walk
 but slower than you run, and slashes within reach, for a fifth of your health; felled, he dies his own death. His stilts
-clack as he goes, and he too screams, strikes, cries out when hurt and dies aloud. A zombie, a woman in white, floats
-behind the east warehouses, standing and drifting very slowly. One that sees you, or hears a shot, freezes a second,
-then shambles at you, at a quarter of your walking speed, and claws within reach, for a fifth of your health. A felled
-wrapper, doll, scissorman or zombie comes back where it first stood twenty seconds later, once you are 30 metres from
-there.
+clack as he goes, and he too screams, strikes, cries out when hurt and dies aloud. Five zombies, women in white, stand
+about the map, swaying as zombies do, or drift very slowly, floating: behind the east warehouses, inside the east
+warehouse that stands open and the shed, in the south-east corner and in the yard's north-west. One that sees you, or
+hears a shot, freezes a second, then shambles at you, at a quarter of your walking speed, and claws within reach, for a
+fifth of your health; each too screams, strikes, cries out when hurt and dies aloud. A felled wrapper, doll, scissorman
+or zombie comes back where it first stood twenty seconds later, once you are 30 metres from there.
 
 - `lib/yard.dart` lays the yard out from the pieces of the asset pack below.
 - `lib/collision.dart` keeps the yard's triangles in columns and finds where a capsule overlaps them.
@@ -110,11 +111,11 @@ under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). `
 zombie's and the doll's skeletons, whose bones have other names and whose rest poses differ from the library's.
 
 The sounds, every `assets/*.mp3`: the breathing, the footsteps, the crying and moaning far off, the distant yell, the
-glass tapping, the metal screech, the child's laughs, the wrappers', the dolls' and the scissorman's screams, strikes,
-cries and deaths, the scissorman's clacking steps, and the player's cry and heartbeat, are from
-[Must Have Horror Sound Effects](https://yourpalrob.itch.io/must-have-horror-sound-effects) by YourPalRob, whose terms
-allow their use in any project, without credit, and forbid reselling, redistributing or repackaging them as standalone
-files. They were converted from the pack's files to MP3. The shots' sounds are made in code.
+glass tapping, the metal screech, the child's laughs, the wrappers', the dolls', the scissorman's and the zombie's
+screams, strikes, cries and deaths, the scissorman's clacking steps, and the player's cry and heartbeat, are from [Must
+Have Horror Sound Effects](https://yourpalrob.itch.io/must-have-horror-sound-effects) by YourPalRob, whose terms allow
+their use in any project, without credit, and forbid reselling, redistributing or repackaging them as standalone files.
+They were converted from the pack's files to MP3. The shots' sounds are made in code.
 
 The font of every text in the app, `assets/fonts/HandymandiFree.ttf`, is
 [Handymandi Free](https://narehop.itch.io/handimandy-free) by Notokapixel, whose page says: "Feel free to use it on your

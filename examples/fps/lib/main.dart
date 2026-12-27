@@ -107,15 +107,24 @@ class Level {
         kind: Kind.scissorman,
       ),
 
-      // A zombie behind the east warehouses, 1.3 times the pack's size: about 1.7 metres, floating a little.
-      Enemy(
-        collision,
-        zombie.scene!..scale.setScalar(1.3),
-        zombie.animations,
-        Vector3(52, 0, -60),
-        0,
-        kind: Kind.zombie,
-      ),
+      // Zombies, 1.3 times the pack's size, about 1.7 metres: behind the east warehouses, inside the east warehouse
+      // that stands open and the shed, in the south-east corner and in the yard's north-west, none in sight of the
+      // start.
+      for (final (x, z, facing) in [
+        (52.0, -60.0, 0.0),
+        (42.0, 7.0, -1.6),
+        (-27.0, -30.0, 0.0),
+        (60.0, 38.0, 3.0),
+        (-20.0, -36.0, 0.8),
+      ])
+        Enemy(
+          collision,
+          zombie.scene!..scale.setScalar(1.3),
+          zombie.animations,
+          Vector3(x, 0, z),
+          facing,
+          kind: Kind.zombie,
+        ),
     ];
 
     for (final enemy in enemies) {
