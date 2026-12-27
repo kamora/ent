@@ -44,10 +44,12 @@ final Pointer<NativeFinalizerFunction> bufferRelease = Native.addressOf<NativeFi
 @Native<Void Function(Pointer<Void>)>(symbol: 'ent_buffer_release')
 external void _bufferRelease(Pointer<Void> pointer);
 
-@Native<Pointer<Context> Function(Uint32, Uint32, Pointer<NativeFunction<Void Function(Int32)>>)>(
-  symbol: 'ent_context_create',
-)
-external Pointer<Context> contextCreate(int rate, int channels, Pointer<NativeFunction<Void Function(Int32)>> ended);
+@Native<Pointer<Context> Function(Uint32, Uint32)>(symbol: 'ent_context_create')
+external Pointer<Context> contextCreate(int rate, int channels);
+
+/// Writes into [ids] the ids of up to [count] sources that have ended since the last call, and returns how many.
+@Native<Uint32 Function(Pointer<Context>, Pointer<Int32>, Uint32)>(symbol: 'ent_context_ended')
+external int contextEnded(Pointer<Context> context, Pointer<Int32> ids, int count);
 
 /// Drops the Dart hold on a context.
 final Pointer<NativeFinalizerFunction> contextRelease = Native.addressOf<NativeFinalizerFunction>(_contextRelease);
@@ -149,8 +151,8 @@ external int analyserDecibels(Pointer<Node> node, double smoothing, Pointer<Floa
 @Native<Int Function(Pointer<Node>, Double, Double, Double, Pointer<Uint8>, Uint32)>(symbol: 'ent_analyser_bytes')
 external int analyserBytes(Pointer<Node> node, double smoothing, double min, double max, Pointer<Uint8> out, int count);
 
-@Native<Pointer<Context> Function(Pointer<NativeFunction<Void Function(Int32)>>)>(symbol: 'ent_context_open')
-external Pointer<Context> contextOpen(Pointer<NativeFunction<Void Function(Int32)>> ended);
+@Native<Pointer<Context> Function()>(symbol: 'ent_context_open')
+external Pointer<Context> contextOpen();
 
 @Native<Uint32 Function(Pointer<Context>)>(symbol: 'ent_context_rate')
 external int contextRate(Pointer<Context> context);

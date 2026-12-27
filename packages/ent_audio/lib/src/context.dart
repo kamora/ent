@@ -1,3 +1,4 @@
+import 'dart:async' as async;
 import 'dart:ffi';
 import 'dart:typed_data';
 
@@ -20,17 +21,12 @@ final class NativeAudioContext implements AudioContext, AudioDecodingContext, Fi
 
   /// A context that renders [channels] channels at [sampleRate] frames per second only when [render] asks.
   NativeAudioContext.offline({int sampleRate = 48000, int channels = 2})
-    : this._((ended) => native.contextCreate(sampleRate, channels, ended), playing: false);
+    : this._(() => native.contextCreate(sampleRate, channels), playing: false);
 
-  NativeAudioContext._(
-    Pointer<native.Context> Function(Pointer<NativeFunction<Void Function(Int32)>>) open, {
-    required this.playing,
-  }) {
-    _ended = NativeCallable<Void Function(Int32)>.listener(_end)..keepIsolateAlive = false;
-    pointer = open(_ended.nativeFunction);
+  NativeAudioContext._(Pointer<native.Context> Function() open, {required this.playing}) {
+    pointer = open();
 
     if (pointer == nullptr) {
-      _ended.close();
       throw StateError('ENT.NativeAudioContext: ${playing ? 'no output device to play on' : 'out of memory'}.');
     }
 
@@ -69,10 +65,15 @@ final class NativeAudioContext implements AudioContext, AudioDecodingContext, Fi
   /// The native context.
   late final Pointer<native.Context> pointer;
 
-  late final NativeCallable<Void Function(Int32)> _ended;
-
   /// The sources started and not ended yet, by id: held here so that they play to their end.
   final Map<int, NativeBufferSource> _playing = {};
+
+  /// How often a playing context asks the native side which of its sources have ended, while any plays: the device's
+  /// thread never calls into Dart, which may be gone by then, as when the isolate that played has exited.
+  static const asking = Duration(milliseconds: 15);
+
+  /// Asks every [asking] while a playing context's sources play.
+  async.Timer? _asking;
 
   bool _closed = false;
 
@@ -149,6 +150,7 @@ final class NativeAudioContext implements AudioContext, AudioDecodingContext, Fi
     return using((arena) {
       final out = arena<Float>(quanta * 128 * channels);
       native.contextRender(pointer, out, quanta);
+      async.Timer.run(_collect);
 
       final all = out.asTypedList(quanta * 128 * channels);
       return [for (var c = 0; c < channels; c++) all.sublist(c * quanta * 128, c * quanta * 128 + frames)];
@@ -163,18 +165,48 @@ final class NativeAudioContext implements AudioContext, AudioDecodingContext, Fi
     }
 
     _closed = true;
+    _asking?.cancel();
+    _asking = null;
     _open.remove(this);
     _finalizer.detach(this);
     native.contextRelease.asFunction<void Function(Pointer<Void>)>()(pointer.cast());
-    _ended.close();
     _playing.clear();
   }
 
-  void _end(int id) {
-    final source = _playing.remove(id);
+  // A source has started: a playing context asks, from now until its last source has ended, which have ended.
+  void _started(int id, NativeBufferSource source) {
+    _playing[id] = source;
 
-    if (source != null) {
-      source.onended?.call();
+    if (playing) {
+      _asking ??= async.Timer.periodic(asking, (_) => _collect());
+    }
+  }
+
+  // Asks the native side which sources have ended since last time, and tells each of them, by its `onended`.
+  void _collect() {
+    if (_closed) {
+      return;
+    }
+
+    final ended = using((arena) {
+      final ids = arena<Int32>(64);
+      final all = <int>[];
+
+      for (var told = 64; told == 64;) {
+        told = native.contextEnded(pointer, ids, 64);
+        all.addAll(ids.asTypedList(told));
+      }
+
+      return all;
+    });
+
+    for (final id in ended) {
+      _playing.remove(id)?.onended?.call();
+    }
+
+    if (_playing.isEmpty) {
+      _asking?.cancel();
+      _asking = null;
     }
   }
 }
@@ -374,7 +406,7 @@ class NativeBufferSource extends NativeNode implements AudioBufferSourceNode {
     }
 
     _started = true;
-    context._playing[native.nodeId(pointer)] = this;
+    context._started(native.nodeId(pointer), this);
     native.sourceStart(pointer, when, offset, duration ?? -1);
   }
 

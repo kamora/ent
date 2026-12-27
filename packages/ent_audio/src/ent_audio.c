@@ -4,7 +4,8 @@
  *
  * The graph renders in quanta of 128 frames, as Web Audio does. Each node renders at most once per quantum, pulled
  * by the nodes it feeds; the destination pulls the graph, and every started source renders even when nothing pulls
- * it, so that its playhead moves and it ends on time. Dart calls and rendering take the context's lock in turn.
+ * it, so that its playhead moves and it ends on time. Dart calls and rendering take the context's lock in turn, and
+ * rendering never calls into Dart: Dart asks which sources have ended.
  *
  * Nodes belong to their context. A node whose Dart handle is gone is freed once it can no longer be heard: a source
  * that has ended or can no longer start. Buffers are counted: a buffer lives while a Dart handle or a source holds it.
@@ -155,7 +156,6 @@ struct ent_context {
 	uint32_t count;
 	uint32_t capacity;
 	int32_t next;
-	void (*ended)(int32_t id);
 
 	/* A context playing on a device: the device, and the frames of the last quantum it has not played yet. */
 	ma_device *device;
@@ -862,10 +862,10 @@ static void ent_context_free(ent_context *context) {
 }
 
 /*
- * A context rendering `channels` channels at `rate` frames per second, held once by the caller. `ended` is called with
- * a source's id when it ends.
+ * A context rendering `channels` channels at `rate` frames per second, held once by the caller. The sources that end
+ * are told by ent_context_ended when the caller asks.
  */
-ENT_EXPORT ent_context *ent_context_create(uint32_t rate, uint32_t channels, void (*ended)(int32_t id)) {
+ENT_EXPORT ent_context *ent_context_create(uint32_t rate, uint32_t channels) {
 	ent_context *context = ma_calloc(sizeof(ent_context), NULL);
 
 	if (context == NULL) {
@@ -879,7 +879,6 @@ ENT_EXPORT ent_context *ent_context_create(uint32_t rate, uint32_t channels, voi
 
 	context->rate = rate;
 	context->channels = channels;
-	context->ended = ended;
 	context->references = 1;
 	context->destination = ent_node_create(context, ENT_DESTINATION);
 	context->listener = ent_node_create(context, ENT_LISTENER);
@@ -3101,17 +3100,13 @@ static void ent_node_render(ent_node *node, uint64_t quantum) {
 	}
 }
 
-/* How many ended sources one quantum notes at most; any more are noted in the next. */
-#define ENT_ENDED 64
-
 /*
- * Renders one quantum into the destination's output and notes in `ended` the ids of the sources that ended in it,
- * returning how many. The caller reports them once it has let go of the context's lock: a report enters Dart, which
- * waits while Dart's collector runs, and the collector's finalizers take that lock to release nodes.
+ * Renders one quantum into the destination's output; the caller holds the context's lock. Nothing here calls into
+ * Dart: the sources that end are only marked finished, for ent_context_ended to tell when Dart asks, so the device's
+ * thread never runs Dart code, which may be gone, as when the isolate that played has exited.
  */
-static uint32_t ent_context_step(ent_context *context, int32_t *ended) {
+static void ent_context_step(ent_context *context) {
 	uint64_t quantum = context->quantum;
-	uint32_t count = 0;
 	ent_node_render(context->destination, quantum);
 
 	for (uint32_t i = 0; i < context->count; i++) {
@@ -3125,26 +3120,30 @@ static uint32_t ent_context_step(ent_context *context, int32_t *ended) {
 		if (node->kind == ENT_ANALYSER) {
 			ent_node_render(node, quantum);
 		}
-
-		if (node->kind == ENT_SOURCE && node->state == ENT_FINISHED && !node->reported && count < ENT_ENDED) {
-			node->reported = 1;
-			ended[count++] = node->id;
-		}
 	}
 
 	context->quantum++;
-	return count;
 }
 
-/* Reports the `count` sources noted in `ended` to Dart; called without the context's lock. */
-static void ent_context_report(ent_context *context, const int32_t *ended, uint32_t count) {
-	if (context->ended == NULL) {
-		return;
+/*
+ * Writes into `ids` the ids of up to `count` sources that have ended since they were last asked for, each told once,
+ * and returns how many; any more are told on the next call.
+ */
+ENT_EXPORT uint32_t ent_context_ended(ent_context *context, int32_t *ids, uint32_t count) {
+	uint32_t told = 0;
+	ma_mutex_lock(&context->lock);
+
+	for (uint32_t i = 0; i < context->count && told < count; i++) {
+		ent_node *node = context->nodes[i];
+
+		if (node->kind == ENT_SOURCE && node->state == ENT_FINISHED && !node->reported) {
+			node->reported = 1;
+			ids[told++] = node->id;
+		}
 	}
 
-	for (uint32_t i = 0; i < count; i++) {
-		context->ended(ended[i]);
-	}
+	ma_mutex_unlock(&context->lock);
+	return told;
 }
 
 /* Renders `quanta` quanta into `out`: per channel, `quanta * 128` frames, one channel after another. */
@@ -3152,16 +3151,14 @@ ENT_EXPORT void ent_context_render(ent_context *context, float *out, uint32_t qu
 	uint64_t frames = (uint64_t)quanta * ENT_QUANTUM;
 
 	for (uint32_t q = 0; q < quanta; q++) {
-		int32_t ended[ENT_ENDED];
 		ma_mutex_lock(&context->lock);
-		uint32_t count = ent_context_step(context, ended);
+		ent_context_step(context);
 
 		for (uint32_t c = 0; c < context->channels; c++) {
 			memcpy(out + c * frames + q * ENT_QUANTUM, context->destination->output[c], ENT_QUANTUM * sizeof(float));
 		}
 
 		ma_mutex_unlock(&context->lock);
-		ent_context_report(context, ended, count);
 	}
 
 	ma_mutex_lock(&context->lock);
@@ -3179,11 +3176,9 @@ static void ent_device_data(ma_device *device, void *output, const void *input, 
 
 	while (written < count) {
 		if (context->played == ENT_QUANTUM) {
-			int32_t ended[ENT_ENDED];
 			ma_mutex_lock(&context->lock);
-			uint32_t done = ent_context_step(context, ended);
+			ent_context_step(context);
 			ma_mutex_unlock(&context->lock);
-			ent_context_report(context, ended, done);
 			context->played = 0;
 		}
 
@@ -3205,10 +3200,10 @@ static void ent_device_data(ma_device *device, void *output, const void *input, 
 }
 
 /*
- * A context playing in stereo on the default output device, at the device's rate, held once by the caller; `ended` is
- * called with a source's id when it ends. Returns NULL when there is no device to play on.
+ * A context playing in stereo on the default output device, at the device's rate, held once by the caller; the
+ * sources that end are told by ent_context_ended when the caller asks. Returns NULL when there is no device to play on.
  */
-ENT_EXPORT ent_context *ent_context_open(void (*ended)(int32_t id)) {
+ENT_EXPORT ent_context *ent_context_open(void) {
 	ma_device *device = ma_malloc(sizeof(ma_device), NULL);
 
 	if (device == NULL) {
@@ -3226,7 +3221,7 @@ ENT_EXPORT ent_context *ent_context_open(void (*ended)(int32_t id)) {
 		return NULL;
 	}
 
-	ent_context *context = ent_context_create(device->sampleRate, 2, ended);
+	ent_context *context = ent_context_create(device->sampleRate, 2);
 
 	if (context == NULL) {
 		ma_device_uninit(device);

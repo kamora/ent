@@ -1,3 +1,11 @@
+## 0.1.3
+
+- Fixes a crash: the audio thread told Dart of each source that ended by calling a Dart callback, and once that
+  callback was gone, as when the app quits or the isolate that played exits while sounds are still ending, the call
+  took the process down. The audio thread now never calls into Dart: it marks the sources that end, and the context
+  asks for them, a playing context every 15 ms while any source plays, an offline one after each render. A test exits
+  isolates while their sounds are ending, and crashed before.
+
 ## 0.1.2
 
 - Fixes a hang: the audio thread reported a source that had ended to Dart while holding the context's lock, and a
