@@ -3101,9 +3101,17 @@ static void ent_node_render(ent_node *node, uint64_t quantum) {
 	}
 }
 
-/* Renders one quantum into the destination's output and reports the sources that ended in it. */
-static void ent_context_step(ent_context *context) {
+/* How many ended sources one quantum notes at most; any more are noted in the next. */
+#define ENT_ENDED 64
+
+/*
+ * Renders one quantum into the destination's output and notes in `ended` the ids of the sources that ended in it,
+ * returning how many. The caller reports them once it has let go of the context's lock: a report enters Dart, which
+ * waits while Dart's collector runs, and the collector's finalizers take that lock to release nodes.
+ */
+static uint32_t ent_context_step(ent_context *context, int32_t *ended) {
 	uint64_t quantum = context->quantum;
+	uint32_t count = 0;
 	ent_node_render(context->destination, quantum);
 
 	for (uint32_t i = 0; i < context->count; i++) {
@@ -3118,16 +3126,25 @@ static void ent_context_step(ent_context *context) {
 			ent_node_render(node, quantum);
 		}
 
-		if (node->kind == ENT_SOURCE && node->state == ENT_FINISHED && !node->reported) {
+		if (node->kind == ENT_SOURCE && node->state == ENT_FINISHED && !node->reported && count < ENT_ENDED) {
 			node->reported = 1;
-
-			if (context->ended != NULL) {
-				context->ended(node->id);
-			}
+			ended[count++] = node->id;
 		}
 	}
 
 	context->quantum++;
+	return count;
+}
+
+/* Reports the `count` sources noted in `ended` to Dart; called without the context's lock. */
+static void ent_context_report(ent_context *context, const int32_t *ended, uint32_t count) {
+	if (context->ended == NULL) {
+		return;
+	}
+
+	for (uint32_t i = 0; i < count; i++) {
+		context->ended(ended[i]);
+	}
 }
 
 /* Renders `quanta` quanta into `out`: per channel, `quanta * 128` frames, one channel after another. */
@@ -3135,14 +3152,16 @@ ENT_EXPORT void ent_context_render(ent_context *context, float *out, uint32_t qu
 	uint64_t frames = (uint64_t)quanta * ENT_QUANTUM;
 
 	for (uint32_t q = 0; q < quanta; q++) {
+		int32_t ended[ENT_ENDED];
 		ma_mutex_lock(&context->lock);
-		ent_context_step(context);
+		uint32_t count = ent_context_step(context, ended);
 
 		for (uint32_t c = 0; c < context->channels; c++) {
 			memcpy(out + c * frames + q * ENT_QUANTUM, context->destination->output[c], ENT_QUANTUM * sizeof(float));
 		}
 
 		ma_mutex_unlock(&context->lock);
+		ent_context_report(context, ended, count);
 	}
 
 	ma_mutex_lock(&context->lock);
@@ -3160,9 +3179,11 @@ static void ent_device_data(ma_device *device, void *output, const void *input, 
 
 	while (written < count) {
 		if (context->played == ENT_QUANTUM) {
+			int32_t ended[ENT_ENDED];
 			ma_mutex_lock(&context->lock);
-			ent_context_step(context);
+			uint32_t done = ent_context_step(context, ended);
 			ma_mutex_unlock(&context->lock);
+			ent_context_report(context, ended, done);
 			context->played = 0;
 		}
 

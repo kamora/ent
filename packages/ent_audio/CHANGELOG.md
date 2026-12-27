@@ -1,3 +1,10 @@
+## 0.1.2
+
+- Fixes a hang: the audio thread reported a source that had ended to Dart while holding the context's lock, and a
+  report waits while Dart's garbage collector runs, whose finalizers take that lock to release dropped nodes; with many
+  short sounds the two could wait for each other for ever, freezing the app. Ended sources are now reported once the
+  lock is let go. A device test plays thousands of short sources while the collector frees nodes, and hung before.
+
 ## 0.1.1
 
 - `NativeAudioContext.createStreamSource(data)`: a source that streams an encoded WAV, FLAC or MP3 file, decoding it

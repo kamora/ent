@@ -45,6 +45,41 @@ void main() {
     expect(playing.currentTime - start, closeTo(watch.elapsedMilliseconds / 1000, 0.1));
   }, skip: missing);
 
+  // The device's thread reports ended sources to Dart, and Dart's collector frees dropped nodes; once, the report
+  // waited for the collector while holding the context, and the collector for the context, for ever. Here thousands of
+  // short sources end while garbage keeps the collector freeing the nodes left behind, for 3 seconds.
+  test(
+    'sources ending while the collector frees dropped nodes do not hang',
+    () async {
+      final playing = context!;
+      expect(await until(() => playing.currentTime > 0), isTrue, reason: 'the device never started');
+
+      final buffer = playing.createBuffer(1, 128, playing.sampleRate);
+      final garbage = List<List<int>?>.filled(16, null);
+      final watch = Stopwatch()..start();
+      var ended = 0;
+      var k = 0;
+
+      while (watch.elapsed < const Duration(seconds: 3)) {
+        for (var n = 0; n < 20; n++) {
+          final gain = playing.createGain()..connect(playing.destination);
+          playing.createBufferSource()
+            ..buffer = buffer
+            ..connect(gain)
+            ..onended = (() => ended++)
+            ..start();
+        }
+
+        garbage[k++ % garbage.length] = List<int>.filled(50000, k);
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+
+      expect(ended, greaterThan(1000));
+    },
+    skip: missing,
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
+
   test('a sound plays on the device and ends', () async {
     final playing = context!;
     final buffer = playing.createBuffer(1, playing.sampleRate ~/ 5, playing.sampleRate);
