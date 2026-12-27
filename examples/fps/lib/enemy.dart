@@ -65,8 +65,8 @@ class Kind {
   /// lifted back onto it.
   final (double, double, double)? rises;
 
-  /// The wrapped creatures: they run faster than the player walks.
-  static const creature = Kind(
+  /// The wrappers: they run faster than the player walks.
+  static const wrapper = Kind(
     watch: Motion('Idle_Watchful'),
     walk: Motion('Walk_Nervous'),
     run: Motion('Run_Frantic'),
@@ -130,7 +130,7 @@ class Kind {
 /// A creature of the yard: it roams about where it started, stopping to watch, until it sees the player within [sight]
 /// metres or hears a shot; then it screams and runs at them, never giving up, round what stands in its way, and lunges
 /// once within reach. Its health takes three hits; a revolver round counts for all three. Its [kind] says how it
-/// moves and looks doing it: a wrapped creature or a doll.
+/// moves and looks doing it: a wrapper, a doll, a scissorman or the ghost.
 class Enemy {
   /// A creature from [model], the creature's glTF scene, copied with its skeleton, and its [clips], standing at
   /// [at] facing [facing].
@@ -140,7 +140,7 @@ class Enemy {
     List<AnimationClip> clips,
     Vector3 at,
     double facing, {
-    this.kind = Kind.creature,
+    this.kind = Kind.wrapper,
   }) : body = Walker(collision, radius: 0.3, height: 1.75),
        figure = SkeletonUtils.clone(model) {
     holder

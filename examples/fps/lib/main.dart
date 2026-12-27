@@ -2,9 +2,10 @@
 // hand (the assets and their licences are in the README): it starts paused, and Escape plays and pauses again; the
 // mouse looks around, W, A, S, D or the arrows walk, Shift runs, Space jumps, a click fires, R reloads, ~ shows or
 // hides the help, and Command-Q quits. Warehouses, walls, containers and crates stop the walker; it climbs onto what it
-// can jump onto. A shot kicks and flashes, and marks what it hits with a puff of dust. Creatures, dolls and a
-// scissorman roam the yard; one that sees or hears the player comes at them and strikes, and one revolver round brings
-// it down. Under a cloudy sky with a low sun, in a thick mist, with the sun's shadows, and crying and moaning far off.
+// can jump onto. A shot kicks and flashes, and marks what it hits with a puff of dust. Wrappers, dolls, a scissorman
+// and a ghost roam the yard; one that sees or hears the player comes at them and strikes, and one revolver round
+// brings it down. Under a cloudy sky with a low sun, in a thick mist, with the sun's shadows, and crying and moaning
+// far off.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -35,7 +36,7 @@ class Level {
     this.renderer,
     Object3D kit,
     GLTF revolver,
-    GLTF creature,
+    GLTF wrapper,
     GLTF doll,
     GLTF scissorman,
     GLTF ghost,
@@ -78,7 +79,7 @@ class Level {
     weapon = Weapon(camera, revolver, scene);
     sounds = Sounds.create(camera);
 
-    // Four creatures about the yard, each facing away from the gate.
+    // Four wrappers about the yard, each facing away from the gate.
     enemies = [
       for (final (x, z, facing) in [
         (-26.0, 20.0, math.pi),
@@ -86,7 +87,7 @@ class Level {
         (-4.0, -32.0, 0.0),
         (24.0, 20.0, -1.2),
       ])
-        Enemy(collision, creature.scene!, creature.animations, Vector3(x, 0, z), facing),
+        Enemy(collision, wrapper.scene!, wrapper.animations, Vector3(x, 0, z), facing),
 
       // Two dolls in quiet corners, out of sight of the start.
       for (final (x, z, facing) in [(-20.0, -10.0, 2.4), (24.0, -32.0, -0.6)])
@@ -128,7 +129,8 @@ class Level {
       ..everyFrame(frame);
   }
 
-  /// Reads the yard's pack, the arms with their revolver and the creature from the app's assets, and lays the yard out.
+  /// Reads the yard's pack, the arms with their revolver and the creatures from the app's assets, and lays the yard
+  /// out.
   static Future<Level> load(GpuRenderer renderer) async {
     FlutterPlatform.install();
 
@@ -142,7 +144,7 @@ class Level {
       renderer,
       (await read('Industrial_exterior_v2.glb')).scene!,
       await read('revolver.glb'),
-      await read('enemy.glb'),
+      await read('wrapper.glb'),
       await read('doll.glb'),
       await read('scissorman.glb'),
       await read('ghost.glb'),
@@ -164,8 +166,8 @@ class Level {
     return level;
   }
 
-  /// Gives the player and each creature their footsteps: the player's on the camera, quietly; a creature's from where it
-  /// walks, heard from some way off. The player breathes too.
+  /// Gives the player and each creature their footsteps: the player's on the camera, quietly; a creature's from where
+  /// it walks, heard from some way off. The player breathes too.
   void _listen(Sounds sounds) {
     steps = Steps(player.body, Sound(sounds.listener)..setVolume(0.35), sounds.walking, sounds.running, hurry: 5.2);
     breathing = Breathing(Sound(sounds.listener)..setVolume(0.3), sounds.breath, sounds.panting);

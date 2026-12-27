@@ -14,10 +14,10 @@ ground, where they lie a few seconds, the empty chambers wait, the left hand put
 cylinder closes and spins. The bottom right corner shows a bullet for each round in the revolver, an outline for each
 empty chamber, and the spare rounds under them.
 
-Four creatures roam the yard, each about where it started, stopping to watch. One that sees you within 40 metres, or
+Four wrappers roam the yard, each about where it started, stopping to watch. One that sees you within 40 metres, or
 hears a shot within 45, screams and runs at you, faster than you walk, stepping round what stops it, and never gives up;
 it lunges when it reaches you. A lunge that lands takes a fifth of your health, a bar in the bottom left corner, and
-reddens the edges of the view. One revolver round brings a creature down. With your health gone you are dead until Play
+reddens the edges of the view. One revolver round brings a wrapper down. With your health gone you are dead until Play
 again starts over. Two dolls wander slowly about two quiet corners, stopping to stand still. One that sees you, or hears
 a shot, freezes a second, staring, then walks at you, faster than you walk but slower than you run, and never stops;
 within reach it stops half a second, then grabs, and a grab takes a fifth of your health too. One round tips a doll
@@ -26,14 +26,14 @@ hears a shot, rears up and runs at you, faster than you walk but slower than you
 fifth of your health. One round fells him, and he dies his own death. A ghost, a woman in white, floats behind the east
 warehouses, standing and drifting very slowly. One that sees you, or hears a shot, freezes a second, then shambles at
 you like a zombie, at a quarter of your walking speed, and claws within reach, for a fifth of your health. One round
-fells her. A felled creature, doll, scissorman or ghost comes back where it first stood twenty seconds later, once you
+fells her. A felled wrapper, doll, scissorman or ghost comes back where it first stood twenty seconds later, once you
 are 30 metres from there.
 
 - `lib/yard.dart` lays the yard out from the pieces of the asset pack below.
 - `lib/collision.dart` keeps the yard's triangles in columns and finds where a capsule overlaps them.
 - `lib/walker.dart` is a body that walks: a capsule that runs, jumps and falls, pushed out of what it meets.
 - `lib/player.dart` is the player's body, with the camera at its eyes.
-- `lib/enemy.dart` is a creature, a doll, a scissorman or the ghost: what it is doing, its animations, how it hunts, and
+- `lib/enemy.dart` is a wrapper, a doll, a scissorman or the ghost: what it is doing, its animations, how it hunts, and
   how it falls.
 - `lib/steps.dart` plays a body's footsteps, walking or running, at its pace, and the player's breathing.
 - `lib/weapon.dart` hangs the arms and their revolver from the camera and plays its animation's two parts, a shot
@@ -74,7 +74,7 @@ converted from the pack's FBX to glTF by `tool/revolver.py`: its textures turned
 packed with metalness), its specular set back to the standard one, its textures scaled down to 1024 by 1024, its IK
 poles left out, and an empty added where the player's eye sits.
 
-The creatures, `assets/enemy.glb`, are [THE WRAPPED](https://codyanka.itch.io/the-wrapped) (Version 2) by Codyanka,
+The wrappers, `assets/wrapper.glb`, are [THE WRAPPED](https://codyanka.itch.io/the-wrapped) (Version 2) by Codyanka,
 under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). They were converted from the pack's
 Blender file to glTF, its six animations baked, its lights, cameras and rig controls left out.
 

@@ -169,7 +169,7 @@ void main() {
     });
   });
 
-  testWidgets('the player steps walking or running only on the ground while playing, a hunting creature runs', (
+  testWidgets('the player steps walking or running only on the ground while playing, a hunting wrapper runs', (
     tester,
   ) async {
     final steps = level.steps!;
@@ -189,17 +189,17 @@ void main() {
     expect(steps.playing, isNull, reason: 'paused mid-stride');
     level.playing = true;
 
-    // A creature that has seen the player runs at them, and its steps go with it until it falls.
-    final enemy = level.enemies.first;
+    // A wrapper that has seen the player runs at them, and its steps go with it until it falls.
+    final wrapper = level.enemies.firstWhere((enemy) => enemy.kind == Kind.wrapper);
     final own = level.enemySteps.first;
-    enemy.body.position.set(-16, 0, 32);
+    wrapper.body.position.set(-16, 0, 32);
     level.player.place(Vector3(6, 0, 32), 0);
     hold(3, []);
-    expect(enemy.mood, Mood.hunting);
+    expect(wrapper.mood, Mood.hunting);
     expect(own.playing, own.running, reason: 'hunting');
-    face(enemy);
+    face(wrapper);
     expect(level.shoot(), isNotNull);
-    expect(enemy.mood, Mood.falling);
+    expect(wrapper.mood, Mood.falling);
     hold(0.1, []);
     expect(own.playing, isNull, reason: 'felled');
   });
@@ -291,15 +291,15 @@ void main() {
     expect(level.shoot(), isNull);
   });
 
-  testWidgets('a creature that sees the player screams, then comes', (tester) async {
-    final enemy = level.enemies.first;
+  testWidgets('a wrapper that sees the player screams, then comes', (tester) async {
+    final wrapper = level.enemies.firstWhere((enemy) => enemy.kind == Kind.wrapper);
     level.player.place(Vector3(-18, 0, 14), 0);
     hold(0.5, []);
-    expect(enemy.mood, Mood.screaming);
-    final start = enemy.body.position.distanceTo(level.player.position);
+    expect(wrapper.mood, Mood.screaming);
+    final start = wrapper.body.position.distanceTo(level.player.position);
     hold(3, []);
-    expect(enemy.mood, isIn([Mood.hunting, Mood.lunging]));
-    expect(enemy.body.position.distanceTo(level.player.position), lessThan(start - 1));
+    expect(wrapper.mood, isIn([Mood.hunting, Mood.lunging]));
+    expect(wrapper.body.position.distanceTo(level.player.position), lessThan(start - 1));
   });
 
   testWidgets('a doll that sees the player freezes a moment, staring, then walks at them, slower than they run', (
@@ -561,18 +561,18 @@ void main() {
     expect(weapon.casings, isEmpty);
   });
 
-  testWidgets('paused, a hunting creature stops where it is, and goes on once playing again', (tester) async {
-    final enemy = level.enemies.first;
+  testWidgets('paused, a hunting wrapper stops where it is, and goes on once playing again', (tester) async {
+    final wrapper = level.enemies.firstWhere((enemy) => enemy.kind == Kind.wrapper);
     level.player.place(Vector3(-18, 0, 14), 0);
     hold(2, []);
-    expect(enemy.mood, isIn([Mood.hunting, Mood.lunging]));
+    expect(wrapper.mood, isIn([Mood.hunting, Mood.lunging]));
     level.playing = false;
-    final paused = enemy.body.position.clone();
+    final paused = wrapper.body.position.clone();
     hold(1, []);
-    expect(enemy.body.position.distanceTo(paused), 0);
+    expect(wrapper.body.position.distanceTo(paused), 0);
     level.playing = true;
     hold(0.5, []);
-    expect(enemy.body.position.distanceTo(paused), greaterThan(0.5));
+    expect(wrapper.body.position.distanceTo(paused), greaterThan(0.5));
   });
 
   testWidgets('~ turns the help on, paused or playing, and off again', (tester) async {
@@ -671,50 +671,50 @@ void main() {
     expect(level.weapon.cycle.isRunning(), isFalse);
   });
 
-  testWidgets('a felled creature comes back where it started, but not while the player is near there', (tester) async {
-    final enemy = level.enemies.first;
-    final start = enemy.body.position.clone();
+  testWidgets('a felled wrapper comes back where it started, but not while the player is near there', (tester) async {
+    final wrapper = level.enemies.firstWhere((enemy) => enemy.kind == Kind.wrapper);
+    final start = wrapper.body.position.clone();
 
     // Felled with the player close by: it stays gone however long they wait there.
     level.player.place(start.clone()..x += 5, 0);
-    face(enemy);
+    face(wrapper);
     level.shoot();
     hold(Enemy.comeback + 5, []);
-    expect(enemy.mood, Mood.gone);
+    expect(wrapper.mood, Mood.gone);
 
     // Once they are away, it is back, whole, where it started.
     level.player.place(start.clone()..x += Enemy.away + 10, 0);
     hold(0.5, []);
-    expect(enemy.alive, isTrue);
-    expect(enemy.holder.visible, isTrue);
-    expect(enemy.body.position.distanceTo(start), lessThan(1));
+    expect(wrapper.alive, isTrue);
+    expect(wrapper.holder.visible, isTrue);
+    expect(wrapper.body.position.distanceTo(start), lessThan(1));
   });
 
-  testWidgets('a round aimed at a creature fells it near and far, out to 90 metres', (tester) async {
+  testWidgets('a round aimed at a wrapper fells it near and far, out to 90 metres', (tester) async {
     for (final distance in [5.0, 15.0, 30.0, 60.0, 90.0]) {
       level.restart();
-      final enemy = level.enemies.first;
+      final wrapper = level.enemies.firstWhere((enemy) => enemy.kind == Kind.wrapper);
 
       // Out past the south wall, on open asphalt with nothing in between.
-      enemy.body.position.set(-50, 0, 55);
+      wrapper.body.position.set(-50, 0, 55);
       level.player.place(Vector3(-50 + distance, 0, 55), 0);
-      face(enemy);
+      face(wrapper);
       expect(level.shoot(), isNotNull, reason: 'at $distance m');
-      expect(enemy.mood, Mood.falling, reason: 'at $distance m');
+      expect(wrapper.mood, Mood.falling, reason: 'at $distance m');
     }
   });
 
-  testWidgets('one revolver round takes a creature down, and it sinks away', (tester) async {
-    final enemy = level.enemies.first;
+  testWidgets('one revolver round takes a wrapper down, and it sinks away', (tester) async {
+    final wrapper = level.enemies.firstWhere((enemy) => enemy.kind == Kind.wrapper);
     level.player.place(Vector3(-26, 0, 14), 0);
     hold(0.3, []);
-    face(enemy);
+    face(wrapper);
     level.shoot();
-    expect(enemy.health, 0);
-    expect(enemy.mood, Mood.falling);
+    expect(wrapper.health, 0);
+    expect(wrapper.mood, Mood.falling);
     expect(level.weapon.loaded, Weapon.capacity - 1);
     hold(5, []);
-    expect(enemy.mood, Mood.gone);
+    expect(wrapper.mood, Mood.gone);
   });
 
   testWidgets('its lunge bites, and enough bites kill', (tester) async {
@@ -734,12 +734,12 @@ void main() {
   });
 
   testWidgets('a shot that misses leaves it whole', (tester) async {
-    final enemy = level.enemies.first;
+    final wrapper = level.enemies.firstWhere((enemy) => enemy.kind == Kind.wrapper);
     level.player.place(Vector3(-26, 0, 14), 0);
-    face(enemy);
+    face(wrapper);
     level.player.look(-120, 0);
     level.shoot();
-    expect(enemy.health, 3);
+    expect(wrapper.health, 3);
   });
 
   testWidgets('views', (tester) async {
@@ -797,30 +797,30 @@ void main() {
       level.renderer.render(level.scene, close);
       await save(level.renderer, 'shot_close');
 
-      // A creature coming, near, and falling.
+      // A wrapper coming, near, and falling.
       level.restart();
-      final enemy = level.enemies.first;
+      final wrapper = level.enemies.firstWhere((enemy) => enemy.kind == Kind.wrapper);
       level.player.place(Vector3(-12, 0, 13), 0);
       hold(3, []);
-      face(enemy);
+      face(wrapper);
       level.renderer.render(level.scene, level.camera);
-      await save(level.renderer, 'enemy_coming');
+      await save(level.renderer, 'wrapper_coming');
       hold(1.6, []);
-      face(enemy);
+      face(wrapper);
       level.player.look(0, 40);
       level.renderer.render(level.scene, level.camera);
-      await save(level.renderer, 'enemy_near');
+      await save(level.renderer, 'wrapper_near');
 
-      face(enemy);
+      face(wrapper);
       level.shoot();
       hold(0.8, []);
       level.renderer.render(level.scene, level.camera);
-      await save(level.renderer, 'enemy_down');
+      await save(level.renderer, 'wrapper_down');
       final low = PerspectiveCamera(50, 1.6, 0.05, 100)
-        ..position.copy(enemy.body.position).add(Vector3(2.5, 1.2, 1.5))
-        ..lookAt(enemy.body.position);
+        ..position.copy(wrapper.body.position).add(Vector3(2.5, 1.2, 1.5))
+        ..lookAt(wrapper.body.position);
       level.renderer.render(level.scene, low);
-      await save(level.renderer, 'enemy_lying');
+      await save(level.renderer, 'wrapper_lying');
 
       // The revolver: held, just fired, and at four moments of its reload.
       level.restart();
