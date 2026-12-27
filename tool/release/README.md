@@ -37,9 +37,9 @@ it with a fresh `PUB_CACHE` (the credentials do not live there) and retry after 
 Then check each published version and tag it on the commit it was published from:
 
 ```sh
-tool/release/verify.sh ent 0.1.0-dev.7 3d0fbe8
-git tag -a ent-v0.1.0-dev.7 3d0fbe8 -m "ent 0.1.0-dev.7"
-git push origin ent-v0.1.0-dev.7
+tool/release/verify.sh ent 0.1.1 daf7142
+git tag -a ent-v0.1.1 daf7142 -m "ent 0.1.1"
+git push origin ent-v0.1.1
 ```
 
 `verify.sh` waits until pub.dev lists the version, downloads its archive and compares it with the commit.
