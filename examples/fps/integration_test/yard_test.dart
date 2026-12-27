@@ -210,12 +210,58 @@ void main() {
     expect(own.playing, isNull, reason: 'felled');
   });
 
+  testWidgets('the player cries out when hurt, and hears their heart from a fifth wounded, louder as the wounds grow', (
+    tester,
+  ) async {
+    final heartbeat = level.heartbeat!;
+
+    // Every creature felled, for the 20 seconds before they come back, so none comes for the player.
+    for (final enemy in level.enemies) {
+      enemy.hit(enemy.health);
+    }
+
+    level.player.place(Vector3(58, 0, -70), math.pi / 2);
+    hold(1, []);
+    expect(heartbeat.sound.isPlaying, isFalse, reason: 'unhurt');
+    level.bitten();
+    expect(level.hurt!.isPlaying, isTrue, reason: 'a lunge landed');
+    expect(level.health.value, 80);
+    hold(0.1, []);
+    expect(heartbeat.sound.isPlaying, isTrue, reason: 'a fifth wounded');
+    expect(heartbeat.volume, closeTo(Heartbeat.quiet, 0.01));
+
+    // Wounded more, it grows louder over a second or so, not at once.
+    level.health.value = 40;
+    hold(0.1, []);
+    expect(heartbeat.volume, greaterThan(Heartbeat.quiet + 0.05));
+    expect(heartbeat.volume, lessThan(0.6));
+    hold(3, []);
+    expect(heartbeat.volume, closeTo(Heartbeat.quiet + (1 - Heartbeat.quiet) * (0.6 - 0.2) / 0.7, 0.02));
+    level.health.value = 5;
+    hold(3, []);
+    expect(heartbeat.volume, closeTo(1, 0.02), reason: 'past nine tenths wounded');
+
+    // Paused it stops, and beats again on playing; dead, or whole again, it stops.
+    level.playing = false;
+    hold(0.1, []);
+    expect(heartbeat.sound.isPlaying, isFalse, reason: 'paused');
+    level.playing = true;
+    hold(0.1, []);
+    expect(heartbeat.sound.isPlaying, isTrue, reason: 'playing again');
+    level.health.value = 0;
+    hold(0.1, []);
+    expect(heartbeat.sound.isPlaying, isFalse, reason: 'dead');
+    level.restart();
+    hold(0.1, []);
+    expect(heartbeat.sound.isPlaying, isFalse, reason: 'whole again');
+  });
+
   testWidgets('the player breathes slowly, pants while running, and holds still with the game', (tester) async {
     final breathing = level.breathing!;
 
     // Every creature felled, for the 20 seconds before they come back, so none comes for the player.
     for (final enemy in level.enemies) {
-      enemy.hit(3);
+      enemy.hit(enemy.health);
     }
 
     level.player.place(Vector3(58, 0, -70), math.pi / 2);
@@ -297,6 +343,67 @@ void main() {
     expect(level.shoot(), isNull);
   });
 
+  testWidgets('a wrapper or a doll screams as it sees the player, strikes, cries out when hurt, and dies aloud', (
+    tester,
+  ) async {
+    final sounds = level.sounds!;
+
+    for (final (kind, name) in [(Kind.wrapper, 'wrapper'), (Kind.doll, 'doll')]) {
+      level.restart();
+      final enemy = level.enemies.firstWhere((each) => each.kind == kind);
+
+      // The voice it is saying now, by its name, from among the sounds on it.
+      String? saying() {
+        for (final sound in enemy.holder.children.whereType<PositionalSound>()) {
+          for (final MapEntry(:key, :value) in sounds.voices.entries) {
+            if (sound.isPlaying && sound.buffer == value) {
+              return key;
+            }
+          }
+        }
+
+        return null;
+      }
+
+      level.player.place(enemy.body.position.clone()..z += 8, 0);
+      hold(0.5, []);
+      expect(enemy.mood, Mood.screaming, reason: name);
+      expect(saying(), '${name}_scream');
+
+      for (var k = 0; k < 600 && enemy.mood != Mood.lunging; k++) {
+        step();
+      }
+
+      expect(enemy.mood, Mood.lunging, reason: name);
+
+      // A doll calls out as it strikes, after its half second of aim, not as it stops.
+      if (kind.aims > 0) {
+        hold(kind.aims / 2, []);
+        expect(saying(), isNot('${name}_attack'), reason: name);
+        hold(kind.aims / 2 + 0.05, []);
+      }
+
+      expect(saying(), '${name}_attack');
+      level.restart();
+      level.player.place(enemy.body.position.clone()..z += 6, 0);
+      hold(0.05, []);
+      aim(enemy.centre(kind.parts.firstWhere((part) => part.damage == 2)));
+      expect(level.shoot(), isNotNull, reason: name);
+      expect(enemy.mood, Mood.flinching, reason: name);
+      expect(saying(), '${name}_wounded');
+
+      // Rounds in the head until it falls: one for a wrapper, two for a doll.
+      while (enemy.alive) {
+        hold(Weapon.interval + 0.05, []);
+        face(enemy);
+        expect(level.shoot(), isNotNull, reason: name);
+      }
+
+      expect(enemy.mood, Mood.falling, reason: name);
+      expect(saying(), '${name}_death');
+    }
+  });
+
   testWidgets('a wrapper that sees the player screams, then comes', (tester) async {
     final wrapper = level.enemies.firstWhere((enemy) => enemy.kind == Kind.wrapper);
     level.player.place(Vector3(-18, 0, 14), 0);
@@ -328,17 +435,85 @@ void main() {
     expect(speed, lessThan(Player.run));
   });
 
-  testWidgets('a doll grabs once within reach, and one revolver round fells it', (tester) async {
+  testWidgets('a doll within reach holds still half a second, then claws, the claw landing as it swings through', (
+    tester,
+  ) async {
+    final doll = level.enemies.firstWhere((enemy) => enemy.kind == Kind.doll);
+    level.player.place(doll.body.position.clone()..x += 4, 0);
+
+    for (var k = 0; k < 600 && doll.mood != Mood.lunging; k++) {
+      step();
+    }
+
+    expect(doll.mood, Mood.lunging);
+    final before = level.health.value;
+    final arm = doll.figure.getObjectByName('mixamorigRightForeArm')!;
+
+    // Still once the walk has faded into the pose, a fifth of a second in, until the scratch.
+    hold(0.25, []);
+    final held = arm.quaternion.clone();
+    hold(0.2, []);
+    expect(arm.quaternion.angleTo(held), lessThan(1e-4));
+    expect(doll.lunge.isRunning(), isFalse);
+    hold(0.35, []);
+    expect(doll.lunge.isRunning(), isTrue);
+    expect(level.health.value, before);
+    hold(0.4, []);
+    expect(level.health.value, lessThan(before));
+  });
+
+  testWidgets('a doll grabs once within reach, and two rounds in the head fell it, twice a wrapper\'s', (tester) async {
     final doll = level.enemies.firstWhere((enemy) => enemy.kind == Kind.doll);
     level.player.place(doll.body.position.clone()..x += 4, 0);
     final before = level.health.value;
     hold(3, []);
     expect(level.health.value, lessThan(before));
+    expect(Kind.doll.health, Kind.wrapper.health * 2);
     face(doll);
     hold(0.6, []);
     face(doll);
     expect(level.shoot(), isNotNull);
+    expect(doll.health, 3);
+    expect(doll.mood, Mood.flinching);
+    hold(Weapon.interval + 0.05, []);
+    face(doll);
+    expect(level.shoot(), isNotNull);
     expect(doll.mood, Mood.falling);
+  });
+
+  testWidgets('a round in a doll throws electric sparks and no blood, one in a wrapper blood and no sparks', (
+    tester,
+  ) async {
+    // The sparks in the air now, the impacts' meshes that glow, and the blood, their dark red grains.
+    int sparks() => level.impacts.children
+        .whereType<Mesh>()
+        .where((mesh) => (mesh.material as Material).blending == AdditiveBlending)
+        .length;
+    int blood() => level.impacts.children
+        .whereType<Mesh>()
+        .where((mesh) => (mesh.material as MeshBasicMaterial).color.getHex() == 0x5a0d0a)
+        .length;
+
+    for (final (kind, worth, machine) in [(Kind.doll, 2, true), (Kind.doll, 3, true), (Kind.wrapper, 2, false)]) {
+      level.restart();
+      hold(1, []);
+      final enemy = level.enemies.firstWhere((each) => each.kind == kind);
+
+      // A doll near its end, so the round in the head fells it.
+      if (worth == 3) {
+        enemy.health = 3;
+      }
+
+      level.player.place(enemy.body.position.clone()..z += 6, 0);
+      hold(0.05, []);
+      aim(enemy.centre(kind.parts.firstWhere((part) => part.damage == worth)));
+      expect(level.shoot(), isNotNull);
+      final reason = '${kind.parts.first.from}, a round worth $worth';
+      expect(sparks() > 0, machine, reason: reason);
+      expect(blood() > 0, !machine, reason: reason);
+      hold(1, []);
+      expect(sparks(), 0);
+    }
   });
 
   testWidgets(
@@ -740,11 +915,12 @@ void main() {
     expect(level.health.value, 100);
   });
 
-  testWidgets('a round in the head fells any creature, one in the chest takes two of its three, one elsewhere one', (
+  testWidgets('a round in the head takes three of a creature\'s health, one in the chest two, one elsewhere one', (
     tester,
   ) async {
     for (final kind in [Kind.wrapper, Kind.doll, Kind.scissorman, Kind.ghost]) {
-      for (final (worth, left) in [(3, 0), (2, 1), (1, 2)]) {
+      for (final worth in [3, 2, 1]) {
+        final left = kind.health - worth;
         level.restart();
         final enemy = level.enemies.firstWhere((each) => each.kind == kind);
         level.player.place(enemy.body.position.clone()..z += 6, 0);

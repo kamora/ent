@@ -138,3 +138,60 @@ class Breathing {
       ..play();
   }
 }
+
+/// The player's heartbeat, heard through [sound] on the camera: [beat], looped, once they are [from] wounded, at
+/// [quiet] of its loudness then, growing as the wounds do to all of it at [full]; each change of loudness glides in
+/// over about a second.
+class Heartbeat {
+  Heartbeat(this.sound, this.beat);
+
+  final Sound sound;
+  final AudioBuffer beat;
+
+  /// How wounded the player is when it starts, and when it is at its loudest, as shares of their health.
+  static const from = 0.2;
+  static const full = 0.9;
+
+  /// How loud it is when it starts, as a share of its full loudness.
+  static const quiet = 0.3;
+
+  double _volume = 0;
+
+  /// How loud it plays now, as a share of its full loudness.
+  double get volume => _volume;
+
+  /// Beats on by [delta] seconds for a player [wounded] by that share of their health, and not at all unless [on].
+  void update(double delta, {required bool on, required double wounded}) {
+    if (!on) {
+      _stop();
+      return;
+    }
+
+    if (wounded < from) {
+      _stop();
+      return;
+    }
+
+    if (!sound.isPlaying) {
+      _volume = quiet;
+      sound
+        ..setBuffer(beat)
+        ..setLoop(true)
+        ..setVolume(_volume)
+        ..play();
+    }
+
+    // Towards its loudness for these wounds: [quiet] at [from], all of it at [full] and beyond.
+    _volume +=
+        (quiet + (1 - quiet) * ((wounded - from) / (full - from)).clamp(0.0, 1.0) - _volume) * math.min(1, 3 * delta);
+    sound.setVolume(_volume);
+  }
+
+  void _stop() {
+    if (sound.isPlaying) {
+      sound.stop();
+    }
+
+    _volume = 0;
+  }
+}

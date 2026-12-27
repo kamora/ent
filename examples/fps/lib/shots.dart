@@ -57,6 +57,14 @@ class Sounds {
     this.panting = await context.decodeAudioData(Uint8List.fromList(panting).buffer);
   }
 
+  /// Recordings decoded, by their names in assets/: the creatures' voices, by the names their kinds give them, and the
+  /// player's cry and heartbeat.
+  final Map<String, AudioBuffer> voices = {};
+
+  /// Decodes [bytes], an encoded recording.
+  Future<AudioBuffer> decode(Uint8List bytes) =>
+      (listener.context as NativeAudioContext).decodeAudioData(Uint8List.fromList(bytes).buffer);
+
   final math.Random _random = math.Random(3);
 
   /// Plays a shot on the camera, deeper and louder the lower [loudness] is below 1, and forgets it in [game] once it
@@ -224,6 +232,11 @@ class Impacts extends Group {
 
   final List<({Mesh mesh, Vector3 velocity, double life})> _dust = [];
 
+  final List<({Mesh mesh, Vector3 velocity, double life})> _sparks = [];
+
+  /// A spark: a thin streak, drawn along the way it flies.
+  static final BoxGeometry _streak = BoxGeometry(0.012, 0.012, 0.1);
+
   static final PlaneGeometry _mark = PlaneGeometry(0.14, 0.14);
 
   static final BoxGeometry _grain = BoxGeometry(0.06, 0.06, 0.06);
@@ -263,6 +276,33 @@ class Impacts extends Group {
     _spray(point, normal, 0x5a0d0a, 10);
   }
 
+  /// A burst of electric sparks off a machine's body hit at [point], back towards [normal]: bright blue-white and
+  /// yellow streaks that fly out fast, fall, and go out within half a second.
+  void sparks(Vector3 point, Vector3 normal) {
+    for (var k = 0; k < 18; k++) {
+      final spark = Mesh(
+        _streak,
+        MeshBasicMaterial({
+          'color': k.isEven ? 0xcfe6ff : 0xfff0a0,
+          'transparent': true,
+          'depthWrite': false,
+          'blending': AdditiveBlending,
+          'fog': false,
+        }),
+      )..position.copy(point);
+      add(spark);
+      _sparks.add((
+        mesh: spark,
+        velocity: normal.clone().multiplyScalar(2 + _random.nextDouble() * 3)
+          ..add(
+            Vector3(_random.nextDouble() - 0.5, _random.nextDouble() - 0.3, _random.nextDouble() - 0.5)
+              ..multiplyScalar(5),
+          ),
+        life: 0.2 + _random.nextDouble() * 0.3,
+      ));
+    }
+  }
+
   /// Marks the surface at [point], whose outward normal is [normal], and throws dust off it.
   void hit(Vector3 point, Vector3 normal) {
     final mark = Mesh(_mark, _spot)
@@ -296,7 +336,7 @@ class Impacts extends Group {
     }
   }
 
-  /// Moves the dust on by [delta] seconds: it slows, falls and fades.
+  /// Moves the dust and sparks on by [delta] seconds: dust slows, falls and fades; sparks fall and flicker out.
   void update(double delta) {
     for (var k = _dust.length - 1; k >= 0; k--) {
       final (:mesh, :velocity, :life) = _dust[k];
@@ -315,6 +355,26 @@ class Impacts extends Group {
       mesh.position.addScaledVector(velocity, delta);
       (mesh.material as MeshBasicMaterial).opacity = math.min(0.9, left * 1.8);
       _dust[k] = (mesh: mesh, velocity: velocity, life: left);
+    }
+
+    // Sparks fly on, fall and flicker out.
+    for (var k = _sparks.length - 1; k >= 0; k--) {
+      final (:mesh, :velocity, :life) = _sparks[k];
+      final left = life - delta;
+
+      if (left <= 0) {
+        remove(mesh);
+        (mesh.material as Material).dispose();
+        _sparks.removeAt(k);
+        continue;
+      }
+
+      velocity.y -= 9 * delta;
+      mesh
+        ..position.addScaledVector(velocity, delta)
+        ..lookAt(mesh.position.clone().add(velocity));
+      (mesh.material as MeshBasicMaterial).opacity = math.min(1, left * 5) * (0.6 + _random.nextDouble() * 0.4);
+      _sparks[k] = (mesh: mesh, velocity: velocity, life: left);
     }
   }
 }

@@ -160,6 +160,15 @@ class Level {
         (await rootBundle.load('assets/breathing_slow.mp3')).buffer.asUint8List(),
         (await rootBundle.load('assets/breathing_fast.mp3')).buffer.asUint8List(),
       );
+
+      for (final name in [
+        'player_hurt',
+        'player_heartbeat',
+        for (final voice in {for (final enemy in level.enemies) ...enemy.kind.voices.values}) voice,
+      ]) {
+        sounds.voices[name] = await sounds.decode((await rootBundle.load('assets/$name.mp3')).buffer.asUint8List());
+      }
+
       level._listen(sounds);
     }
 
@@ -167,13 +176,19 @@ class Level {
   }
 
   /// Gives the player and each creature their footsteps: the player's on the camera, quietly; a creature's from where
-  /// it walks, heard from some way off. The player breathes too.
+  /// it walks, heard from some way off. The player breathes too, cries out when hurt, and hears their heart once
+  /// wounded; a creature with a voice calls out from where it is as it starts a mood that has one, cutting off what it
+  /// was still saying.
   void _listen(Sounds sounds) {
     steps = Steps(player.body, Sound(sounds.listener)..setVolume(0.35), sounds.walking, sounds.running, hurry: 5.2);
     breathing = Breathing(Sound(sounds.listener)..setVolume(0.3), sounds.breath, sounds.panting);
+    heartbeat = Heartbeat(Sound(sounds.listener), sounds.voices['player_heartbeat']!);
+    hurt = Sound(sounds.listener)..setBuffer(sounds.voices['player_hurt']!);
     camera
       ..add(steps!.sound)
-      ..add(breathing!.sound);
+      ..add(breathing!.sound)
+      ..add(heartbeat!.sound)
+      ..add(hurt!);
 
     for (final enemy in enemies) {
       final sound = PositionalSound(sounds.listener)
@@ -181,6 +196,25 @@ class Level {
         ..setVolume(0.9);
       enemy.holder.add(sound);
       enemySteps.add(Steps(enemy.body, sound, sounds.walking, sounds.running, hurry: 3));
+      if (enemy.kind.voices.isEmpty) {
+        continue;
+      }
+
+      final voice = PositionalSound(sounds.listener)
+        ..setRefDistance(3)
+        ..setVolume(1);
+      enemy.holder.add(voice);
+      enemy.onMood = (mood) {
+        if (enemy.kind.voices[mood] case final name?) {
+          if (voice.isPlaying) {
+            voice.stop();
+          }
+
+          voice
+            ..setBuffer(sounds.voices[name]!)
+            ..play();
+        }
+      };
     }
   }
 
@@ -285,6 +319,10 @@ class Level {
   /// The player's breathing; none without an output device.
   Breathing? breathing;
 
+  /// The player's heartbeat once wounded, and their cry when a lunge lands; none without an output device.
+  Heartbeat? heartbeat;
+  Sound? hurt;
+
   /// The shots' sounds, or `null` without an output device.
   late final Sounds? sounds;
 
@@ -351,7 +389,13 @@ class Level {
     if (struck != null) {
       final point = raycaster.ray.at(nearest, Vector3());
       struck.hit(damage);
-      impacts.splash(point, raycaster.ray.direction.clone().negate());
+      final back = raycaster.ray.direction.clone().negate();
+      if (struck.kind.sparks) {
+        impacts.sparks(point, back);
+      } else {
+        impacts.splash(point, back);
+      }
+
       sounds?.strike(game, scene, point);
       return point;
     }
@@ -382,7 +426,7 @@ class Level {
     return raycaster.intersectObject(yard).isEmpty;
   }
 
-  /// A creature's lunge landed: it takes [Enemy.damage] of the player's health.
+  /// A creature's lunge landed: it takes [Enemy.damage] of the player's health, and they cry out.
   void bitten() {
     if (health.value <= 0) {
       return;
@@ -390,6 +434,13 @@ class Level {
 
     health.value = math.max(0, health.value - Enemy.damage);
     pain.value = 1;
+    if (hurt case final hurt?) {
+      if (hurt.isPlaying) {
+        hurt.stop();
+      }
+
+      hurt.play();
+    }
   }
 
   /// Starts again: the player whole at the start, the creatures back where they stood.
@@ -442,6 +493,8 @@ class Level {
     if (steps case final steps?) {
       breathing?.update(delta, on: playing && health.value > 0, running: steps.speed > steps.hurry);
     }
+
+    heartbeat?.update(delta, on: playing && health.value > 0, wounded: (100 - health.value) / 100);
 
     for (final (k, steps) in enemySteps.indexed) {
       steps.update(on: (playing || health.value <= 0) && enemies[k].alive);

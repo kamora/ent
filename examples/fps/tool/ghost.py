@@ -6,10 +6,8 @@ order: the colour pictures are its 1st (hair, 512 by 512), 4th (dress) and 7th (
 materials are drawn plain, not metallic and fairly rough; the other maps are left out. The animations keep their own
 names, without the armature's, and the A-Pose is left out.
 
-The library's skeleton has other bone names and stands in a T-pose where hers holds the arms down, so each of its
-animations is baked onto her frame by frame: every bone of hers that has a match turns from her rest as the match
-turns from its own, after her rest direction is laid onto its; her hips also move as its pelvis does, scaled to her
-height. Her twist and end bones follow their parents.
+The library's skeleton has other bone names and stands in a T-pose where hers holds the arms down: retarget.py, beside
+this script, bakes its animations onto her. Her twist and end bones follow their parents.
 
 Usage: blender -b --factory-startup --python tool/ghost.py -- <the downloaded zip> <UAL2_Standard.glb> assets/ghost.glb
 """
@@ -20,6 +18,9 @@ import tempfile
 import zipfile
 
 import bpy
+
+sys.path.insert(0, os.path.dirname(__file__))
+import retarget  # noqa: E402, the script's own folder is on the path only from here
 
 SIZE = 512
 
@@ -82,80 +83,7 @@ for action in list(bpy.data.actions):
     if action.name == 'A-Pose':
         bpy.data.actions.remove(action)
 
-scene = bpy.context.scene
-ghost = next(thing for thing in bpy.data.objects if thing.type == 'ARMATURE')
-own = set(bpy.data.actions)
-before = set(bpy.data.objects)
-bpy.ops.import_scene.gltf(filepath=library)
-source = next(thing for thing in set(bpy.data.objects) - before if thing.type == 'ARMATURE')
-
-
-def rest(armature, name):
-    """The bone's rest turn in the world."""
-    return (armature.matrix_world @ armature.data.bones[name].matrix_local).decompose()[1]
-
-
-def direction(armature, name):
-    """Where the bone points at rest, in the world."""
-    bone = armature.data.bones[name]
-    return (armature.matrix_world.to_3x3() @ (bone.tail_local - bone.head_local)).normalized()
-
-
-align = {mine: direction(ghost, mine).rotation_difference(direction(source, theirs)) for mine, theirs in BONES.items()}
-pelvis = source.matrix_world @ source.data.bones['pelvis'].head_local
-height = (ghost.matrix_world @ ghost.data.bones['Hips'].head_local).z / pelvis.z
-ghost.animation_data_create()
-source.animation_data_create()
-baked = []
-
-for clip in CLIPS:
-    action = bpy.data.actions[clip]
-    source.animation_data.action = action
-    source.animation_data.action_slot = action.slots[0]
-    target = bpy.data.actions.new(f'{clip} (baked)')
-    ghost.animation_data.action = target
-    start, end = (round(frame) for frame in action.frame_range)
-
-    for frame in range(start, end + 1):
-        scene.frame_set(frame)
-
-        # Bones in her armature's order, parents first, so each is placed after what carries it.
-        for bone in ghost.data.bones:
-            if bone.name not in BONES:
-                continue
-
-            theirs = BONES[bone.name]
-            turn = (source.matrix_world @ source.pose.bones[theirs].matrix).decompose()[1]
-            turn = turn @ rest(source, theirs).inverted()
-            pose = ghost.pose.bones[bone.name]
-            matrix = ghost.matrix_world.decompose()[1].inverted() @ turn @ align[bone.name] @ rest(ghost, bone.name)
-            matrix = matrix.to_matrix().to_4x4()
-            matrix.translation = pose.matrix.translation
-            if bone.name == 'Hips':
-                moved = source.matrix_world @ source.pose.bones['pelvis'].head - pelvis
-                matrix.translation = bone.head_local + ghost.matrix_world.to_3x3().inverted() @ moved * height
-
-            pose.matrix = matrix
-            bpy.context.view_layer.update()
-
-        for name in BONES:
-            ghost.pose.bones[name].keyframe_insert('rotation_quaternion', frame=frame)
-
-        ghost.pose.bones['Hips'].keyframe_insert('location', frame=frame)
-
-    baked.append((target, clip))
-
-for thing in set(bpy.data.objects) - before:
-    bpy.data.objects.remove(thing)
-
-for action in [action for action in bpy.data.actions if action not in own]:
-    if action.name.endswith(' (baked)'):
-        continue
-
-    bpy.data.actions.remove(action)
-
-for target, clip in baked:
-    target.name = clip
+retarget.bake(next(thing for thing in bpy.data.objects if thing.type == 'ARMATURE'), library, CLIPS, BONES, 'Hips')
 
 bpy.ops.export_scene.gltf(
     filepath=out,

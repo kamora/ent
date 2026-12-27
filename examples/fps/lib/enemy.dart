@@ -46,12 +46,16 @@ class Kind {
     required this.running,
     this.screaming,
     this.lunging,
+    this.aims = 0,
     this.springs = (0.3, 0.65),
     this.spring = 2.5,
     this.bites = 0.55,
     this.lies = 1.5,
     this.rises,
     required this.parts,
+    this.voices = const {},
+    this.health = 3,
+    this.sparks = false,
   });
 
   final Motion watch;
@@ -68,6 +72,9 @@ class Kind {
   final double running;
   final double? screaming;
   final double? lunging;
+
+  /// How many seconds into a lunge it holds still in its watching pose, taking aim, before its lunge plays.
+  final double aims;
   final (double, double) springs;
   final double spring;
   final double bites;
@@ -82,7 +89,16 @@ class Kind {
   /// Where a shot can hit it, and what each part is worth: the head 3, the chest 2, the rest 1.
   final List<Part> parts;
 
-  /// The wrappers: they run faster than the player walks.
+  /// The sounds it makes as it starts a mood, each a file in assets/ by its name, without `.mp3`.
+  final Map<Mood, String> voices;
+
+  /// The hits it can take, as its [parts] count them.
+  final int health;
+
+  /// Whether a hit throws electric sparks rather than blood, for a body that is a machine.
+  final bool sparks;
+
+  /// The wrappers: they run faster than the player walks, and scream, strike, cry out when hurt and die aloud.
   static const wrapper = Kind(
     watch: Motion('Idle_Watchful'),
     walk: Motion('Walk_Nervous'),
@@ -105,23 +121,33 @@ class Kind {
       Part('thighR', 'shinR', 0.09, 1),
       Part('shinR', 'footR', 0.07, 1),
     ],
+    voices: {
+      Mood.screaming: 'wrapper_scream',
+      Mood.lunging: 'wrapper_attack',
+      Mood.flinching: 'wrapper_wounded',
+      Mood.falling: 'wrapper_death',
+    },
   );
 
-  /// The doll, which has only a walk: it stands still, and when it sees the player it freezes a second, staring, then
-  /// walks at them, faster than they walk but slower than they run; within reach it stops half a second, then grabs.
+  /// The doll, which has a walk of its own and a zombie's scratch: it stands still, and when it sees the player it
+  /// freezes a second, staring, then walks at them, faster than they walk but slower than they run; within reach it
+  /// stops half a second, then claws at them, the claw landing as it swings through, its cry with it. It takes twice
+  /// the hits a wrapper does, and a hit throws sparks, never blood.
   static const doll = Kind(
     watch: Motion('Walk', pace: 0),
     walk: Motion('Walk', pace: 0.8),
     run: Motion('Walk', pace: 2.4),
     scream: Motion('Walk', pace: 0),
-    lunge: Motion('Walk', pace: 0),
+    lunge: Motion('Zombie_Scratch', once: true),
     slam: Motion('Walk', pace: 0),
     walking: 1.0,
     running: 5.0,
     screaming: 1.0,
-    lunging: 1.0,
+    aims: 0.5,
     spring: 0,
-    bites: 0.5,
+
+    // Its half second of aim, then the scratch's claw swinging through, 0.58 seconds into it.
+    bites: 0.5 + 0.58,
     parts: [
       Part('mixamorigHead', 'mixamorigHeadTop_End', 0.12, 3),
       Part('mixamorigSpine1', 'mixamorigSpine2', 0.16, 2),
@@ -135,6 +161,14 @@ class Kind {
       Part('mixamorigRightUpLeg', 'mixamorigRightLeg', 0.08, 1),
       Part('mixamorigRightLeg', 'mixamorigRightFoot', 0.06, 1),
     ],
+    voices: {
+      Mood.screaming: 'doll_scream',
+      Mood.lunging: 'doll_attack',
+      Mood.flinching: 'doll_wounded',
+      Mood.falling: 'doll_death',
+    },
+    health: 6,
+    sparks: true,
   );
 
   /// The ghost, a woman in white: unseen she floats, standing and drifting very slowly; when she sees the player she
@@ -200,9 +234,9 @@ class Kind {
 
 /// A creature of the yard: it roams about where it started, stopping to watch, until it sees the player within [sight]
 /// metres or hears a shot; then it screams and runs at them, never giving up, round what stands in its way, and lunges
-/// once within reach. Its health takes three hits: a round in the head counts for all three, in the chest for two, and
-/// anywhere else for one. Its [kind] says how it moves and looks doing it: a wrapper, a doll, a scissorman or the
-/// ghost.
+/// once within reach. Its health takes three hits, a doll's six: a round in the head counts for three, in the chest
+/// for two, and anywhere else for one. Its [kind] says how it moves and looks doing it: a wrapper, a doll, a
+/// scissorman or the ghost.
 class Enemy {
   /// A creature from [model], the creature's glTF scene, copied with its skeleton, and its [clips], standing at
   /// [at] facing [facing].
@@ -257,6 +291,9 @@ class Enemy {
   /// What sort of creature it is.
   final Kind kind;
 
+  /// Hears each mood it starts, a lunge that takes aim first as it strikes: where its [Kind.voices] are played.
+  void Function(Mood mood)? onMood;
+
   /// The creature's copy of the model, and the group that stands it where its body is, turned where it faces.
   final Object3D figure;
   final Group holder = Group();
@@ -290,7 +327,7 @@ class Enemy {
   Mood mood = Mood.watching;
 
   /// The hits it can still take.
-  int health = 3;
+  late int health = kind.health;
 
   /// Where it faces, around the vertical, in radians: 0 faces +z.
   double facing = 0;
@@ -325,7 +362,7 @@ class Enemy {
     body.position.copy(_start);
     body.velocity.setScalar(0);
     facing = _startFacing;
-    health = 3;
+    health = kind.health;
     holder
       ..visible = true
       ..rotation.set(0, facing, 0);
@@ -493,7 +530,13 @@ class Enemy {
           onBite();
         }
 
-        if (_time > (kind.lunging ?? lunge.getClip().duration)) {
+        // Its aim taken, it strikes, and calls out as it does.
+        if (_time > kind.aims && _playing != lunge) {
+          _show(lunge);
+          onMood?.call(Mood.lunging);
+        }
+
+        if (_time > (kind.lunging ?? kind.aims + lunge.getClip().duration)) {
           _enter(Mood.hunting);
         }
 
@@ -582,6 +625,11 @@ class Enemy {
     _time = 0;
     _landed = false;
 
+    // One that takes aim before its lunge calls out as it strikes, not as it stops.
+    if (next != Mood.lunging || kind.aims == 0) {
+      onMood?.call(next);
+    }
+
     switch (next) {
       case Mood.watching:
         _show(watch);
@@ -594,7 +642,7 @@ class Enemy {
         _was.copy(body.position);
         _checking = 0.5;
       case Mood.lunging:
-        _show(lunge);
+        _show(kind.aims > 0 ? watch : lunge);
       case Mood.flinching:
         _show(slam);
       case Mood.falling:
