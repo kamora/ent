@@ -43,14 +43,20 @@ void main() {
     level.game.input.endFrame();
   }
 
-  // Turns the player to face [enemy]'s chest.
-  void face(Enemy enemy) {
-    final to = enemy.body.position.clone()..y += 1.1;
+  // Turns the player to aim at [to].
+  void aim(Vector3 to) {
     final from = level.player.eye;
     level.player
       ..yaw = math.atan2(-(to.x - from.x), -(to.z - from.z))
       ..pitch = math.atan2(to.y - from.y, Vector2(to.x - from.x, to.z - from.z).length());
     level.player.look(0, 0);
+  }
+
+  // Turns the player to aim at [enemy]'s head, the nearer one if it has two.
+  void face(Enemy enemy) {
+    final eye = level.player.eye;
+    final heads = [for (final part in enemy.kind.parts.where((part) => part.damage == 3)) enemy.centre(part)];
+    aim(heads.reduce((near, head) => head.distanceTo(eye) < near.distanceTo(eye) ? head : near));
   }
 
   // Where [name], a part of the arms and revolver, is in the camera's space.
@@ -698,6 +704,7 @@ void main() {
       // Out past the south wall, on open asphalt with nothing in between.
       wrapper.body.position.set(-50, 0, 55);
       level.player.place(Vector3(-50 + distance, 0, 55), 0);
+      step();
       face(wrapper);
       expect(level.shoot(), isNotNull, reason: 'at $distance m');
       expect(wrapper.mood, Mood.falling, reason: 'at $distance m');
@@ -731,6 +738,23 @@ void main() {
     expect(level.player.position.distanceTo(at), lessThan(0.01));
     level.restart();
     expect(level.health.value, 100);
+  });
+
+  testWidgets('a round in the head fells any creature, one in the chest takes two of its three, one elsewhere one', (
+    tester,
+  ) async {
+    for (final kind in [Kind.wrapper, Kind.doll, Kind.scissorman, Kind.ghost]) {
+      for (final (worth, left) in [(3, 0), (2, 1), (1, 2)]) {
+        level.restart();
+        final enemy = level.enemies.firstWhere((each) => each.kind == kind);
+        level.player.place(enemy.body.position.clone()..z += 6, 0);
+        hold(0.05, []);
+        aim(enemy.centre(kind.parts.firstWhere((part) => part.damage == worth)));
+        expect(level.shoot(), isNotNull);
+        expect(enemy.health, left, reason: '${kind.parts.first.from}: a round worth $worth');
+        expect(enemy.mood, left == 0 ? Mood.falling : Mood.flinching);
+      }
+    }
   });
 
   testWidgets('a shot that misses leaves it whole', (tester) async {

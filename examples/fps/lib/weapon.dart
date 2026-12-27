@@ -8,9 +8,9 @@ enum Handling { ready, reloading }
 /// The player's gloved arms and their revolver, from DJMaesen's "revolver animated", hanging from the camera so they
 /// stay in view wherever it looks: both hands hold it out ahead. Its one animation is cut in two: a shot, which pulls
 /// the trigger, drops the hammer, turns the cylinder and kicks the revolver up, with fire and light at the muzzle; and
-/// the reload, which swings the cylinder out, throws the spent rounds out, puts six fresh ones in one by one, closes the
-/// cylinder and spins it. The animation pushes the rounds out and back in; here they leave, as casings that fall to the
-/// ground, and each chamber stays empty until its fresh round goes in.
+/// the reload, which swings the cylinder out, throws the spent rounds out, puts six fresh ones in one by one, closes
+/// the cylinder and spins it. The animation pushes the rounds out and back in; here they leave, as casings that fall to
+/// the ground, and each chamber stays empty until its fresh round goes in.
 class Weapon {
   /// Hangs [rig] (the arms and revolver's glTF) from [camera], its eye on the camera; [world] is the scene.
   Weapon(this.camera, GLTF rig, this.world) : model = rig.scene! {
@@ -131,9 +131,6 @@ class Weapon {
   /// How many rounds it holds, and how many spare ones it starts with.
   static const capacity = 6;
   static const spareRounds = 18;
-
-  /// The hits a shot counts for: a creature takes three.
-  static const damage = 3;
 
   /// The shortest time between shots, and how long a reload takes, in seconds: the reload's 255 frames, at [pace]. The
   /// animation goes on past them, the arms swinging once more after the cylinder spins, which the reload leaves out.
@@ -392,7 +389,8 @@ class Weapon {
   }
 }
 
-/// A spent casing thrown out of the cylinder: its mesh in the world, how fast it moves and spins, and its age in seconds.
+/// A spent casing thrown out of the cylinder: its mesh in the world, how fast it moves and spins, and its age in
+/// seconds.
 class Casing {
   Casing(this.mesh, this.velocity, this.spin);
 

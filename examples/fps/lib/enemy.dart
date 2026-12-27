@@ -18,6 +18,19 @@ class Motion {
   final bool once;
 }
 
+/// A part of a creature's body a shot can hit, worth [damage] of its health: a capsule [radius] metres round the line
+/// from its bone [from] to the bone [to], or, from a bone with nothing beyond it, on along that bone for [reach]
+/// metres. Bones go by their names as loaded, without dots or colons.
+class Part {
+  const Part(this.from, this.to, this.radius, this.damage, {this.reach = 0});
+
+  final String from;
+  final String? to;
+  final double radius;
+  final int damage;
+  final double reach;
+}
+
 /// What sort of creature it is: its animations for each mood, how fast it walks and hunts, how long it screams and
 /// lunges (null: as long as the animation), when in a lunge it springs forward and bites, and its lunge's spring.
 class Kind {
@@ -38,6 +51,7 @@ class Kind {
     this.bites = 0.55,
     this.lies = 1.5,
     this.rises,
+    required this.parts,
   });
 
   final Motion watch;
@@ -65,6 +79,9 @@ class Kind {
   /// lifted back onto it.
   final (double, double, double)? rises;
 
+  /// Where a shot can hit it, and what each part is worth: the head 3, the chest 2, the rest 1.
+  final List<Part> parts;
+
   /// The wrappers: they run faster than the player walks.
   static const wrapper = Kind(
     watch: Motion('Idle_Watchful'),
@@ -75,6 +92,19 @@ class Kind {
     slam: Motion('WallSlam_Recover', once: true),
     walking: 1.6,
     running: 4.8,
+    parts: [
+      Part('head', null, 0.13, 3, reach: 0.22),
+      Part('spine', 'chest', 0.18, 2),
+      Part('hips', 'spine', 0.18, 1),
+      Part('upper_armL', 'forearmL', 0.07, 1),
+      Part('forearmL', 'handL', 0.06, 1),
+      Part('upper_armR', 'forearmR', 0.07, 1),
+      Part('forearmR', 'handR', 0.06, 1),
+      Part('thighL', 'shinL', 0.09, 1),
+      Part('shinL', 'footL', 0.07, 1),
+      Part('thighR', 'shinR', 0.09, 1),
+      Part('shinR', 'footR', 0.07, 1),
+    ],
   );
 
   /// The doll, which has only a walk: it stands still, and when it sees the player it freezes a second, staring, then
@@ -92,6 +122,19 @@ class Kind {
     lunging: 1.0,
     spring: 0,
     bites: 0.5,
+    parts: [
+      Part('mixamorigHead', 'mixamorigHeadTop_End', 0.12, 3),
+      Part('mixamorigSpine1', 'mixamorigSpine2', 0.16, 2),
+      Part('mixamorigHips', 'mixamorigSpine1', 0.16, 1),
+      Part('mixamorigLeftArm', 'mixamorigLeftForeArm', 0.06, 1),
+      Part('mixamorigLeftForeArm', 'mixamorigLeftHand', 0.05, 1),
+      Part('mixamorigRightArm', 'mixamorigRightForeArm', 0.06, 1),
+      Part('mixamorigRightForeArm', 'mixamorigRightHand', 0.05, 1),
+      Part('mixamorigLeftUpLeg', 'mixamorigLeftLeg', 0.08, 1),
+      Part('mixamorigLeftLeg', 'mixamorigLeftFoot', 0.06, 1),
+      Part('mixamorigRightUpLeg', 'mixamorigRightLeg', 0.08, 1),
+      Part('mixamorigRightLeg', 'mixamorigRightFoot', 0.06, 1),
+    ],
   );
 
   /// The ghost, a woman in white: unseen she floats, standing and drifting very slowly; when she sees the player she
@@ -107,6 +150,19 @@ class Kind {
     walking: 0.4,
     running: 1.0,
     screaming: 1.0,
+    parts: [
+      Part('Head', 'Head_end', 0.11, 3),
+      Part('Spine2', 'Spine3', 0.15, 2),
+      Part('Hips', 'Spine2', 0.15, 1),
+      Part('Arm_L', 'ForeArm_L', 0.05, 1),
+      Part('ForeArm_L', 'Hand_L', 0.045, 1),
+      Part('Arm_R', 'ForeArm_R', 0.05, 1),
+      Part('ForeArm_R', 'Hand_R', 0.045, 1),
+      Part('LegUp_L', 'LegLow_L', 0.07, 1),
+      Part('LegLow_L', 'Foot_L', 0.05, 1),
+      Part('LegUp_R', 'LegLow_R', 0.07, 1),
+      Part('LegLow_R', 'Foot_R', 0.05, 1),
+    ],
   );
 
   /// The scissorman, on stilts with blades for hands: it walks and runs at its clips' own stride, half as fast again
@@ -124,13 +180,29 @@ class Kind {
     screaming: 3.25 / 1.5,
     lies: 2.2,
     rises: (0.9, 2.0, 0.6),
+    parts: [
+      Part('Head', null, 0.12, 3, reach: 0.18),
+      Part('Head2', null, 0.12, 3, reach: 0.18),
+      Part('Chest', 'Chest2', 0.14, 2),
+      Part('Torso2', 'Neck2', 0.12, 2),
+      Part('Torso', 'Chest', 0.15, 1),
+      Part('Arm_R', 'Forearm_R', 0.05, 1),
+      Part('Forearm_R', 'Scissorhand_R', 0.05, 1),
+      Part('Arm_L', 'Forearm_L', 0.05, 1),
+      Part('Forearm_L', 'Scissorhand_L', 0.05, 1),
+      Part('Thigh_L', 'Shin_L', 0.07, 1),
+      Part('Shin_L', 'Foot_L', 0.04, 1),
+      Part('Thigh_R', 'Shin_R', 0.07, 1),
+      Part('Shin_R', 'Foot_R', 0.04, 1),
+    ],
   );
 }
 
 /// A creature of the yard: it roams about where it started, stopping to watch, until it sees the player within [sight]
 /// metres or hears a shot; then it screams and runs at them, never giving up, round what stands in its way, and lunges
-/// once within reach. Its health takes three hits; a revolver round counts for all three. Its [kind] says how it
-/// moves and looks doing it: a wrapper, a doll, a scissorman or the ghost.
+/// once within reach. Its health takes three hits: a round in the head counts for all three, in the chest for two, and
+/// anywhere else for one. Its [kind] says how it moves and looks doing it: a wrapper, a doll, a scissorman or the
+/// ghost.
 class Enemy {
   /// A creature from [model], the creature's glTF scene, copied with its skeleton, and its [clips], standing at
   /// [at] facing [facing].
@@ -208,6 +280,10 @@ class Enemy {
   static const comeback = 20.0;
   static const away = 30.0;
 
+  /// How deep two of a creature's parts may overlap, in metres, where a shot is taken to hit the one it passes nearer
+  /// the middle of.
+  static const overlap = 0.05;
+
   /// What a lunge that lands takes from the player's health.
   static const damage = 20.0;
 
@@ -257,20 +333,62 @@ class Enemy {
     _place();
   }
 
-  /// How far along [ray] it is, if the ray meets it: a capsule from its shins to its head.
-  double? meets(Ray ray) {
+  /// Where [ray] first meets it, if it does: how far along, and what the part it meets there is worth.
+  (double, int)? meets(Ray ray) {
     if (!alive) {
       return null;
     }
 
-    final onRay = Vector3();
-    final distance = ray.distanceSqToSegment(body.position.clone()..y += 0.3, body.position.clone()..y += 1.5, onRay);
+    holder.updateMatrixWorld(true);
+    final met = <(double, double, int)>[];
 
-    if (distance > 0.3 * 0.3) {
+    for (final part in kind.parts) {
+      final (start, end) = _ends(part);
+      final onRay = Vector3();
+      final distance = math.max(0.0, ray.distanceSqToSegment(start, end, onRay));
+      if (distance > part.radius * part.radius) {
+        continue;
+      }
+
+      // Where the ray enters the capsule, a little before its closest point to the capsule's line, and how near that
+      // line it passes, as a share of the capsule's radius.
+      met.add((
+        onRay.distanceTo(ray.origin) - math.sqrt(part.radius * part.radius - distance),
+        math.sqrt(distance) / part.radius,
+        part.damage,
+      ));
+    }
+
+    if (met.isEmpty) {
       return null;
     }
 
-    return onRay.distanceTo(ray.origin);
+    // Parts overlap where they join: of those the ray enters within [overlap] of the first, the one it passes through
+    // nearest the middle takes the hit.
+    final first = met.map((hit) => hit.$1).reduce(math.min);
+    final (along, _, damage) = met
+        .where((hit) => hit.$1 < first + overlap)
+        .reduce((best, hit) => hit.$2 < best.$2 ? hit : best);
+    return (along, damage);
+  }
+
+  /// The middle of [part], one of its [Kind.parts], where it is now.
+  Vector3 centre(Part part) {
+    holder.updateMatrixWorld(true);
+    final (start, end) = _ends(part);
+    return start.add(end).multiplyScalar(0.5);
+  }
+
+  // The two ends of [part]'s line in the world.
+  (Vector3, Vector3) _ends(Part part) {
+    final from = figure.getObjectByName(part.from)!;
+    final start = from.getWorldPosition(Vector3());
+    if (part.to case final to?) {
+      return (start, figure.getObjectByName(to)!.getWorldPosition(Vector3()));
+    }
+
+    final way = start.clone().sub(from.parent!.getWorldPosition(Vector3())).normalize();
+    return (start, start.clone().addScaledVector(way, part.reach));
   }
 
   /// Hears a shot: one not yet hunting screams and comes.

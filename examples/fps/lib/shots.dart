@@ -102,8 +102,8 @@ class Sounds {
     play(0, context.currentTime);
   }
 
-  /// Plays one of [clips], encoded files, picked at random, now and again at [volume], to the listener's ears: the first
-  /// between [shortest] and [longest] seconds from now, each next as long again after the one before started.
+  /// Plays one of [clips], encoded files, picked at random, now and again at [volume], to the listener's ears: the
+  /// first between [shortest] and [longest] seconds from now, each next as long again after the one before started.
   void scatter(List<Uint8List> clips, double volume, double shortest, double longest) {
     final context = listener.context as NativeAudioContext;
     final random = math.Random();

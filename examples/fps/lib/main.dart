@@ -334,22 +334,23 @@ class Level {
     // The kick comes after the shot has left, along where the crosshair was.
     player.look(0, -14 * Weapon.recoil);
 
-    // The nearest creature in the line of fire, if nothing of the yard stands before it.
+    // The nearest creature in the line of fire, if nothing of the yard stands before it, and what the part hit is
+    // worth.
     Enemy? struck;
     var nearest = hits.isEmpty ? 200.0 : hits.first.distance;
+    var damage = 0;
 
     for (final enemy in enemies) {
-      final along = enemy.meets(raycaster.ray);
-
-      if (along != null && along < nearest) {
+      if (enemy.meets(raycaster.ray) case (final along, final worth) when along < nearest) {
         nearest = along;
         struck = enemy;
+        damage = worth;
       }
     }
 
     if (struck != null) {
       final point = raycaster.ray.at(nearest, Vector3());
-      struck.hit(Weapon.damage);
+      struck.hit(damage);
       impacts.splash(point, raycaster.ray.direction.clone().negate());
       sounds?.strike(game, scene, point);
       return point;

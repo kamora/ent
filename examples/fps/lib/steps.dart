@@ -66,8 +66,8 @@ class Steps {
   }
 }
 
-/// The player's breathing, heard through [sound] on the camera: a slow [breath] every few seconds, or [panting], looped,
-/// while it runs.
+/// The player's breathing, heard through [sound] on the camera: a slow [breath] every few seconds, or [panting],
+/// looped, while it runs.
 class Breathing {
   Breathing(this.sound, this.breath, this.panting);
 
