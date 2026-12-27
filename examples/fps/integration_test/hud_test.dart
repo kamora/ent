@@ -32,7 +32,7 @@ void main() {
     expect(find.text('Paused'), findsOneWidget);
     expect(find.textContaining('W A S D'), findsNothing);
     expect(level.sounds, isNotNull, reason: 'the game plays sound');
-    expect(level.music, isNotNull, reason: 'the music waits for the game to play');
+    expect(level.ambience, isNotNull, reason: 'the ambience waits for the game to play');
     expect(find.text('18'), findsOneWidget);
     expect(tester.widget<Rounds>(find.byType(Rounds)).loaded, 6);
     expect(tester.widget<Rounds>(find.byType(Rounds)).capacity, 6);
@@ -67,7 +67,8 @@ void main() {
 
     await escape();
     expect(find.text('Paused'), findsNothing);
-    expect(level.music, isNull, reason: 'the music started with the game');
+    expect(level.ambience, isNull, reason: 'the ambience started with the game');
+    expect(level.clips, isNull, reason: 'the sounds now and again started with the game');
     await escape();
     expect(find.text('Paused'), findsOneWidget);
   });

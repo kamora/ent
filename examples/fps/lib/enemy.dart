@@ -94,6 +94,21 @@ class Kind {
     bites: 0.5,
   );
 
+  /// The ghost, a woman in white: unseen she floats, standing and drifting very slowly; when she sees the player she
+  /// freezes a second, then shambles at them like a zombie, never fast: at a quarter of their walking speed, her walk
+  /// slowed to match so her feet keep to the ground, and claws them within reach.
+  static const ghost = Kind(
+    watch: Motion('Stalking 1'),
+    walk: Motion('Stalking 2'),
+    run: Motion('Zombie_Walk_Fwd_Loop', pace: 0.9),
+    scream: Motion('Stalking 3', once: true),
+    lunge: Motion('Zombie_Scratch', once: true),
+    slam: Motion('Stalking 3', pace: 2, once: true),
+    walking: 0.4,
+    running: 1.0,
+    screaming: 1.0,
+  );
+
   /// The scissorman, on stilts with blades for hands: it walks and runs at its clips' own stride, half as fast again
   /// and twice as fast, faster than the player walks but slower than they run, and dies its own death.
   static const scissorman = Kind(
@@ -423,14 +438,14 @@ class Enemy {
     _place();
   }
 
-  // Twice a second, it checks it still gets somewhere; one that does not steps round to one side, at a slant, for a
-  // moment.
+  // Twice a second, it checks it still gets somewhere: a fifth of the way its speed would take it. One that does not
+  // steps round to one side, at a slant, for a moment.
   void _steer(double delta, Vector3 wish) {
     _checking -= delta;
     _dodging -= delta;
 
     if (_checking <= 0) {
-      if (body.position.distanceTo(_was) < 0.5 && _dodging <= 0) {
+      if (body.position.distanceTo(_was) < kind.running * 0.5 / 5 && _dodging <= 0) {
         _dodge = _random.nextBool() ? 1 : -1;
         _dodging = 0.8;
       }

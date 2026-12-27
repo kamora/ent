@@ -32,7 +32,7 @@ class Weapon {
     shot = mixer.clipAction(AnimationUtils.subclip(all, 'Shot', 0, 14, frames))!
       ..setLoop(LoopOnce)
       ..clampWhenFinished = true;
-    cycle = mixer.clipAction(AnimationUtils.subclip(all, 'Reload', 15, 320, frames))!
+    cycle = mixer.clipAction(AnimationUtils.subclip(all, 'Reload', 15, 270, frames))!
       ..setLoop(LoopOnce)
       ..clampWhenFinished = true
       ..timeScale = pace;
@@ -135,9 +135,10 @@ class Weapon {
   /// The hits a shot counts for: a creature takes three.
   static const damage = 3;
 
-  /// The shortest time between shots, and how long a reload takes, in seconds: the reload's 305 frames, at [pace].
+  /// The shortest time between shots, and how long a reload takes, in seconds: the reload's 255 frames, at [pace]. The
+  /// animation goes on past them, the arms swinging once more after the cylinder spins, which the reload leaves out.
   static const interval = 0.55;
-  static const reloading = 305 / frames / pace;
+  static const reloading = 255 / frames / pace;
 
   /// How hard a shot kicks the view, and how deep and loud its sound is played: below 1 is deeper and louder.
   static const recoil = 1.5;

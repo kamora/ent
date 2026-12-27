@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'package:ent_flutter/ent_flutter.dart';
 
 /// An industrial yard laid out from the pieces of the PSX Industrial Environment Asset Pack (godgoldfear, CC BY 4.0):
-/// asphalt 64 by 80 metres, warehouses along its east and north sides facing in, a concrete wall on the west, a fence
-/// on the south, fences across every gap between them, and containers, tanks, a pipe rack, barrels and crates between.
-/// The asphalt runs on past the edges into the fog.
+/// a yard 64 by 80 metres with warehouses along its east and north sides, facing in, and containers, tanks, a pipe
+/// rack, barrels and crates between. A concrete wall closes it all in, one rectangle round every building, touching
+/// none. The asphalt runs on past it into the fog, out of reach.
 class Yard extends Group {
   /// Lays the yard out from [kit], the pack's scene, whose pieces stand in rows, each at its own place.
   Yard(this.kit) {
@@ -18,8 +18,9 @@ class Yard extends Group {
     });
     kit.updateMatrixWorld(true);
 
-    for (var x = -3; x <= 3; x++) {
-      for (var z = -4; z <= 4; z++) {
+    // Asphalt 144 by 176 metres, well past the backs of the warehouses.
+    for (var x = -4; x <= 4; x++) {
+      for (var z = -5; z <= 5; z++) {
         put('Alphalt_Floor', x * 16.0, z * 16.0);
       }
     }
@@ -30,47 +31,26 @@ class Yard extends Group {
     // North: warehouses facing south, and a chimney behind.
     row(['Building_10', 'Building_11', 'Building_12'], from: -32, side: -40, facing: math.pi / 2);
 
-    // Between them and the east row, a fence and a chimney behind it.
-    put('Fence_long', 24, -40, facing: math.pi / 2);
-    put('Fence_long', 29.5, -40, facing: math.pi / 2);
+    // Between them and the east row, a chimney behind.
     put('Cooling_tower', 26, -45);
 
-    // West: a concrete wall of 4 metre panels between columns.
-    for (var z = -38.0; z < 40; z += 4.6) {
-      put('Wall', -32, z, facing: math.pi / 2);
-      put('Wall_column', -32, z + 2.3);
-    }
-
-    // South: a fence of 5.7 metre spans, with a gap kept shut by roadblocks.
-    for (var x = -29.0; x < 32; x += 5.7) {
-      if (x > 0 && x < 8) {
-        continue;
-      }
-
-      put('Fence_long', x, 40, facing: math.pi / 2);
-    }
-
-    put('Fence_short', 31.4, 40, facing: math.pi / 2);
+    // South: the old gate, roadblocks across it.
     put('Roadblock', 2.5, 40.5);
     put('Roadblock', 5.2, 40.5);
     put('Roadblock', 7.4, 40.5);
 
-    // The east side past the last warehouse.
-    put('Fence_long', 32, 35.6);
-    put('Fence_short', 32, 39);
-
-    // Fences closing the yard all round, so nobody walks out: across the gaps between the warehouses, at the ends of
-    // the rows, behind the roadblocks at the gate, and at the wall's south end.
-    for (final x in [-9.5, 5.7, 20.6]) {
-      put('Fence_short', x, -40, facing: math.pi / 2);
+    // The wall round it all, one closed rectangle with every building inside and clear of it: past the back of the
+    // last warehouse on the east and of the first on the north, and past the side of that one on the west, too close
+    // behind them for anyone to squeeze through; on the south, behind the old gate.
+    for (final (x1, z1, x2, z2) in [
+      (-32.8, -78.3, -32.8, 41.5),
+      (-32.8, 41.5, 63.4, 41.5),
+      (63.4, 41.5, 63.4, -78.3),
+      (63.4, -78.3, -32.8, -78.3),
+    ]) {
+      wall(x1, z1, x2, z2);
+      put('Wall_column', x1, z1);
     }
-
-    for (final z in [-16.4, -0.9, 15.0]) {
-      put('Fence_short', 32, z);
-    }
-
-    put('Fence_long', 5.2, 40, facing: math.pi / 2);
-    put('Fence_short', -32, 39);
 
     // A red barn and two small sheds along the wall, a transformer near the gate.
     put('Building_7', -26, 8);
@@ -187,6 +167,24 @@ class Yard extends Group {
     holder.position.set(x - center.x, 0, z - center.z);
     add(holder);
     return holder;
+  }
+
+  /// A concrete wall on the ground from [x1], [z1] to [x2], [z2]: panels stretched alike to fit, no further than 4.6
+  /// metres apart, a column between each two; the ends are left to the caller.
+  void wall(double x1, double z1, double x2, double z2) {
+    final length = math.sqrt((x2 - x1) * (x2 - x1) + (z2 - z1) * (z2 - z1));
+    final count = (length / 4.6).ceil();
+    final facing = math.atan2(-(z2 - z1), x2 - x1);
+
+    for (var k = 0; k < count; k++) {
+      final t = (k + 0.5) / count;
+      put('Wall', x1 + (x2 - x1) * t, z1 + (z2 - z1) * t, facing: facing).scale.x = length / count / 4.03;
+    }
+
+    for (var k = 1; k < count; k++) {
+      final t = k / count;
+      put('Wall_column', x1 + (x2 - x1) * t, z1 + (z2 - z1) * t);
+    }
   }
 
   /// Puts [names] side by side along a line of the yard, 2 metres apart, from [from]: along z at x = [side] when

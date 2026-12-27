@@ -9,7 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  ent_audio: ^0.1.0
+  ent_audio: ^0.1.2
   ent_flutter: ^0.1.0
   ent_renderer: ^0.1.0
 
@@ -28,7 +28,19 @@ flutter:
     - assets/sky.png
     - assets/doll.glb
     - assets/scissorman.glb
-    - assets/hiding_place.mp3
+    - assets/ghost.glb
+    - assets/crying_moaning_ambience_2.mp3
+    - assets/crying_moaning_ambience_3.mp3
+    - assets/distant_yell_echo_and_reverb_2.mp3
+    - assets/glass_random_tapping.mp3
+    - assets/screech_metalic_dragging_3.mp3
+    - assets/footsteps_walking.mp3
+    - assets/footsteps_running.mp3
+    - assets/breathing_slow.mp3
+    - assets/breathing_fast.mp3
+    - assets/child_laugh.mp3
+    - assets/child_laugh_6.mp3
+    - assets/child_laugh_7.mp3
   fonts:
     - family: Handymandi
       fonts:

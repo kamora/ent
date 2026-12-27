@@ -1,6 +1,7 @@
 // What a shot leaves behind: its sound, made here rather than loaded (a sharp crack over a short body, with the yard
 // answering a moment later), and where it hits, a dark mark on the surface, a puff of dust and a tick heard from there.
 
+import 'dart:async' as async;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -40,6 +41,22 @@ class Sounds {
   /// The hammer falling on an empty gun.
   final AudioBuffer dry;
 
+  /// Footsteps, walking and running, and breathing, a slow breath and panting, once [body] has decoded them.
+  late final AudioBuffer walking;
+  late final AudioBuffer running;
+  late final AudioBuffer breath;
+  late final AudioBuffer panting;
+
+  /// Decodes the encoded recordings of the footsteps, [walking] and [running], and of the breathing, [breath] and
+  /// [panting].
+  Future<void> body(Uint8List walking, Uint8List running, Uint8List breath, Uint8List panting) async {
+    final context = listener.context as NativeAudioContext;
+    this.walking = await context.decodeAudioData(Uint8List.fromList(walking).buffer);
+    this.running = await context.decodeAudioData(Uint8List.fromList(running).buffer);
+    this.breath = await context.decodeAudioData(Uint8List.fromList(breath).buffer);
+    this.panting = await context.decodeAudioData(Uint8List.fromList(panting).buffer);
+  }
+
   final math.Random _random = math.Random(3);
 
   /// Plays a shot on the camera, deeper and louder the lower [loudness] is below 1, and forgets it in [game] once it
@@ -55,15 +72,55 @@ class Sounds {
     game.after(1.2, () => sound.parent?.remove(sound));
   }
 
-  /// Plays [data], an encoded file, over and over at [volume], to the listener's ears rather than from a place.
-  void loop(Uint8List data, double volume) {
+  /// Plays [tracks], each an encoded file and how many seconds it lasts, one after another for ever at [volume], to the
+  /// listener's ears rather than from a place: each fades in over [fade] seconds as the one before fades out.
+  void ambience(List<(Uint8List, double)> tracks, double volume, double fade) {
     final context = listener.context as NativeAudioContext;
-    final gain = context.createGain()..gain.value = volume;
-    gain.connect(listener.getInput());
-    context.createStreamSource(data)
-      ..loop = true
-      ..connect(gain)
-      ..start();
+
+    void play(int k, double at) {
+      final (data, length) = tracks[k % tracks.length];
+      final gain = context.createGain()..gain.value = 0;
+      gain.connect(listener.getInput());
+
+      // Silent until it starts, up over the fade, held, and down over the fade to its end.
+      gain.gain
+        ..linearRampToValueAtTime(0, at)
+        ..linearRampToValueAtTime(volume, at + fade)
+        ..linearRampToValueAtTime(volume, at + length - fade)
+        ..linearRampToValueAtTime(0, at + length);
+      context.createStreamSource(data)
+        ..connect(gain)
+        ..start(at);
+
+      // The next is set going a couple of seconds before it starts, as this one begins to fade.
+      final next = at + length - fade;
+      async.Timer(Duration(milliseconds: ((next - context.currentTime - 2) * 1000).round()), () {
+        play(k + 1, next);
+      });
+    }
+
+    play(0, context.currentTime);
+  }
+
+  /// Plays one of [clips], encoded files, picked at random, now and again at [volume], to the listener's ears: the first
+  /// between [shortest] and [longest] seconds from now, each next as long again after the one before started.
+  void scatter(List<Uint8List> clips, double volume, double shortest, double longest) {
+    final context = listener.context as NativeAudioContext;
+    final random = math.Random();
+
+    void wait() {
+      final seconds = shortest + random.nextDouble() * (longest - shortest);
+      async.Timer(Duration(milliseconds: (seconds * 1000).round()), () {
+        final gain = context.createGain()..gain.value = volume;
+        gain.connect(listener.getInput());
+        context.createStreamSource(clips[random.nextInt(clips.length)])
+          ..connect(gain)
+          ..start();
+        wait();
+      });
+    }
+
+    wait();
   }
 
   /// Plays the click of an empty gun on the camera.

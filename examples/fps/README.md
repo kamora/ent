@@ -2,14 +2,17 @@
 
 A first-person shooter in an industrial yard, opening full screen and paused. Escape plays, and the mouse looks around;
 W, A, S, D or the arrows walk, Shift runs, Space jumps, a click fires, R reloads, ~ shows or hides the help, Escape
-pauses again, and Command-Q quits. Warehouses, a concrete wall, a fence, containers, tanks, a pipe rack and crates stand
-around and between, fenced all round so nobody walks out, under a cloudy sky with a low sun, in a thick mist, with the
-sun's shadows, and music from the first time it plays. Both gloved hands hold a big revolver out ahead, 6 rounds and 18
-spare: a shot pulls the trigger, drops the hammer, turns the cylinder, kicks the revolver up, flashes at the muzzle, and
-marks what it hits with a puff of dust. An empty revolver clicks and reloads: the cylinder swings out, the spent casings
-are thrown out and fall to the ground, where they lie a few seconds, the empty chambers wait, the left hand puts six
-fresh ones in one by one, and the cylinder closes and spins. The bottom right corner shows a bullet for each round in
-the revolver, an outline for each empty chamber, and the spare rounds under them.
+pauses again, and Command-Q quits. Warehouses, containers, tanks, a pipe rack and crates stand around and between,
+closed in by a concrete wall behind them all, under a cloudy sky with a low sun, in a thick mist, with the sun's
+shadows, and from the first time it plays, crying and moaning far off, one track fading into the next, and now and
+again, ten seconds to two minutes apart, a distant yell, glass tapping, a metal screech or a child's laugh. Footsteps go
+with everyone who walks or runs: yours, quietly, and the creatures', from where they are. You breathe slowly, and pant
+while you run. Both gloved hands hold a big revolver out ahead, 6 rounds and 18 spare: a shot pulls the trigger, drops
+the hammer, turns the cylinder, kicks the revolver up, flashes at the muzzle, and marks what it hits with a puff of
+dust. An empty revolver clicks and reloads: the cylinder swings out, the spent casings are thrown out and fall to the
+ground, where they lie a few seconds, the empty chambers wait, the left hand puts six fresh ones in one by one, and the
+cylinder closes and spins. The bottom right corner shows a bullet for each round in the revolver, an outline for each
+empty chamber, and the spare rounds under them.
 
 Four creatures roam the yard, each about where it started, stopping to watch. One that sees you within 40 metres, or
 hears a shot within 45, screams and runs at you, faster than you walk, stepping round what stops it, and never gives up;
@@ -20,19 +23,25 @@ a shot, freezes a second, staring, then walks at you, faster than you walk but s
 within reach it stops half a second, then grabs, and a grab takes a fifth of your health too. One round tips a doll
 over. A scissorman, on stilts with blades for hands, 2.5 metres tall, idles on the west side. One that sees you, or
 hears a shot, rears up and runs at you, faster than you walk but slower than you run, and slashes within reach, for a
-fifth of your health. One round fells him, and he dies his own death. A felled creature, doll or scissorman comes back
-where it first stood twenty seconds later, once you are 30 metres from there.
+fifth of your health. One round fells him, and he dies his own death. A ghost, a woman in white, floats behind the east
+warehouses, standing and drifting very slowly. One that sees you, or hears a shot, freezes a second, then shambles at
+you like a zombie, at a quarter of your walking speed, and claws within reach, for a fifth of your health. One round
+fells her. A felled creature, doll, scissorman or ghost comes back where it first stood twenty seconds later, once you
+are 30 metres from there.
 
 - `lib/yard.dart` lays the yard out from the pieces of the asset pack below.
 - `lib/collision.dart` keeps the yard's triangles in columns and finds where a capsule overlaps them.
 - `lib/walker.dart` is a body that walks: a capsule that runs, jumps and falls, pushed out of what it meets.
 - `lib/player.dart` is the player's body, with the camera at its eyes.
-- `lib/enemy.dart` is a creature, a doll or a scissorman: what it is doing, its animations, how it hunts, and how it
-  falls.
+- `lib/enemy.dart` is a creature, a doll, a scissorman or the ghost: what it is doing, its animations, how it hunts, and
+  how it falls.
+- `lib/steps.dart` plays a body's footsteps, walking or running, at its pace, and the player's breathing.
 - `lib/weapon.dart` hangs the arms and their revolver from the camera and plays its animation's two parts, a shot
   and the reload, with the fire and light at the muzzle.
 - `tool/revolver.py` is the Blender script that makes `assets/revolver.glb` from the arms and revolver pack.
 - `tool/doll.py` is the Blender script that makes `assets/doll.glb` from the Scary Doll pack.
+- `tool/ghost.py` is the Blender script that makes `assets/ghost.glb` from the ghost's download and three zombie
+  animations of the Universal Animation Library 2, moved onto her skeleton.
 - `lib/shots.dart` makes the shots' sounds in code and marks where they hit.
 - `lib/mouse.dart` and `macos/Runner/MainFlutterWindow.swift` capture the mouse: the cursor hides and holds still, and
   each move's raw distance turns the view.
@@ -82,9 +91,22 @@ The sky, `assets/sky.png`, is `Panorama_Sky_08` of the
 [Cloudy Skyboxes Pack](https://screamingbrainstudios.itch.io/cloudy-skyboxes-pack) by Screaming Brain Studios, under
 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). The file is unchanged but for its name.
 
-The music, `assets/hiding_place.mp3`, is "Hiding Place" from
-[Drones and Organic Soundscapes: Hiding Place](https://makotohiramatsu.itch.io/hiding-place) by Makoto Hiramatsu, under
-[Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The file is unchanged.
+The ghost, `assets/ghost.glb`, is
+[The Unvermeidlich (Ghost) [Darkness Of Eclipse]](https://sketchfab.com/3d-models/the-unvermeidlich-ghost-darkness-of-eclipse-b7ebe2b137454ca88137b636c95f689e)
+by Memorie, under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). It was
+converted from the download's FBX to glTF by `tool/ghost.py`: its colour textures hooked up and scaled down to 512 by
+512, its other maps left out, its four animations kept and its A-Pose left out.
+
+The ghost's zombie animations in `assets/ghost.glb`, `Zombie_Idle_Loop`, `Zombie_Walk_Fwd_Loop` and `Zombie_Scratch`,
+are from [Universal Animation Library 2](https://quaternius.com/packs/universalanimationlibrary2.html) (Standard) by
+Quaternius, under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). `tool/ghost.py` bakes them
+onto her skeleton, whose bones have other names and whose rest pose holds the arms down.
+
+The sounds, every `assets/*.mp3`: the breathing, the footsteps, the crying and moaning far off, the distant yell, the
+glass tapping, the metal screech and the child's laughs, are from
+[Must Have Horror Sound Effects](https://yourpalrob.itch.io/must-have-horror-sound-effects) by YourPalRob, whose terms
+allow their use in any project, without credit, and forbid reselling, redistributing or repackaging them as standalone
+files. They were converted from the pack's WAV files to MP3. The shots' sounds are made in code.
 
 The font of every text in the app, `assets/fonts/HandymandiFree.ttf`, is
 [Handymandi Free](https://narehop.itch.io/handimandy-free) by Notokapixel, whose page says: "Feel free to use it on your

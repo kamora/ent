@@ -4,7 +4,7 @@
 // hides the help, and Command-Q quits. Warehouses, walls, containers and crates stop the walker; it climbs onto what it
 // can jump onto. A shot kicks and flashes, and marks what it hits with a puff of dust. Creatures, dolls and a
 // scissorman roam the yard; one that sees or hears the player comes at them and strikes, and one revolver round brings
-// it down. Under a cloudy sky with a low sun, in a thick mist, with the sun's shadows and music.
+// it down. Under a cloudy sky with a low sun, in a thick mist, with the sun's shadows, and crying and moaning far off.
 
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -20,6 +20,7 @@ import 'enemy.dart';
 import 'mouse.dart';
 import 'player.dart';
 import 'shots.dart';
+import 'steps.dart';
 import 'weapon.dart';
 import 'yard.dart';
 
@@ -37,8 +38,10 @@ class Level {
     GLTF creature,
     GLTF doll,
     GLTF scissorman,
+    GLTF ghost,
     Texture sky,
-    Uint8List this.music,
+    List<(Uint8List, double)> this.ambience,
+    List<Uint8List> this.clips,
   ) : yard = Yard(kit) {
     renderer
       ..shadowMap.enabled = true
@@ -102,6 +105,9 @@ class Level {
         0,
         kind: Kind.scissorman,
       ),
+
+      // A ghost behind the east warehouses, 1.3 times the pack's size: about 1.7 metres, floating a little.
+      Enemy(collision, ghost.scene!..scale.setScalar(1.3), ghost.animations, Vector3(52, 0, -60), 0, kind: Kind.ghost),
     ];
 
     for (final enemy in enemies) {
@@ -132,23 +138,74 @@ class Level {
       return GLTFLoader().parseAsync(bytes.buffer, 'assets/');
     }
 
-    return Level(
+    final level = Level(
       renderer,
       (await read('Industrial_exterior_v2.glb')).scene!,
       await read('revolver.glb'),
       await read('enemy.glb'),
       await read('doll.glb'),
       await read('scissorman.glb'),
+      await read('ghost.glb'),
       await TextureLoader().loadAsync('assets/sky.png'),
-      (await rootBundle.load('assets/hiding_place.mp3')).buffer.asUint8List(),
+      [for (final (name, length) in tracks) ((await rootBundle.load('assets/$name.mp3')).buffer.asUint8List(), length)],
+      [for (final name in startles) (await rootBundle.load('assets/$name.mp3')).buffer.asUint8List()],
     );
+
+    if (level.sounds case final sounds?) {
+      await sounds.body(
+        (await rootBundle.load('assets/footsteps_walking.mp3')).buffer.asUint8List(),
+        (await rootBundle.load('assets/footsteps_running.mp3')).buffer.asUint8List(),
+        (await rootBundle.load('assets/breathing_slow.mp3')).buffer.asUint8List(),
+        (await rootBundle.load('assets/breathing_fast.mp3')).buffer.asUint8List(),
+      );
+      level._listen(sounds);
+    }
+
+    return level;
   }
 
-  /// Makoto Hiramatsu's "Hiding Place", until the game first plays: from then on it loops under everything.
-  Uint8List? music;
+  /// Gives the player and each creature their footsteps: the player's on the camera, quietly; a creature's from where it
+  /// walks, heard from some way off. The player breathes too.
+  void _listen(Sounds sounds) {
+    steps = Steps(player.body, Sound(sounds.listener)..setVolume(0.35), sounds.walking, sounds.running, hurry: 5.2);
+    breathing = Breathing(Sound(sounds.listener)..setVolume(0.3), sounds.breath, sounds.panting);
+    camera
+      ..add(steps!.sound)
+      ..add(breathing!.sound);
 
-  /// How loud the music plays, under the shots.
-  static const score = 0.4;
+    for (final enemy in enemies) {
+      final sound = PositionalSound(sounds.listener)
+        ..setRefDistance(2)
+        ..setVolume(0.9);
+      enemy.holder.add(sound);
+      enemySteps.add(Steps(enemy.body, sound, sounds.walking, sounds.running, hurry: 3));
+    }
+  }
+
+  /// The ambience, crying and moaning, its two tracks and how many seconds each lasts, until the game first plays: from
+  /// then on they play one after the other under everything.
+  List<(Uint8List, double)>? ambience;
+
+  /// The ambience's tracks in assets/, and how many seconds each lasts as decoded.
+  static const tracks = [('crying_moaning_ambience_2', 64.512), ('crying_moaning_ambience_3', 39.253)];
+
+  /// A yell, glass tapping, a metal screech and a child's laughs, until the game first plays: from then on one of them
+  /// sounds now and again, between ten seconds and two minutes apart, a little louder than the ambience.
+  List<Uint8List>? clips;
+  static const startles = [
+    'distant_yell_echo_and_reverb_2',
+    'glass_random_tapping',
+    'screech_metalic_dragging_3',
+    'child_laugh',
+    'child_laugh_6',
+    'child_laugh_7',
+  ];
+  static const sometimes = (10.0, 120.0);
+  static const startling = 0.6;
+
+  /// How loud the ambience plays, under the shots, and over how many seconds one track fades into the next.
+  static const loudness = 0.4;
+  static const fade = 4.0;
 
   /// The haze: the sky's color at the horizon, so the asphalt fades into it.
   static const haze = 0xcfccc3;
@@ -211,13 +268,20 @@ class Level {
   /// The player's health, from 100 down; at 0 they are dead until [restart].
   final ValueNotifier<double> health = ValueNotifier(100);
 
-  /// The gun in hand's rounds and spare rounds, and whether it is reloading, for the HUD.
-  final ValueNotifier<(int, int, bool)> ammunition = ValueNotifier((0, 0, false));
+  /// The gun in hand's rounds and spare rounds, for the HUD.
+  final ValueNotifier<(int, int)> ammunition = ValueNotifier((0, 0));
 
   /// How much it hurts just now, from 1 just after a bite to 0, for the red at the edges of the view.
   final ValueNotifier<double> pain = ValueNotifier(0);
 
   final Impacts impacts = Impacts();
+
+  /// The player's footsteps and each creature's, in the order of [enemies]; none without an output device.
+  Steps? steps;
+  final List<Steps> enemySteps = [];
+
+  /// The player's breathing; none without an output device.
+  Breathing? breathing;
 
   /// The shots' sounds, or `null` without an output device.
   late final Sounds? sounds;
@@ -357,15 +421,27 @@ class Level {
     }
 
     // What the HUD shows of the gun in hand.
-    ammunition.value = (weapon.loaded, weapon.spare, weapon.action == Handling.reloading);
+    ammunition.value = (weapon.loaded, weapon.spare);
 
     // The mist over the sky stays round the player.
     veil.position.copy(player.eye);
 
-    // The music starts the first time the game plays, and goes on through every pause after.
-    if (playing && music != null) {
-      sounds?.loop(music!, score);
-      music = null;
+    // The ambience and the sounds now and again start the first time the game plays, and go on through every pause.
+    if (playing && ambience != null) {
+      sounds?.ambience(ambience!, loudness, fade);
+      sounds?.scatter(clips!, startling, sometimes.$1, sometimes.$2);
+      ambience = null;
+      clips = null;
+    }
+
+    // Footsteps while things move: the player's while playing and alive, the creatures' unless the game is paused.
+    steps?.update(on: playing && health.value > 0);
+    if (steps case final steps?) {
+      breathing?.update(delta, on: playing && health.value > 0, running: steps.speed > steps.hurry);
+    }
+
+    for (final (k, steps) in enemySteps.indexed) {
+      steps.update(on: (playing || health.value <= 0) && enemies[k].alive);
     }
 
     // Paused, nothing moves; the dead are not paused, the creatures go on round them.
@@ -511,7 +587,7 @@ class _AppState extends State<App> {
                 Positioned(
                   right: 28,
                   bottom: 28,
-                  child: ValueListenableBuilder<(int, int, bool)>(
+                  child: ValueListenableBuilder<(int, int)>(
                     valueListenable: level.ammunition,
                     builder: (context, ammunition, _) => _Ammunition(ammunition),
                   ),
@@ -665,11 +741,11 @@ class _Health extends StatelessWidget {
 class _Ammunition extends StatelessWidget {
   const _Ammunition(this.ammunition);
 
-  final (int, int, bool) ammunition;
+  final (int, int) ammunition;
 
   @override
   Widget build(BuildContext context) {
-    final (loaded, spare, reloading) = ammunition;
+    final (loaded, spare) = ammunition;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -683,8 +759,6 @@ class _Ammunition extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
-        if (!reloading && loaded == 0 && spare == 0)
-          const Text('Out of rounds', style: TextStyle(color: _dim, fontSize: 12)),
       ],
     );
   }

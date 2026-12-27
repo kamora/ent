@@ -1,12 +1,15 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:ent_audio/ent_audio.dart';
 import 'package:ent_flutter/ent_flutter.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fps/enemy.dart';
 import 'package:fps/main.dart';
 import 'package:fps/player.dart';
+import 'package:fps/steps.dart';
 import 'package:fps/weapon.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -83,61 +86,150 @@ void main() {
     expect(pipes.children, isNotEmpty);
   });
 
-  testWidgets('nobody walks out of the yard: from anywhere along its edges, running and jumping outwards', (
+  testWidgets('nobody walks out: from anywhere along the wall round it all, running and jumping outwards', (
     tester,
   ) async {
     final out = <String>[];
-    final box = Box3().setFromObject(level.yard.getObjectByName('Building_3')!);
-    bool inShed(Vector3 at) => at.x > box.min.x && at.x < box.max.x && at.z > box.min.z && at.z < box.max.z;
 
-    // Lines every half metre along each side, short of the corners, from 4 metres inside it, straight out, with the
-    // player facing out.
-    for (final (side, from, to, yaw) in [
-      ('east', -39.0, 39.0, -math.pi / 2),
-      ('west', -39.0, 39.0, math.pi / 2),
-      ('north', -31.0, 31.0, 0.0),
-      ('south', -31.0, 31.0, math.pi),
+    // Lines every half metre, straight out towards each side of the wall, from the yard and from the open ground behind
+    // the warehouses, with the player facing out, for 6 seconds each.
+    for (final (side, from, to, start, yaw) in [
+      ('east', -39.0, 40.0, (double z) => Vector3(28, 0, z), -math.pi / 2),
+      ('east behind', -39.0, -2.5, (double z) => Vector3(55, 0, z), -math.pi / 2),
+      ('east past', 34.0, 40.0, (double z) => Vector3(55, 0, z), -math.pi / 2),
+      ('west', -39.0, 40.0, (double z) => Vector3(-28, 0, z), math.pi / 2),
+      ('north', -31.0, 31.0, (double x) => Vector3(x, 0, -36), 0.0),
+      ('north behind', -8.0, 31.0, (double x) => Vector3(x, 0, -72), 0.0),
+      ('south', -31.0, 62.0, (double x) => Vector3(x, 0, 37), math.pi),
     ]) {
       for (var along = from; along <= to; along += 0.5) {
-        final start = switch (side) {
-          'east' => Vector3(28, 0, along),
-          'west' => Vector3(-28, 0, along),
-          'north' => Vector3(along, 0, -36),
-          _ => Vector3(along, 0, 36),
-        };
-        level.player.place(start, yaw);
+        level.player.place(start(along), yaw);
 
-        for (var k = 0; k < 240; k++) {
+        for (var k = 0; k < 360; k++) {
           level.player.step(1 / 60, 1, 0, jump: k % 40 == 0, running: true);
         }
 
-        // The open-fronted shed on the east side lets one in, as far as its back wall.
         final at = level.player.position;
-        if (inShed(at)) {
-          continue;
-        }
-
-        if (at.x.abs() > 33.5 || at.z.abs() > 41.5) {
+        if (at.x < -33.4 || at.x > 64 || at.z < -78.9 || at.z > 42.1) {
           out.add('$side ${along.toStringAsFixed(1)} to ${at.x.toStringAsFixed(0)},${at.z.toStringAsFixed(0)}');
         }
       }
     }
 
-    // Nor out of the shed, through its sides or its back.
-    for (final yaw in [0.0, math.pi, -math.pi / 2]) {
-      level.player.place(box.getCenter(Vector3())..y = 0, yaw);
+    debugPrint('walked out at: $out');
+    expect(out, isEmpty);
+  });
 
-      for (var k = 0; k < 240; k++) {
-        level.player.step(1 / 60, 1, 0, jump: k % 40 == 0, running: true);
+  testWidgets('every building stands wholly inside the wall, clear of it', (tester) async {
+    level.yard.updateMatrixWorld(true);
+    final pieces = level.yard.children;
+    final walls = [
+      for (final piece in pieces)
+        if (piece.name == 'Wall' || piece.name == 'Wall_column') Box3().setFromObject(piece),
+    ];
+    final buildings = [
+      for (final piece in pieces)
+        if (piece.name.startsWith('Building') || piece.name == 'Cooling_tower')
+          (piece.name, Box3().setFromObject(piece)),
+    ];
+    final inside = Box3(Vector3(-32.8, -1, -78.3), Vector3(63.4, 100, 41.5));
+    final touching = <String>[];
+
+    for (final (name, box) in buildings) {
+      if (!inside.containsBox(box)) {
+        touching.add('$name outside');
       }
 
-      if (!inShed(level.player.position)) {
-        out.add('the shed, facing $yaw');
+      if (walls.any((wall) => wall.intersectsBox(box))) {
+        touching.add('$name against the wall');
       }
     }
 
-    debugPrint('walked out at: $out');
-    expect(out, isEmpty);
+    expect(buildings, hasLength(11));
+    expect(touching, isEmpty);
+  });
+
+  testWidgets('every sound file decodes, and the ambience tracks last as long as the crossfade counts on', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final context = level.sounds!.listener.context as NativeAudioContext;
+
+      for (final (name, length) in Level.tracks) {
+        final data = await rootBundle.load('assets/$name.mp3');
+        final buffer = await context.decodeAudioData(data.buffer.asUint8List(data.offsetInBytes).buffer);
+        debugPrint('$name lasts ${buffer.duration.toStringAsFixed(3)} s');
+        expect(buffer.duration, closeTo(length, 0.01));
+      }
+
+      for (final name in Level.startles) {
+        final data = await rootBundle.load('assets/$name.mp3');
+        expect(context.createStreamSource(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes)), isNotNull);
+      }
+    });
+  });
+
+  testWidgets('the player steps walking or running only on the ground while playing, a hunting creature runs', (
+    tester,
+  ) async {
+    final steps = level.steps!;
+    level.player.place(Vector3(0, 0, 30), 0);
+    hold(0.5, []);
+    expect(steps.playing, isNull, reason: 'standing');
+    hold(0.5, ['KeyW']);
+    expect(steps.playing, steps.walking, reason: 'walking');
+    hold(0.5, ['KeyW', 'ShiftLeft']);
+    expect(steps.playing, steps.running, reason: 'running');
+    hold(0.1, ['KeyW', 'Space']);
+    expect(steps.playing, isNull, reason: 'in the air');
+    hold(1, ['KeyW']);
+    expect(steps.playing, steps.walking, reason: 'walking again');
+    level.playing = false;
+    hold(0.2, []);
+    expect(steps.playing, isNull, reason: 'paused mid-stride');
+    level.playing = true;
+
+    // A creature that has seen the player runs at them, and its steps go with it until it falls.
+    final enemy = level.enemies.first;
+    final own = level.enemySteps.first;
+    enemy.body.position.set(-16, 0, 32);
+    level.player.place(Vector3(6, 0, 32), 0);
+    hold(3, []);
+    expect(enemy.mood, Mood.hunting);
+    expect(own.playing, own.running, reason: 'hunting');
+    face(enemy);
+    expect(level.shoot(), isNotNull);
+    expect(enemy.mood, Mood.falling);
+    hold(0.1, []);
+    expect(own.playing, isNull, reason: 'felled');
+  });
+
+  testWidgets('the player breathes slowly, pants while running, and holds still with the game', (tester) async {
+    final breathing = level.breathing!;
+
+    // Every creature felled, for the 20 seconds before they come back, so none comes for the player.
+    for (final enemy in level.enemies) {
+      enemy.hit(3);
+    }
+
+    level.player.place(Vector3(58, 0, -70), math.pi / 2);
+    final before = breathing.breaths;
+    hold(15, []);
+    expect(breathing.breaths - before, isIn([4, 5]), reason: 'a slow breath every ${Breathing.every} s');
+    expect(breathing.isPanting, isFalse);
+    hold(1, ['KeyW', 'ShiftLeft']);
+    expect(breathing.isPanting, isTrue, reason: 'running');
+    hold(0.5, ['KeyW']);
+    expect(breathing.isPanting, isFalse, reason: 'walking again');
+    final walked = breathing.breaths;
+    hold(1.2, ['KeyW']);
+    expect(breathing.breaths, walked + 1, reason: 'a breath a second after running');
+    level.playing = false;
+    final paused = breathing.breaths;
+    hold(7, []);
+    expect(breathing.breaths, paused, reason: 'paused');
+    level.playing = true;
+    expect(level.health.value, 100);
   });
 
   testWidgets('it stands on the asphalt', (tester) async {
@@ -154,11 +246,11 @@ void main() {
     expect(level.player.position.x, inInclusiveRange(30, 33));
   });
 
-  testWidgets('the fence stops it', (tester) async {
+  testWidgets('the wall round it stops it', (tester) async {
     level.player.place(Vector3(-10, 0, 30), math.pi);
     hold(4, ['KeyW']);
-    debugPrint('at fence ${level.player.position.toArray()}');
-    expect(level.player.position.z, inInclusiveRange(37, 39.9));
+    debugPrint('at the wall ${level.player.position.toArray()}');
+    expect(level.player.position.z, inInclusiveRange(40, 41.3));
   });
 
   testWidgets('it jumps and lands', (tester) async {
@@ -290,6 +382,47 @@ void main() {
     );
     expect(lying.min.y, closeTo(0, 0.15));
     expect(lying.max.y, greaterThan(0.4));
+  });
+
+  testWidgets('a ghost that sees the player freezes a second, then shambles at them slowly, and one round fells her', (
+    tester,
+  ) async {
+    final ghost = level.enemies.firstWhere((enemy) => enemy.kind == Kind.ghost);
+    level.player.place(ghost.body.position.clone()..z += 16, 0);
+    hold(0.5, []);
+    expect(ghost.mood, Mood.screaming);
+    final start = ghost.body.position.clone();
+    hold(0.4, []);
+    expect(ghost.body.position.distanceTo(start), lessThan(0.05));
+    hold(0.4, []);
+    expect(ghost.mood, Mood.hunting);
+    final from = ghost.body.position.clone();
+    hold(0.5, []);
+    final speed = ghost.body.position.distanceTo(from) / 0.5;
+    debugPrint('the ghost comes at ${speed.toStringAsFixed(1)} m/s');
+    expect(speed, greaterThan(Player.walk / 8));
+    expect(speed, lessThan(Player.walk / 3));
+    face(ghost);
+    expect(level.shoot(), isNotNull);
+    expect(ghost.mood, Mood.falling);
+  });
+
+  testWidgets('a hunting ghost comes straight at the player, without stepping side to side', (tester) async {
+    final ghost = level.enemies.firstWhere((enemy) => enemy.kind == Kind.ghost);
+    level.player.place(ghost.body.position.clone()..z += 12, 0);
+    hold(1.5, []);
+    expect(ghost.mood, Mood.hunting);
+    final start = ghost.body.position.clone();
+    var aside = 0.0;
+
+    for (var k = 0; k < 24; k++) {
+      hold(0.25, []);
+      aside = math.max(aside, (ghost.body.position.x - start.x).abs());
+    }
+
+    debugPrint('the ghost strays ${aside.toStringAsFixed(2)} m aside');
+    expect(aside, lessThan(0.15));
+    expect(ghost.body.position.z - start.z, greaterThan(3));
   });
 
   testWidgets('one that neither sees nor hears the player roams where it started', (tester) async {
@@ -495,6 +628,30 @@ void main() {
     expect(turned, greaterThan(0.5));
   });
 
+  testWidgets('a reload ends as the cylinder stops spinning, without the arms swinging again after it', (tester) async {
+    final weapon = level.weapon;
+    final cylinder = weapon.model.getObjectByName('cylinder')!;
+    weapon.loaded = 0;
+    weapon.reload();
+    final ends = (Weapon.reloading * 60).round();
+    var turned = cylinder.quaternion.clone();
+    var last = 0;
+
+    for (var k = 0; k < ends; k++) {
+      step();
+      if (cylinder.quaternion.angleTo(turned) > 1e-4) {
+        last = k;
+      }
+
+      turned = cylinder.quaternion.clone();
+    }
+
+    debugPrint('the cylinder stops ${((ends - last) / 60).toStringAsFixed(2)} s before the reload ends');
+    expect((ends - last) / 60, lessThan(0.2));
+    step();
+    expect(weapon.action, Handling.ready);
+  });
+
   testWidgets('a reload does nothing with a full revolver', (tester) async {
     level.weapon.reload();
     expect(level.weapon.action, Handling.ready);
@@ -538,7 +695,7 @@ void main() {
       level.restart();
       final enemy = level.enemies.first;
 
-      // Out past the south fence, on open asphalt with nothing in between.
+      // Out past the south wall, on open asphalt with nothing in between.
       enemy.body.position.set(-50, 0, 55);
       level.player.place(Vector3(-50 + distance, 0, 55), 0);
       face(enemy);
@@ -606,6 +763,13 @@ void main() {
       await shot('yard_west', Vector3(10, 0, -10), math.pi / 2 + 0.3, 0);
       await shot('yard_south', Vector3(0, 0, -20), math.pi, 0);
       await shot('yard_pipes', Vector3(0, 0, -4), -0.54, 0.1);
+      await shot('wall_south', Vector3(-14, 0, 33), math.pi, 0.05);
+      await shot('wall_corner', Vector3(-25, 0, 35), 2.3, 0.05);
+      await shot('wall_east', Vector3(26, 0, -16.4), -math.pi / 2, 0.05);
+      await shot('wall_north', Vector3(24, 0, -30), 0.2, 0.1);
+      await shot('wall_southeast', Vector3(30, 0, 37), -math.pi / 2 - 0.2, 0.05);
+      await shot('wall_behind_east', Vector3(48, 0, -36), math.pi, 0.05);
+      await shot('wall_behind_north', Vector3(-4, 0, -70), -math.pi / 2, 0.05);
 
       // The arch face on, from the side its support towers stand on.
       final arch = Box3().setFromObject(level.yard.getObjectByName('Pipes_arch')!).getCenter(Vector3());
@@ -736,6 +900,18 @@ void main() {
       hold(1.6, []);
       level.renderer.render(level.scene, level.camera);
       await save(level.renderer, 'scissorman_dying');
+
+      // A ghost, standing, then flying at the player.
+      level.restart();
+      final ghost = level.enemies.firstWhere((enemy) => enemy.kind == Kind.ghost);
+      level.player.place(ghost.body.position.clone()..z += 7, 0);
+      face(ghost);
+      level.renderer.render(level.scene, level.camera);
+      await save(level.renderer, 'ghost_standing');
+      hold(1.6, []);
+      face(ghost);
+      level.renderer.render(level.scene, level.camera);
+      await save(level.renderer, 'ghost_coming');
 
       // The revolver from the side, in the hand.
       level.restart();
