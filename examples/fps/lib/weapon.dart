@@ -130,7 +130,7 @@ class Weapon {
 
   /// How many rounds it holds, and how many spare ones it starts with.
   static const capacity = 6;
-  static const spareRounds = 18;
+  static const spareRounds = 30;
 
   /// The shortest time between shots, and how long a reload takes, in seconds: the reload's 255 frames, at [pace]. The
   /// animation goes on past them, the arms swinging once more after the cylinder spins, which the reload leaves out.

@@ -10,8 +10,17 @@ import 'walker.dart';
 
 /// The footsteps of [body], heard through [sound]: on the camera for the player, from where it walks for a creature.
 class Steps {
-  /// Steps that sound [walking] below [hurry] metres a second and [running] above it.
-  Steps(this.body, this.sound, this.walking, this.running, {required this.hurry}) {
+  /// Steps that sound [walking] below [hurry] metres a second and [running] above it; the recordings go at [walkPace]
+  /// and [runPace] metres a second, the shared ones at [walk] and [run].
+  Steps(
+    this.body,
+    this.sound,
+    this.walking,
+    this.running, {
+    required this.hurry,
+    this.walkPace = walk,
+    this.runPace = run,
+  }) {
     sound.setLoop(true);
   }
 
@@ -20,6 +29,8 @@ class Steps {
   final AudioBuffer walking;
   final AudioBuffer running;
   final double hurry;
+  final double walkPace;
+  final double runPace;
 
   /// How fast the recordings go, in metres a second: the walk a step every 0.54 seconds, the run every 0.33.
   static const walk = 1.6;
@@ -61,7 +72,7 @@ class Steps {
     }
 
     if (wanted != null) {
-      sound.setPlaybackRate((speed / (hurrying ? run : walk)).clamp(slowest, fastest));
+      sound.setPlaybackRate((speed / (hurrying ? runPace : walkPace)).clamp(slowest, fastest));
     }
   }
 }

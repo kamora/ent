@@ -56,6 +56,7 @@ class Kind {
     this.voices = const {},
     this.health = 3,
     this.sparks = false,
+    this.footsteps,
   });
 
   final Motion watch;
@@ -97,6 +98,10 @@ class Kind {
 
   /// Whether a hit throws electric sparks rather than blood, for a body that is a machine.
   final bool sparks;
+
+  /// Its own footsteps, walking and running alike, as a file in assets/ by its name and how many metres a second the
+  /// recording goes; without them it walks with everyone's.
+  final (String, double)? footsteps;
 
   /// The wrappers: they run faster than the player walks, and scream, strike, cry out when hurt and die aloud.
   static const wrapper = Kind(
@@ -171,10 +176,10 @@ class Kind {
     sparks: true,
   );
 
-  /// The ghost, a woman in white: unseen she floats, standing and drifting very slowly; when she sees the player she
-  /// freezes a second, then shambles at them like a zombie, never fast: at a quarter of their walking speed, her walk
+  /// The zombie, a woman in white: unseen she floats, standing and drifting very slowly; when she sees the player she
+  /// freezes a second, then shambles at them, never fast: at a quarter of their walking speed, her walk
   /// slowed to match so her feet keep to the ground, and claws them within reach.
-  static const ghost = Kind(
+  static const zombie = Kind(
     watch: Motion('Stalking 1'),
     walk: Motion('Stalking 2'),
     run: Motion('Zombie_Walk_Fwd_Loop', pace: 0.9),
@@ -200,7 +205,9 @@ class Kind {
   );
 
   /// The scissorman, on stilts with blades for hands: it walks and runs at its clips' own stride, half as fast again
-  /// and twice as fast, faster than the player walks but slower than they run, and dies its own death.
+  /// and twice as fast, faster than the player walks but slower than they run, and dies its own death. It rears up
+  /// screaming, slashes, cries out when hurt and dies aloud, and its stilts clack a step every half second, as the
+  /// shared walk's do at 1.7 metres a second.
   static const scissorman = Kind(
     watch: Motion('Scissorman_Idle'),
     walk: Motion('Scissorman_Walk', pace: 1.5),
@@ -214,6 +221,13 @@ class Kind {
     screaming: 3.25 / 1.5,
     lies: 2.2,
     rises: (0.9, 2.0, 0.6),
+    voices: {
+      Mood.screaming: 'scissorman_scream',
+      Mood.lunging: 'scissorman_attack',
+      Mood.flinching: 'scissorman_wounded',
+      Mood.falling: 'scissorman_death',
+    },
+    footsteps: ('scissorman_footsteps', 1.7),
     parts: [
       Part('Head', null, 0.12, 3, reach: 0.18),
       Part('Head2', null, 0.12, 3, reach: 0.18),
@@ -236,7 +250,7 @@ class Kind {
 /// metres or hears a shot; then it screams and runs at them, never giving up, round what stands in its way, and lunges
 /// once within reach. Its health takes three hits, a doll's six: a round in the head counts for three, in the chest
 /// for two, and anywhere else for one. Its [kind] says how it moves and looks doing it: a wrapper, a doll, a
-/// scissorman or the ghost.
+/// scissorman or the zombie.
 class Enemy {
   /// A creature from [model], the creature's glTF scene, copied with its skeleton, and its [clips], standing at
   /// [at] facing [facing].

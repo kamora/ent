@@ -343,21 +343,26 @@ void main() {
     expect(level.shoot(), isNull);
   });
 
-  testWidgets('a wrapper or a doll screams as it sees the player, strikes, cries out when hurt, and dies aloud', (
+  testWidgets('a wrapper, a doll or the scissorman screams as it sees the player, strikes, cries out, and dies aloud', (
     tester,
   ) async {
     final sounds = level.sounds!;
 
-    for (final (kind, name) in [(Kind.wrapper, 'wrapper'), (Kind.doll, 'doll')]) {
+    // Each with where the player stands to be seen: in the open, clear of the yard's pieces.
+    for (final (kind, name, away) in [
+      (Kind.wrapper, 'wrapper', Vector3(0, 0, 8)),
+      (Kind.doll, 'doll', Vector3(0, 0, 8)),
+      (Kind.scissorman, 'scissorman', Vector3(14, 0, 0)),
+    ]) {
       level.restart();
       final enemy = level.enemies.firstWhere((each) => each.kind == kind);
 
       // The voice it is saying now, by its name, from among the sounds on it.
       String? saying() {
         for (final sound in enemy.holder.children.whereType<PositionalSound>()) {
-          for (final MapEntry(:key, :value) in sounds.voices.entries) {
-            if (sound.isPlaying && sound.buffer == value) {
-              return key;
+          for (final voice in kind.voices.values) {
+            if (sound.isPlaying && sound.buffer == sounds.voices[voice]) {
+              return voice;
             }
           }
         }
@@ -365,7 +370,7 @@ void main() {
         return null;
       }
 
-      level.player.place(enemy.body.position.clone()..z += 8, 0);
+      level.player.place(enemy.body.position.clone().add(away), 0);
       hold(0.5, []);
       expect(enemy.mood, Mood.screaming, reason: name);
       expect(saying(), '${name}_scream');
@@ -402,6 +407,26 @@ void main() {
       expect(enemy.mood, Mood.falling, reason: name);
       expect(saying(), '${name}_death');
     }
+  });
+
+  testWidgets('the scissorman walks and runs on his own clacking stilts, a wrapper on everyone\'s steps', (
+    tester,
+  ) async {
+    final sounds = level.sounds!;
+    final scissorman = level.enemies.indexWhere((enemy) => enemy.kind == Kind.scissorman);
+    final wrapper = level.enemies.indexWhere((enemy) => enemy.kind == Kind.wrapper);
+    level.player.place(level.enemies[scissorman].body.position.clone()..x += 14, 0);
+
+    for (var k = 0; k < 300 && level.enemies[scissorman].mood != Mood.hunting; k++) {
+      step();
+    }
+
+    hold(0.5, []);
+    expect(level.enemySteps[scissorman].playing, sounds.voices['scissorman_footsteps']);
+    level.restart();
+    level.player.place(level.enemies[wrapper].body.position.clone()..z += 10, 0);
+    hold(2, []);
+    expect(level.enemySteps[wrapper].playing, isIn([sounds.walking, sounds.running]));
   });
 
   testWidgets('a wrapper that sees the player screams, then comes', (tester) async {
@@ -565,45 +590,45 @@ void main() {
     expect(lying.max.y, greaterThan(0.4));
   });
 
-  testWidgets('a ghost that sees the player freezes a second, then shambles at them slowly, and one round fells her', (
+  testWidgets('a zombie that sees the player freezes a second, then shambles at them slowly, and one round fells her', (
     tester,
   ) async {
-    final ghost = level.enemies.firstWhere((enemy) => enemy.kind == Kind.ghost);
-    level.player.place(ghost.body.position.clone()..z += 16, 0);
+    final zombie = level.enemies.firstWhere((enemy) => enemy.kind == Kind.zombie);
+    level.player.place(zombie.body.position.clone()..z += 16, 0);
     hold(0.5, []);
-    expect(ghost.mood, Mood.screaming);
-    final start = ghost.body.position.clone();
+    expect(zombie.mood, Mood.screaming);
+    final start = zombie.body.position.clone();
     hold(0.4, []);
-    expect(ghost.body.position.distanceTo(start), lessThan(0.05));
+    expect(zombie.body.position.distanceTo(start), lessThan(0.05));
     hold(0.4, []);
-    expect(ghost.mood, Mood.hunting);
-    final from = ghost.body.position.clone();
+    expect(zombie.mood, Mood.hunting);
+    final from = zombie.body.position.clone();
     hold(0.5, []);
-    final speed = ghost.body.position.distanceTo(from) / 0.5;
-    debugPrint('the ghost comes at ${speed.toStringAsFixed(1)} m/s');
+    final speed = zombie.body.position.distanceTo(from) / 0.5;
+    debugPrint('the zombie comes at ${speed.toStringAsFixed(1)} m/s');
     expect(speed, greaterThan(Player.walk / 8));
     expect(speed, lessThan(Player.walk / 3));
-    face(ghost);
+    face(zombie);
     expect(level.shoot(), isNotNull);
-    expect(ghost.mood, Mood.falling);
+    expect(zombie.mood, Mood.falling);
   });
 
-  testWidgets('a hunting ghost comes straight at the player, without stepping side to side', (tester) async {
-    final ghost = level.enemies.firstWhere((enemy) => enemy.kind == Kind.ghost);
-    level.player.place(ghost.body.position.clone()..z += 12, 0);
+  testWidgets('a hunting zombie comes straight at the player, without stepping side to side', (tester) async {
+    final zombie = level.enemies.firstWhere((enemy) => enemy.kind == Kind.zombie);
+    level.player.place(zombie.body.position.clone()..z += 12, 0);
     hold(1.5, []);
-    expect(ghost.mood, Mood.hunting);
-    final start = ghost.body.position.clone();
+    expect(zombie.mood, Mood.hunting);
+    final start = zombie.body.position.clone();
     var aside = 0.0;
 
     for (var k = 0; k < 24; k++) {
       hold(0.25, []);
-      aside = math.max(aside, (ghost.body.position.x - start.x).abs());
+      aside = math.max(aside, (zombie.body.position.x - start.x).abs());
     }
 
-    debugPrint('the ghost strays ${aside.toStringAsFixed(2)} m aside');
+    debugPrint('the zombie strays ${aside.toStringAsFixed(2)} m aside');
     expect(aside, lessThan(0.15));
-    expect(ghost.body.position.z - start.z, greaterThan(3));
+    expect(zombie.body.position.z - start.z, greaterThan(3));
   });
 
   testWidgets('one that neither sees nor hears the player roams where it started', (tester) async {
@@ -632,6 +657,16 @@ void main() {
       final heard = enemy.body.position.distanceTo(level.player.position) < 45;
       expect(enemy.mood == Mood.screaming, heard);
     }
+  });
+
+  testWidgets('the player starts with 36 rounds: 6 in the revolver and 30 spare', (tester) async {
+    expect(level.weapon.loaded, 6);
+    expect(level.weapon.spare, 30);
+    level.weapon
+      ..loaded = 0
+      ..spare = 0;
+    level.restart();
+    expect(level.weapon.loaded + level.weapon.spare, 36, reason: 'after Play again');
   });
 
   testWidgets('the revolver empties, clicks, and reloads from its spare rounds', (tester) async {
@@ -918,7 +953,7 @@ void main() {
   testWidgets('a round in the head takes three of a creature\'s health, one in the chest two, one elsewhere one', (
     tester,
   ) async {
-    for (final kind in [Kind.wrapper, Kind.doll, Kind.scissorman, Kind.ghost]) {
+    for (final kind in [Kind.wrapper, Kind.doll, Kind.scissorman, Kind.zombie]) {
       for (final worth in [3, 2, 1]) {
         final left = kind.health - worth;
         level.restart();
@@ -1101,17 +1136,17 @@ void main() {
       level.renderer.render(level.scene, level.camera);
       await save(level.renderer, 'scissorman_dying');
 
-      // A ghost, standing, then flying at the player.
+      // A zombie, standing, then flying at the player.
       level.restart();
-      final ghost = level.enemies.firstWhere((enemy) => enemy.kind == Kind.ghost);
-      level.player.place(ghost.body.position.clone()..z += 7, 0);
-      face(ghost);
+      final zombie = level.enemies.firstWhere((enemy) => enemy.kind == Kind.zombie);
+      level.player.place(zombie.body.position.clone()..z += 7, 0);
+      face(zombie);
       level.renderer.render(level.scene, level.camera);
-      await save(level.renderer, 'ghost_standing');
+      await save(level.renderer, 'zombie_standing');
       hold(1.6, []);
-      face(ghost);
+      face(zombie);
       level.renderer.render(level.scene, level.camera);
-      await save(level.renderer, 'ghost_coming');
+      await save(level.renderer, 'zombie_coming');
 
       // The revolver from the side, in the hand.
       level.restart();

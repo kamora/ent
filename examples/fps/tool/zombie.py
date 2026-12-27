@@ -1,4 +1,4 @@
-"""Makes assets/ghost.glb from "The Unvermeidlich Ghost: Darkness of Eclipse": its rigged ghost and its animations,
+"""Makes assets/zombie.glb from "The Unvermeidlich Ghost: Darkness of Eclipse": its rigged figure and its animations,
 with three zombie animations of Quaternius's Universal Animation Library 2 (Standard) moved onto her.
 
 The download's textures share their names across the three materials, so the archive is read entry by entry, in
@@ -9,7 +9,8 @@ names, without the armature's, and the A-Pose is left out.
 The library's skeleton has other bone names and stands in a T-pose where hers holds the arms down: retarget.py, beside
 this script, bakes its animations onto her. Her twist and end bones follow their parents.
 
-Usage: blender -b --factory-startup --python tool/ghost.py -- <the downloaded zip> <UAL2_Standard.glb> assets/ghost.glb
+Usage: blender -b --factory-startup --python tool/zombie.py -- <the downloaded zip> <UAL2_Standard.glb>
+assets/zombie.glb
 """
 
 import os

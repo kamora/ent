@@ -57,8 +57,8 @@ class Sounds {
     this.panting = await context.decodeAudioData(Uint8List.fromList(panting).buffer);
   }
 
-  /// Recordings decoded, by their names in assets/: the creatures' voices, by the names their kinds give them, and the
-  /// player's cry and heartbeat.
+  /// Recordings decoded, by their names in assets/: the creatures' voices and own footsteps, by the names their kinds
+  /// give them, and the player's cry and heartbeat.
   final Map<String, AudioBuffer> voices = {};
 
   /// Decodes [bytes], an encoded recording.

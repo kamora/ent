@@ -28,7 +28,7 @@ flutter:
     - assets/sky.png
     - assets/doll.glb
     - assets/scissorman.glb
-    - assets/ghost.glb
+    - assets/zombie.glb
     - assets/crying_moaning_ambience_2.mp3
     - assets/crying_moaning_ambience_3.mp3
     - assets/distant_yell_echo_and_reverb_2.mp3
@@ -51,6 +51,11 @@ flutter:
     - assets/doll_death.mp3
     - assets/player_hurt.mp3
     - assets/player_heartbeat.mp3
+    - assets/scissorman_scream.mp3
+    - assets/scissorman_attack.mp3
+    - assets/scissorman_wounded.mp3
+    - assets/scissorman_death.mp3
+    - assets/scissorman_footsteps.mp3
   fonts:
     - family: Handymandi
       fonts:

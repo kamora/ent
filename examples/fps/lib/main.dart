@@ -3,7 +3,7 @@
 // mouse looks around, W, A, S, D or the arrows walk, Shift runs, Space jumps, a click fires, R reloads, ~ shows or
 // hides the help, and Command-Q quits. Warehouses, walls, containers and crates stop the walker; it climbs onto what it
 // can jump onto. A shot kicks and flashes, and marks what it hits with a puff of dust. Wrappers, dolls, a scissorman
-// and a ghost roam the yard; one that sees or hears the player comes at them and strikes, and one revolver round
+// and a zombie roam the yard; one that sees or hears the player comes at them and strikes, and one revolver round
 // brings it down. Under a cloudy sky with a low sun, in a thick mist, with the sun's shadows, and crying and moaning
 // far off.
 
@@ -39,7 +39,7 @@ class Level {
     GLTF wrapper,
     GLTF doll,
     GLTF scissorman,
-    GLTF ghost,
+    GLTF zombie,
     Texture sky,
     List<(Uint8List, double)> this.ambience,
     List<Uint8List> this.clips,
@@ -107,8 +107,15 @@ class Level {
         kind: Kind.scissorman,
       ),
 
-      // A ghost behind the east warehouses, 1.3 times the pack's size: about 1.7 metres, floating a little.
-      Enemy(collision, ghost.scene!..scale.setScalar(1.3), ghost.animations, Vector3(52, 0, -60), 0, kind: Kind.ghost),
+      // A zombie behind the east warehouses, 1.3 times the pack's size: about 1.7 metres, floating a little.
+      Enemy(
+        collision,
+        zombie.scene!..scale.setScalar(1.3),
+        zombie.animations,
+        Vector3(52, 0, -60),
+        0,
+        kind: Kind.zombie,
+      ),
     ];
 
     for (final enemy in enemies) {
@@ -147,7 +154,7 @@ class Level {
       await read('wrapper.glb'),
       await read('doll.glb'),
       await read('scissorman.glb'),
-      await read('ghost.glb'),
+      await read('zombie.glb'),
       await TextureLoader().loadAsync('assets/sky.png'),
       [for (final (name, length) in tracks) ((await rootBundle.load('assets/$name.mp3')).buffer.asUint8List(), length)],
       [for (final name in startles) (await rootBundle.load('assets/$name.mp3')).buffer.asUint8List()],
@@ -164,7 +171,10 @@ class Level {
       for (final name in [
         'player_hurt',
         'player_heartbeat',
-        for (final voice in {for (final enemy in level.enemies) ...enemy.kind.voices.values}) voice,
+        for (final recording in {
+          for (final enemy in level.enemies) ...[...enemy.kind.voices.values, ?enemy.kind.footsteps?.$1],
+        })
+          recording,
       ]) {
         sounds.voices[name] = await sounds.decode((await rootBundle.load('assets/$name.mp3')).buffer.asUint8List());
       }
@@ -195,7 +205,13 @@ class Level {
         ..setRefDistance(2)
         ..setVolume(0.9);
       enemy.holder.add(sound);
-      enemySteps.add(Steps(enemy.body, sound, sounds.walking, sounds.running, hurry: 3));
+      if (enemy.kind.footsteps case (final name, final pace)) {
+        final own = sounds.voices[name]!;
+        enemySteps.add(Steps(enemy.body, sound, own, own, hurry: 3, walkPace: pace, runPace: pace));
+      } else {
+        enemySteps.add(Steps(enemy.body, sound, sounds.walking, sounds.running, hurry: 3));
+      }
+
       if (enemy.kind.voices.isEmpty) {
         continue;
       }

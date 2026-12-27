@@ -7,7 +7,7 @@ closed in by a concrete wall behind them all, under a cloudy sky with a low sun,
 shadows, and from the first time it plays, crying and moaning far off, one track fading into the next, and now and
 again, ten seconds to two minutes apart, a distant yell, glass tapping, a metal screech or a child's laugh. Footsteps go
 with everyone who walks or runs: yours, quietly, and the creatures', from where they are. You breathe slowly, and pant
-while you run. Both gloved hands hold a big revolver out ahead, 6 rounds and 18 spare: a shot pulls the trigger, drops
+while you run. Both gloved hands hold a big revolver out ahead, 6 rounds and 30 spare: a shot pulls the trigger, drops
 the hammer, turns the cylinder, kicks the revolver up, flashes at the muzzle, and marks what it hits with a puff of
 dust. An empty revolver clicks and reloads: the cylinder swings out, the spent casings are thrown out and fall to the
 ground, where they lie a few seconds, the empty chambers wait, the left hand puts six fresh ones in one by one, and the
@@ -26,17 +26,18 @@ walks at you, faster than you walk but slower than you run, and never stops; wit
 claws at you, the claw landing as it swings through, for a fifth of your health too. A doll has its own voice too, and a
 round throws electric sparks off it rather than blood. A two-headed scissorman, on stilts with blades for hands, 2.5
 metres tall, idles on the west side. One that sees you, or hears a shot, rears up and runs at you, faster than you walk
-but slower than you run, and slashes within reach, for a fifth of your health; felled, he dies his own death. A ghost, a
-woman in white, floats behind the east warehouses, standing and drifting very slowly. One that sees you, or hears a
-shot, freezes a second, then shambles at you like a zombie, at a quarter of your walking speed, and claws within reach,
-for a fifth of your health. A felled wrapper, doll, scissorman or ghost comes back where it first stood twenty seconds
-later, once you are 30 metres from there.
+but slower than you run, and slashes within reach, for a fifth of your health; felled, he dies his own death. His stilts
+clack as he goes, and he too screams, strikes, cries out when hurt and dies aloud. A zombie, a woman in white, floats
+behind the east warehouses, standing and drifting very slowly. One that sees you, or hears a shot, freezes a second,
+then shambles at you, at a quarter of your walking speed, and claws within reach, for a fifth of your health. A felled
+wrapper, doll, scissorman or zombie comes back where it first stood twenty seconds later, once you are 30 metres from
+there.
 
 - `lib/yard.dart` lays the yard out from the pieces of the asset pack below.
 - `lib/collision.dart` keeps the yard's triangles in columns and finds where a capsule overlaps them.
 - `lib/walker.dart` is a body that walks: a capsule that runs, jumps and falls, pushed out of what it meets.
 - `lib/player.dart` is the player's body, with the camera at its eyes.
-- `lib/enemy.dart` is a wrapper, a doll, a scissorman or the ghost: what it is doing, its animations and voices, the
+- `lib/enemy.dart` is a wrapper, a doll, a scissorman or the zombie: what it is doing, its animations and voices, the
   parts of its body a round can hit, how it hunts, and how it falls.
 - `lib/steps.dart` plays a body's footsteps, walking or running, at its pace, and the player's breathing and heartbeat.
 - `lib/weapon.dart` hangs the arms and their revolver from the camera and plays its animation's two parts, a shot
@@ -44,7 +45,7 @@ later, once you are 30 metres from there.
 - `tool/revolver.py` is the Blender script that makes `assets/revolver.glb` from the arms and revolver pack.
 - `tool/doll.py` is the Blender script that makes `assets/doll.glb` from the Scary Doll pack and the zombie scratch of
   the Universal Animation Library 2, moved onto her skeleton.
-- `tool/ghost.py` is the Blender script that makes `assets/ghost.glb` from the ghost's download and three zombie
+- `tool/zombie.py` is the Blender script that makes `assets/zombie.glb` from her download and three zombie
   animations of the Universal Animation Library 2, moved onto her skeleton.
 - `tool/retarget.py` moves the Universal Animation Library 2's animations onto another skeleton, for those two scripts.
 - `lib/shots.dart` makes the shots' sounds in code and marks where they hit.
@@ -96,21 +97,21 @@ The sky, `assets/sky.png`, is `Panorama_Sky_08` of the
 [Cloudy Skyboxes Pack](https://screamingbrainstudios.itch.io/cloudy-skyboxes-pack) by Screaming Brain Studios, under
 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). The file is unchanged but for its name.
 
-The ghost, `assets/ghost.glb`, is
+The zombie, `assets/zombie.glb`, is
 [The Unvermeidlich (Ghost) [Darkness Of Eclipse]](https://sketchfab.com/3d-models/the-unvermeidlich-ghost-darkness-of-eclipse-b7ebe2b137454ca88137b636c95f689e)
 by Memorie, under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). It was
-converted from the download's FBX to glTF by `tool/ghost.py`: its colour textures hooked up and scaled down to 512 by
+converted from the download's FBX to glTF by `tool/zombie.py`: its colour textures hooked up and scaled down to 512 by
 512, its other maps left out, its four animations kept and its A-Pose left out.
 
-The ghost's zombie animations in `assets/ghost.glb`, `Zombie_Idle_Loop`, `Zombie_Walk_Fwd_Loop` and `Zombie_Scratch`,
+The zombie's library animations in `assets/zombie.glb`, `Zombie_Idle_Loop`, `Zombie_Walk_Fwd_Loop` and `Zombie_Scratch`,
 and the dolls' `Zombie_Scratch` in `assets/doll.glb`, are from
 [Universal Animation Library 2](https://quaternius.com/packs/universalanimationlibrary2.html) (Standard) by Quaternius,
 under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). `tool/retarget.py` bakes them onto the
-ghost's and the doll's skeletons, whose bones have other names and whose rest poses differ from the library's.
+zombie's and the doll's skeletons, whose bones have other names and whose rest poses differ from the library's.
 
 The sounds, every `assets/*.mp3`: the breathing, the footsteps, the crying and moaning far off, the distant yell, the
-glass tapping, the metal screech, the child's laughs, the wrappers' and the dolls' screams, strikes, cries and deaths,
-and the player's cry and heartbeat, are from
+glass tapping, the metal screech, the child's laughs, the wrappers', the dolls' and the scissorman's screams, strikes,
+cries and deaths, the scissorman's clacking steps, and the player's cry and heartbeat, are from
 [Must Have Horror Sound Effects](https://yourpalrob.itch.io/must-have-horror-sound-effects) by YourPalRob, whose terms
 allow their use in any project, without credit, and forbid reselling, redistributing or repackaging them as standalone
 files. They were converted from the pack's files to MP3. The shots' sounds are made in code.

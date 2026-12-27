@@ -33,7 +33,7 @@ void main() {
     expect(find.textContaining('W A S D'), findsNothing);
     expect(level.sounds, isNotNull, reason: 'the game plays sound');
     expect(level.ambience, isNotNull, reason: 'the ambience waits for the game to play');
-    expect(find.text('18'), findsOneWidget);
+    expect(find.text('30'), findsOneWidget);
     expect(tester.widget<Rounds>(find.byType(Rounds)).loaded, 6);
     expect(tester.widget<Rounds>(find.byType(Rounds)).capacity, 6);
 
@@ -45,7 +45,7 @@ void main() {
     }
 
     expect(tester.widget<Rounds>(find.byType(Rounds)).loaded, 5);
-    expect(find.text('18'), findsOneWidget);
+    expect(find.text('30'), findsOneWidget);
 
     final view = tester.binding.renderViews.first;
     final layer = view.debugLayer! as OffsetLayer;
