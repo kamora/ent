@@ -1,3 +1,11 @@
+## 0.1.2
+
+- Static batching, as Unity's: meshes marked `Object3D.static` that share the very same material are joined, within
+  each square of the map (`renderer.statics.cell`, 64 metres by default), into one mesh the renderer draws instead of
+  them, in the frame and the shadow pass alike. The scene graph keeps the meshes themselves. A square is joined again
+  when what it holds changes; skinned, instanced, batched, multi-material and transmissive meshes are drawn as they
+  are.
+
 ## 0.1.1
 
 - On `ent` and `ent_shaders` 0.1.1: an `InstancedMesh`'s `instanceColor` reaches the shaders with alpha (a
