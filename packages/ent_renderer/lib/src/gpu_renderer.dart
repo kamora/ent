@@ -348,7 +348,7 @@ class GpuRenderer implements EffectComposerRenderer {
 
   late final GpuGeometries _geometries = GpuGeometries(_context);
 
-  late final GpuTextures _textures = GpuTextures(_context, name);
+  late final GpuTextures _textures = GpuTextures(_context, name)..retire = _buffers.retire;
 
   late final HostBuffers _buffers = HostBuffers(_context);
 
@@ -553,6 +553,10 @@ class GpuRenderer implements EffectComposerRenderer {
   /// distance material's color, so they are drawn with the depth material here, and only tests set it.
   @visibleForTesting
   PointLight? distanceLight;
+
+  /// How many GPU textures uploads have created so far: a texture updated every frame recycles a few.
+  @visibleForTesting
+  int get texturesCreated => _textures.created;
 
   /// Shadow settings: whether lights cast shadows, their filter and when the maps are rendered.
   final ShadowMap shadowMap = ShadowMap();
@@ -830,7 +834,6 @@ class GpuRenderer implements EffectComposerRenderer {
       scene.onBeforeRender(this, scene, camera, null, null, null);
     }
 
-    statics.update(scene);
     _list
       ..transmission = _quality == Quality.high
       ..build(scene, camera, sort: sortObjects, statics: statics);
@@ -2591,7 +2594,6 @@ class GpuRenderer implements EffectComposerRenderer {
       ..floats('polygon_offset', [material.polygonOffsetFactor, material.polygonOffsetUnits]);
 
     if (variant.lightInfo.size != null) {
-      variant.lightInfo.begin();
       _lights.write(
         variant.lightInfo,
         camera,

@@ -14,6 +14,9 @@ import 'package:ent_renderer/gpu.dart' as gpu;
 class _Frame {
   final List<gpu.DeviceBuffer> blocks = [];
 
+  // What to release once the frame is finished ([HostBuffers.retire]).
+  final List<void Function()> retired = [];
+
   int flight = 0;
 
   bool ended = false;
@@ -135,6 +138,12 @@ class HostBuffers {
     return gpu.BufferView(_frame.blocks.last, offsetInBytes: offset, lengthInBytes: length);
   }
 
+  /// Runs [release] once the current frame is ended and the GPU has finished it, and so every frame before it: for
+  /// something the frames read that must not be reused sooner, such as a texture replaced by a newer upload.
+  void retire(void Function() release) {
+    _frame.retired.add(release);
+  }
+
   /// Ends the current frame: its blocks return to the pool now if nothing that reads them is in flight, else when
   /// the last such command buffer completes.
   void next() {
@@ -205,6 +214,11 @@ class HostBuffers {
     }
 
     frame.blocks.clear();
+    for (final release in frame.retired) {
+      release();
+    }
+
+    frame.retired.clear();
   }
 
   static final Stopwatch _stopwatch = Stopwatch()..start();

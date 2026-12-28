@@ -61,7 +61,8 @@ class RenderList {
 
   final Frustum _frustum = Frustum();
 
-  // The static batches of the build under way: the meshes they cover are not drawn on their own.
+  // The static batches of the build under way: they take the static meshes they join, which are not drawn on their
+  // own.
   StaticBatches? _statics;
 
   final Matrix4 _projScreen = Matrix4();
@@ -79,9 +80,10 @@ class RenderList {
     clear();
     _projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     _frustum.setFromProjectionMatrix(_projScreen, camera.coordinateSystem, camera.reversedDepth);
-    _statics = statics;
+    _statics = statics?..begin();
     _project(scene, camera, 0, sort);
     _statics = null;
+    statics?.finish();
 
     for (final batch in statics?.meshes ?? const <Mesh>[]) {
       _project(batch, camera, 0, sort);
@@ -105,6 +107,15 @@ class RenderList {
 
   void _project(Object3D object, Camera camera, int groupOrder, bool sort) {
     if (!object.visible) {
+      return;
+    }
+
+    // A static mesh the batches join is drawn as part of its joined mesh, whatever the camera's layers.
+    if (_statics?.take(object) ?? false) {
+      for (final child in object.children) {
+        _project(child, camera, groupOrder, sort);
+      }
+
       return;
     }
 
@@ -133,8 +144,6 @@ class RenderList {
             _push(object, object.geometry, material, groupOrder, null, camera);
           }
         }
-      } else if (object is Mesh && (_statics?.covers(object) ?? false)) {
-        // Drawn as part of a joined static mesh.
       } else if (object is Mesh || object is Line || object is Points) {
         if (!object.frustumCulled || object.intersectsFrustum(_frustum)) {
           final (geometry, material) = switch (object) {

@@ -164,6 +164,7 @@ class LightState {
   /// Sets up the uniforms for [lights] (the render list's, in scene order) seen by [camera], as the reference does,
   /// with the shadow maps of [shadows], `null` when shadows are not drawn.
   void setup(List<Light> lights, Camera camera, ShadowAtlas? shadows) {
+    _version++;
     ambient.fillRange(0, 3, 0);
     probe.fillRange(0, 27, 0);
     probes = 0;
@@ -333,9 +334,33 @@ class LightState {
     }
   }
 
-  /// Writes the lights into a program's LightInfo block, which [begin] has started, for a draw into a target
-  /// [height] pixels high of a geometry with or without [normals].
+  // Which setup the lights are of, and which one each block was last written with: the lights are the same for every
+  // draw after a setup, so a block written once since then only needs what changes with the draw.
+  int _version = 0;
+  final Expando<int> _written = Expando();
+
+  /// Writes the lights into a program's LightInfo block, for a draw into a target [height] pixels high of a geometry
+  /// with or without [normals]: all of them the first time the block is written after a [setup], then only what
+  /// changes from draw to draw.
   void write(UniformBlock block, Camera camera, Object3D object, {required int height, required bool normals}) {
+    if (_written[block] != _version) {
+      block.begin();
+      _all(block, camera);
+      _written[block] = _version;
+    }
+
+    block
+      ..flag('receive_shadow', object.receiveShadow)
+      ..floats('shadow_info', [
+        directionalShadows.toDouble(),
+        shadowType.toDouble(),
+        height.toDouble(),
+        normals ? 1 : 0,
+      ]);
+  }
+
+  // The lights' part of a LightInfo block, the same for every draw after a setup.
+  void _all(UniformBlock block, Camera camera) {
     block
       ..floats('view_matrix', camera.matrixWorldInverse.elements)
       ..floats('ambient_light_color', ambient)
@@ -344,7 +369,6 @@ class LightState {
         for (var j = 0; j < 9; j++) ...[probe[j * 3], probe[j * 3 + 1], probe[j * 3 + 2], 0],
       ])
       ..flag('light_probes', probes > 0)
-      ..flag('receive_shadow', object.receiveShadow)
       ..floats('light_counts', [directional.toDouble(), point.toDouble(), spot.toDouble(), hemisphere.toDouble()])
       ..floats('directional_direction', directionalDirection)
       ..floats('directional_color', directionalColor)
@@ -363,12 +387,6 @@ class LightState {
       ..floats('rect_half_height', rectHalfHeight)
       ..floats('rect_color', rectColor)
       ..floats('shadow_atlas', atlas)
-      ..floats('shadow_info', [
-        directionalShadows.toDouble(),
-        shadowType.toDouble(),
-        height.toDouble(),
-        normals ? 1 : 0,
-      ])
       ..floats('directional_shadow_matrix', shadowMatrix)
       ..floats('directional_shadow', shadow)
       ..floats('directional_shadow_size', shadowSize)

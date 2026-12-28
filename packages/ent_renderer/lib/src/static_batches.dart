@@ -29,55 +29,116 @@ class StaticBatches {
   int get joins => _joins;
 
   final Map<_Key, _Batch> _batches = {};
+
+  // What each static mesh was like when its key was last worked out.
+  final Expando<_Seen> _seen = Expando();
   final Set<Object3D> _covered = {};
   int _joins = 0;
 
   /// Whether [object] is drawn as part of a joined mesh rather than on its own.
   bool covers(Object3D object) => _covered.contains(object);
 
-  /// Finds [scene]'s static meshes (its matrices up to date) and joins the squares whose meshes changed.
+  /// Finds [scene]'s static meshes (its matrices up to date) and joins the squares whose meshes changed. Each mesh
+  /// keeps the key it was last joined under while its material, geometry, settings and place stay the same, so a
+  /// frame where nothing changed costs a walk over the scene and a few comparisons for each static mesh. A render
+  /// list that walks the scene anyway does the same with [begin], [take] for each object it meets, and [finish].
   void update(Object3D scene) {
-    final found = <_Key, List<Mesh>>{};
-    _collect(scene, found);
+    begin();
+    _walk(scene);
+    finish();
+  }
 
-    for (final key in _batches.keys.where((key) => !found.containsKey(key)).toList()) {
+  void _walk(Object3D object) {
+    if (!object.visible) {
+      return;
+    }
+
+    take(object);
+    for (final child in object.children) {
+      _walk(child);
+    }
+  }
+
+  /// Starts a frame's gathering of static meshes.
+  void begin() {
+    _found.clear();
+    _changed.clear();
+  }
+
+  /// Takes [object], met on a walk over the scene that skips what is hidden, when it is a static mesh this joins;
+  /// returns whether it did, and the walk then leaves it to the joined mesh.
+  bool take(Object3D object) {
+    if (!object.static) {
+      return false;
+    }
+
+    if (!_joinable(object)) {
+      return false;
+    }
+
+    final mesh = object as Mesh;
+    final seen = _seen[mesh];
+    if (seen != null) {
+      if (seen.matches(mesh)) {
+        _found.putIfAbsent(seen.key, () => []).add(mesh);
+        return true;
+      }
+    }
+
+    final key = _keyOf(mesh);
+    if (seen != null) {
+      _changed.add(seen.key);
+    }
+
+    _changed.add(key);
+    _seen[mesh] = _Seen(mesh, key);
+    _found.putIfAbsent(key, () => []).add(mesh);
+    return true;
+  }
+
+  /// Ends the gathering: joins the squares whose meshes changed and drops those left empty.
+  void finish() {
+    for (final key in _batches.keys.where((key) => !_found.containsKey(key)).toList()) {
       _batches.remove(key)!.mesh.geometry.dispose();
     }
 
     _covered.clear();
-    for (final MapEntry(key: key, value: members) in found.entries) {
+    for (final MapEntry(key: key, value: members) in _found.entries) {
       _covered.addAll(members);
-      final mark = _fingerprint(members);
       final batch = _batches[key];
       if (batch != null) {
-        if (batch.mark == mark) {
-          continue;
+        if (!_changed.contains(key)) {
+          if (_same(batch.members, members)) {
+            continue;
+          }
         }
 
         batch.mesh.geometry.dispose();
       }
 
-      _batches[key] = _Batch(mark, _join(key, members));
+      _batches[key] = _Batch(members, _join(key, members));
       _joins++;
     }
   }
 
-  // Gathers the static meshes under [object] that can be joined, by what they are joined with.
-  void _collect(Object3D object, Map<_Key, List<Mesh>> found) {
-    if (!object.visible) {
-      return;
+  // The static meshes gathered this frame, by what they are joined with, and the keys of those that changed since the
+  // last frame, with the keys they had before.
+  final Map<_Key, List<Mesh>> _found = {};
+  final Set<_Key> _changed = {};
+
+  // Whether [a] and [b] hold the very same meshes in the same order.
+  static bool _same(List<Mesh> a, List<Mesh> b) {
+    if (a.length != b.length) {
+      return false;
     }
 
-    if (object.static) {
-      if (_joinable(object)) {
-        final mesh = object as Mesh;
-        found.putIfAbsent(_keyOf(mesh), () => []).add(mesh);
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) {
+        return false;
       }
     }
 
-    for (final child in object.children) {
-      _collect(child, found);
-    }
+    return true;
   }
 
   bool _joinable(Object3D object) {
@@ -85,7 +146,15 @@ class StaticBatches {
       return false;
     }
 
-    if (object is InstancedMesh || object is SkinnedMesh || object is BatchedMesh) {
+    if (object is InstancedMesh) {
+      return false;
+    }
+
+    if (object is SkinnedMesh) {
+      return false;
+    }
+
+    if (object is BatchedMesh) {
       return false;
     }
 
@@ -94,8 +163,10 @@ class StaticBatches {
       return false;
     }
 
-    if (material is MeshPhysicalMaterial && material.transmission > 0) {
-      return false;
+    if (material is MeshPhysicalMaterial) {
+      if (material.transmission > 0) {
+        return false;
+      }
     }
 
     return object.geometry.morphAttributes.isEmpty;
@@ -120,11 +191,6 @@ class StaticBatches {
       attributes.join(' '),
     );
   }
-
-  // What a square's members are, where, and with which geometry: when it differs, the square is joined again.
-  int _fingerprint(List<Mesh> members) => Object.hashAll([
-    for (final mesh in members) ...[mesh.id, mesh.geometry.id, Object.hashAll(mesh.matrixWorld.elements)],
-  ]);
 
   Mesh _join(_Key key, List<Mesh> members) {
     final placed = [for (final mesh in members) mesh.geometry.clone()..applyMatrix4(mesh.matrixWorld)];
@@ -182,10 +248,66 @@ class StaticBatches {
 }
 
 class _Batch {
-  _Batch(this.mark, this.mesh);
+  _Batch(this.members, this.mesh);
 
-  final int mark;
+  final List<Mesh> members;
   final Mesh mesh;
+}
+
+// A static mesh as it was when its key was worked out: while it still is, the key stands.
+class _Seen {
+  _Seen(Mesh mesh, this.key)
+    : material = mesh.material,
+      geometry = mesh.geometry,
+      castShadow = mesh.castShadow,
+      receiveShadow = mesh.receiveShadow,
+      layers = mesh.layers.mask,
+      renderOrder = mesh.renderOrder,
+      matrix = Float64List.fromList(mesh.matrixWorld.elements.map((e) => e.toDouble()).toList());
+
+  final _Key key;
+  final Object? material;
+  final BufferGeometry geometry;
+  final bool castShadow;
+  final bool receiveShadow;
+  final int layers;
+  final int renderOrder;
+  final Float64List matrix;
+
+  bool matches(Mesh mesh) {
+    if (!identical(mesh.material, material)) {
+      return false;
+    }
+
+    if (!identical(mesh.geometry, geometry)) {
+      return false;
+    }
+
+    if (mesh.castShadow != castShadow) {
+      return false;
+    }
+
+    if (mesh.receiveShadow != receiveShadow) {
+      return false;
+    }
+
+    if (mesh.layers.mask != layers) {
+      return false;
+    }
+
+    if (mesh.renderOrder != renderOrder) {
+      return false;
+    }
+
+    final elements = mesh.matrixWorld.elements;
+    for (var i = 0; i < 16; i++) {
+      if (elements[i] != matrix[i]) {
+        return false;
+      }
+    }
+
+    return true;
+  }
 }
 
 class _Key {

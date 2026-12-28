@@ -99,6 +99,25 @@ bool topDown(Texture texture, gpu.GpuContext context) {
 class GpuTextures {
   GpuTextures(this._context, this.name);
 
+  /// Called with what to do once the frames that may still read a replaced texture are finished; without it, a
+  /// replaced texture is simply dropped. The renderer passes its host buffers' [HostBuffers.retire].
+  void Function(void Function() release)? retire;
+
+  // Textures replaced by a newer upload of the same size and format, free again once no frame reads them: a texture
+  // updated every frame, such as a skeleton's bones, is overwritten in one of them rather than created anew.
+  final Map<(int, int, gpu.PixelFormat, int), List<gpu.Texture>> _spares = {};
+
+  // The size, format and level count each texture of [_spares] was created with.
+  final Expando<(int, int, gpu.PixelFormat, int)> _shapes = Expando();
+
+  // How many spare textures of one shape are kept.
+  static const int _sparesPerShape = 8;
+
+  /// How many GPU textures uploads have created so far, render targets' aside: recycled ones are not counted again.
+  int get created => _created;
+
+  int _created = 0;
+
   final gpu.GpuContext _context;
 
   /// The renderer's name, which starts the warnings.
@@ -325,7 +344,7 @@ class GpuTextures {
     }
 
     final (given, count) = levels;
-    final uploaded = _create(given.first, _srgb(texture), count);
+    final uploaded = _recycle(cached, given.first, _srgb(texture), count);
 
     for (var i = 0; i < given.length; i++) {
       uploaded.overwrite(given[i].data, mipLevel: i);
@@ -469,19 +488,57 @@ class GpuTextures {
   }
 
   gpu.Texture _create(_Texels base, bool srgb, int levels, {bool cube = false}) {
-    return _context.createTexture(
+    final format = _format(base, srgb);
+    _created++;
+    final texture = _context.createTexture(
       gpu.StorageMode.devicePrivate,
       base.width,
       base.height,
-      format: base.floats != null
-          ? (base.half ? gpu.PixelFormat.r16g16b16a16Float : gpu.PixelFormat.r32g32b32a32Float)
-          : srgb
-          ? gpu.PixelFormat.r8g8b8a8UNormIntSRGB
-          : gpu.PixelFormat.r8g8b8a8UNormInt,
+      format: format,
       textureType: cube ? gpu.TextureType.textureCube : gpu.TextureType.texture2D,
       enableRenderTargetUsage: false,
       mipLevelCount: levels,
     );
+
+    if (!cube) {
+      _shapes[texture] = (base.width, base.height, format, levels);
+    }
+
+    return texture;
+  }
+
+  static gpu.PixelFormat _format(_Texels base, bool srgb) {
+    if (base.floats != null) {
+      return base.half ? gpu.PixelFormat.r16g16b16a16Float : gpu.PixelFormat.r32g32b32a32Float;
+    }
+
+    return srgb ? gpu.PixelFormat.r8g8b8a8UNormIntSRGB : gpu.PixelFormat.r8g8b8a8UNormInt;
+  }
+
+  // A 2D texture for a new upload of [base]: a spare of its shape when there is one, else a new one. The texture the
+  // upload replaces, [cached]'s, becomes a spare once the frames that may read it are finished.
+  gpu.Texture _recycle(_Entry? cached, _Texels base, bool srgb, int levels) {
+    final retire = this.retire;
+    final old = cached?.texture;
+    final shape = old == null ? null : _shapes[old];
+
+    if (retire != null && old != null && shape != null) {
+      retire(() {
+        final spares = _spares.putIfAbsent(shape, () => []);
+
+        if (spares.length < _sparesPerShape) {
+          spares.add(old);
+        }
+      });
+    }
+
+    final spare = _spares[(base.width, base.height, _format(base, srgb), levels)];
+
+    if (spare == null || spare.isEmpty) {
+      return _create(base, srgb, levels);
+    }
+
+    return spare.removeLast();
   }
 
   /// The levels to upload and how many the texture has, or `null` (with a warning) for an image this renderer cannot
