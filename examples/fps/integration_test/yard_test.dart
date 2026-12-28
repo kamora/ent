@@ -661,6 +661,34 @@ void main() {
     expect(zombie.mood, Mood.falling);
   });
 
+  testWidgets('a zombie stays hunched as she stands, shuffles about and screams, as low as she hunts', (tester) async {
+    final zombie = level.enemies.firstWhere((enemy) => enemy.kind == Kind.zombie);
+    final head = zombie.figure.getObjectByName('Head')!;
+    final heights = <Mood, List<double>>{};
+
+    // How high her head stands above her feet, frame by frame in each mood.
+    void measure(double seconds) {
+      for (var k = 0; k < seconds * 60; k++) {
+        step();
+        heights.putIfAbsent(zombie.mood, () => []).add(head.getWorldPosition(Vector3()).y - zombie.body.position.y);
+      }
+    }
+
+    // The middle height of a mood, past the cross-fades into it.
+    double middle(Mood mood) => (heights[mood]!..sort())[heights[mood]!.length ~/ 2];
+
+    // Far beyond her sight, she stands and shuffles about where she started.
+    level.player.place(Vector3(0, 0, 140), 0);
+    measure(12);
+    level.player.place(zombie.body.position.clone()..z += 16, 0);
+    measure(2.5);
+    expect(heights.keys, containsAll([Mood.watching, Mood.roaming, Mood.screaming, Mood.hunting]));
+    debugPrint('her head, middle heights: ${[for (final mood in heights.keys) '$mood ${middle(mood)}']}');
+    for (final mood in [Mood.watching, Mood.roaming, Mood.screaming]) {
+      expect(middle(mood), lessThan(middle(Mood.hunting) + 0.1), reason: '$mood');
+    }
+  });
+
   testWidgets('a hunting zombie comes straight at the player, without stepping side to side', (tester) async {
     final zombie = level.enemies.firstWhere((enemy) => enemy.kind == Kind.zombie);
     level.player.place(zombie.body.position.clone()..z += 12, 0);
@@ -1006,7 +1034,14 @@ void main() {
         final left = kind.health - worth;
         level.restart();
         final enemy = level.enemies.firstWhere((each) => each.kind == kind);
-        level.player.place(enemy.body.position.clone()..z += 6, 0);
+
+        // From the zombie's side: from the front her hunched head stands before her chest.
+        if (kind == Kind.zombie) {
+          level.player.place(enemy.body.position.clone()..x += 6, 0);
+        } else {
+          level.player.place(enemy.body.position.clone()..z += 6, 0);
+        }
+
         hold(0.05, []);
         aim(enemy.centre(kind.parts.firstWhere((part) => part.damage == worth)));
         expect(level.shoot(), isNotNull);

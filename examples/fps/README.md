@@ -103,8 +103,7 @@ The zombie, `assets/zombie.glb`, is
 [The Unvermeidlich (Ghost) [Darkness Of Eclipse]](https://sketchfab.com/3d-models/the-unvermeidlich-ghost-darkness-of-eclipse-b7ebe2b137454ca88137b636c95f689e)
 by Memorie, under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). It was
 converted from the download's FBX to glTF by `tool/zombie.py`: its colour textures hooked up and scaled down to 512 by
-512, its other maps left out, the two of its animations the game uses kept, Stalking 2 and Stalking 3, and the rest
-left out.
+512, its other maps left out, the one of its animations the game uses kept, Stalking 3, and the rest left out.
 
 The zombie's library animations in `assets/zombie.glb`, `Zombie_Idle_Loop`, `Zombie_Walk_Fwd_Loop` and `Zombie_Scratch`,
 and the dolls' `Zombie_Scratch` in `assets/doll.glb`, are from
