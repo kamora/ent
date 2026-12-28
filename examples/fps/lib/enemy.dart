@@ -179,14 +179,14 @@ class Kind {
   /// The zombie, a woman in white, always hunched: unseen she stands swaying as a zombie does, or shuffles about very
   /// slowly on the walk she hunts with; when she sees the player she freezes a second where she stands, screaming,
   /// then shambles at them, never fast: at a quarter of their walking speed, her walk slowed to match so her feet keep
-  /// to the ground, and claws them within reach.
+  /// to the ground, and claws them within reach. Hit, she jerks, her sway played twice as fast.
   static const zombie = Kind(
     watch: Motion('Zombie_Idle_Loop'),
     walk: Motion('Zombie_Walk_Fwd_Loop', pace: 0.9 * 0.4),
     run: Motion('Zombie_Walk_Fwd_Loop', pace: 0.9),
     scream: Motion('Zombie_Idle_Loop'),
     lunge: Motion('Zombie_Scratch', once: true),
-    slam: Motion('Stalking 3', pace: 2, once: true),
+    slam: Motion('Zombie_Idle_Loop', pace: 2, once: true),
     walking: 0.4,
     running: 1.0,
     screaming: 1.0,

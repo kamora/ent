@@ -1,11 +1,10 @@
-"""Makes assets/zombie.glb from "The Unvermeidlich Ghost: Darkness of Eclipse": its rigged figure and the one of its
-animations the game uses, Stalking 3, with three zombie animations of Quaternius's Universal Animation Library 2
-(Standard) moved onto her.
+"""Makes assets/zombie.glb from "The Unvermeidlich Ghost: Darkness of Eclipse": its rigged figure, without its own
+animations, with three zombie animations of Quaternius's Universal Animation Library 2 (Standard) moved onto her.
 
 The download's textures share their names across the three materials, so the archive is read entry by entry, in
 order: the colour pictures are its 1st (hair, 512 by 512), 4th (dress) and 7th (body), each scaled to 512 by 512. The
-materials are drawn plain, not metallic and fairly rough; the other maps are left out. The animations keep their own
-names, without the armature's; the A-Pose, Chasing, Stalking 1 and Stalking 2 are left out.
+materials are drawn plain, not metallic and fairly rough; the other maps are left out. Its own animations, which the
+game doesn't use, are left out.
 
 The library's skeleton has other bone names and stands in a T-pose where hers holds the arms down: retarget.py, beside
 this script, bakes its animations onto her. Her twist and end bones follow their parents.
@@ -81,9 +80,7 @@ for material in bpy.data.materials:
     shader.inputs['Specular IOR Level'].default_value = 0.5
 
 for action in list(bpy.data.actions):
-    action.name = action.name.split('|')[-1]
-    if action.name in ('A-Pose', 'Chasing', 'Stalking 1', 'Stalking 2'):
-        bpy.data.actions.remove(action)
+    bpy.data.actions.remove(action)
 
 retarget.bake(next(thing for thing in bpy.data.objects if thing.type == 'ARMATURE'), library, CLIPS, BONES, 'Hips')
 

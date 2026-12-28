@@ -661,7 +661,9 @@ void main() {
     expect(zombie.mood, Mood.falling);
   });
 
-  testWidgets('a zombie stays hunched as she stands, shuffles about and screams, as low as she hunts', (tester) async {
+  testWidgets('a zombie stays hunched as she stands, shuffles about, screams and flinches, as low as she hunts', (
+    tester,
+  ) async {
     final zombie = level.enemies.firstWhere((enemy) => enemy.kind == Kind.zombie);
     final head = zombie.figure.getObjectByName('Head')!;
     final heights = <Mood, List<double>>{};
@@ -682,9 +684,15 @@ void main() {
     measure(12);
     level.player.place(zombie.body.position.clone()..z += 16, 0);
     measure(2.5);
-    expect(heights.keys, containsAll([Mood.watching, Mood.roaming, Mood.screaming, Mood.hunting]));
+
+    // A round in a lower leg, which nothing stands before, makes her flinch.
+    aim(zombie.centre(Kind.zombie.parts.last));
+    expect(level.shoot(), isNotNull);
+    expect(zombie.mood, Mood.flinching);
+    measure(0.4);
+    expect(heights.keys, containsAll([Mood.watching, Mood.roaming, Mood.screaming, Mood.hunting, Mood.flinching]));
     debugPrint('her head, middle heights: ${[for (final mood in heights.keys) '$mood ${middle(mood)}']}');
-    for (final mood in [Mood.watching, Mood.roaming, Mood.screaming]) {
+    for (final mood in [Mood.watching, Mood.roaming, Mood.screaming, Mood.flinching]) {
       expect(middle(mood), lessThan(middle(Mood.hunting) + 0.1), reason: '$mood');
     }
   });
