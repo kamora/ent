@@ -23,4 +23,5 @@ export 'src/programs.dart';
 export 'src/quality.dart';
 export 'src/render_list.dart';
 export 'src/shadows.dart';
+export 'src/static_batches.dart';
 export 'src/textures.dart';

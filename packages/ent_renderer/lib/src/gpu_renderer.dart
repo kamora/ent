@@ -28,6 +28,7 @@ import 'programs.dart';
 import 'quality.dart';
 import 'render_list.dart';
 import 'shadows.dart';
+import 'static_batches.dart';
 import 'textures.dart';
 
 /// Draw statistics of the last frame, named as the reference's `renderer.info.render`.
@@ -338,6 +339,10 @@ class GpuRenderer implements EffectComposerRenderer {
   late final GpuEnvironments _environments;
 
   final RenderList _list = RenderList();
+
+  /// The static meshes joined into a few meshes and drawn as them, as Unity's static batching does: marked
+  /// [Object3D.static], those that share a material are joined in each square of the map ([StaticBatches.cell]).
+  final StaticBatches statics = StaticBatches();
 
   late final LightState _lights = LightState(name);
 
@@ -825,9 +830,10 @@ class GpuRenderer implements EffectComposerRenderer {
       scene.onBeforeRender(this, scene, camera, null, null, null);
     }
 
+    statics.update(scene);
     _list
       ..transmission = _quality == Quality.high
-      ..build(scene, camera, sort: sortObjects);
+      ..build(scene, camera, sort: sortObjects, statics: statics);
 
     // Each render writes into a host buffer of its own, recycled once its command buffers have completed.
     _buffers.next();
@@ -1744,6 +1750,7 @@ class GpuRenderer implements EffectComposerRenderer {
     }
 
     if (object is Mesh &&
+        !statics.covers(object) &&
         object.layers.test(layers) &&
         (object.castShadow || (object.receiveShadow && shadowMap.type == VSMShadowMap)) &&
         (!object.frustumCulled || object.intersectsFrustum(frustum))) {
@@ -1752,6 +1759,19 @@ class GpuRenderer implements EffectComposerRenderer {
 
     for (final child in object.children) {
       _castShadows(pass, child, scene, camera, shadowCamera, layers, frustum);
+    }
+
+    // The joined static meshes stand for those the walk skipped: they are cast once, after the whole scene.
+    if (!identical(object, scene)) {
+      return;
+    }
+
+    for (final batch in statics.meshes) {
+      if (batch.layers.test(layers) &&
+          (batch.castShadow || (batch.receiveShadow && shadowMap.type == VSMShadowMap)) &&
+          batch.intersectsFrustum(frustum)) {
+        _castMesh(pass, batch, scene, camera, shadowCamera);
+      }
     }
   }
 

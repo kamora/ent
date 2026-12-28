@@ -229,9 +229,12 @@ class Object3D extends EventDispatcher {
   Object? customDistanceMaterial;
 
   /// Whether the 3D object is supposed to be static or not. If set to `true`, it means the 3D object is not
-  /// going to be changed after the first render. This includes geometry and material settings. A static 3D
-  /// object can be processed by the renderer slightly faster since certain state checks can be bypassed.
-  /// Only relevant in context of `WebGPURenderer`.
+  /// going to be changed after the first render. This includes geometry and material settings.
+  ///
+  /// Ent extension, as Unity's static batching: a renderer joins static meshes that share the very same material,
+  /// within each square of the map, into one mesh it draws instead of them, so many still pieces cost a few draws.
+  /// Changing a static mesh after that (moving, hiding or removing it, or giving it another material or geometry)
+  /// makes the renderer join its square again, which costs far more than a draw.
   bool static = false;
 
   /// An object that can be used to store custom data about the 3D object. It should not hold references to

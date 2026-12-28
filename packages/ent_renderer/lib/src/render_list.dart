@@ -4,6 +4,8 @@
 
 import 'package:ent/ent.dart';
 
+import 'static_batches.dart';
+
 /// One draw: an object's geometry range rendered with one material, the reference's render item.
 class RenderItem {
   RenderItem(this.object, this.geometry, this.material, this.groupOrder, this.z, this.group)
@@ -59,6 +61,9 @@ class RenderList {
 
   final Frustum _frustum = Frustum();
 
+  // The static batches of the build under way: the meshes they cover are not drawn on their own.
+  StaticBatches? _statics;
+
   final Matrix4 _projScreen = Matrix4();
 
   // Kept across objects and frames like the reference's module-level `_vector4`: without sorting it is not updated.
@@ -68,12 +73,19 @@ class RenderList {
   bool transmission = true;
 
   /// Collects what [scene] shows to [camera] (matrices must be up to date) and, when [sort] is set (the
-  /// renderer's `sortObjects`), sorts it.
-  void build(Object3D scene, Camera camera, {bool sort = true}) {
+  /// renderer's `sortObjects`), sorts it. With [statics], the static meshes it joined are drawn instead of those it
+  /// covers.
+  void build(Object3D scene, Camera camera, {bool sort = true, StaticBatches? statics}) {
     clear();
     _projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     _frustum.setFromProjectionMatrix(_projScreen, camera.coordinateSystem, camera.reversedDepth);
+    _statics = statics;
     _project(scene, camera, 0, sort);
+    _statics = null;
+
+    for (final batch in statics?.meshes ?? const <Mesh>[]) {
+      _project(batch, camera, 0, sort);
+    }
 
     if (sort) {
       _stableSort(opaque, _painterSort);
@@ -121,6 +133,8 @@ class RenderList {
             _push(object, object.geometry, material, groupOrder, null, camera);
           }
         }
+      } else if (object is Mesh && (_statics?.covers(object) ?? false)) {
+        // Drawn as part of a joined static mesh.
       } else if (object is Mesh || object is Line || object is Points) {
         if (!object.frustumCulled || object.intersectsFrustum(_frustum)) {
           final (geometry, material) = switch (object) {
