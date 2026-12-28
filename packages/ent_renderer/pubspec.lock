@@ -45,10 +45,10 @@ packages:
     dependency: "direct main"
     description:
       name: ent
-      sha256: "883eac0a278d081cddfffc665b32bb8eee45c72896499a1c2fbb482102cfc5dc"
+      sha256: "7e2a59d7972e4dfa4c74d2427323d6c5f735039165ed5582b5158ea40e8df3f9"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.1"
+    version: "0.1.2"
   ent_shaders:
     dependency: "direct main"
     description:

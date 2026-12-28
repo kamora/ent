@@ -1,0 +1,111 @@
+// A texture updated every frame, as a skeleton's bones are, rendered offscreen by Impeller under `flutter test
+// --enable-impeller --enable-flutter-gpu`: each frame shows the texture's latest contents, also with frames still in
+// flight, and the GPU textures its uploads replace are recycled rather than created anew each frame.
+//
+// The renderer gives a replaced texture back for reuse only once the frames that may read it are finished. Here that
+// wait is not what keeps the frames in flight right: Impeller queues an upload behind the frames submitted before
+// it, so the test passes without the wait too. The wait is for backends that might not.
+@Timeout(Duration(minutes: 2))
+library;
+
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:ent_flutter/ent_flutter.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+// The colour at the middle of the frame [renderer] has drawn, once the GPU has finished it.
+Future<List<int>> middle(FlutterGpuRenderer renderer) async {
+  final image = renderer.texture!.asImage();
+  await renderer.idle();
+  final rgba = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+  final i = (image.height ~/ 2 * image.width + image.width ~/ 2) * 4;
+  return [rgba.getUint8(i), rgba.getUint8(i + 1), rgba.getUint8(i + 2)];
+}
+
+void main() {
+  late FlutterGpuRenderer renderer;
+
+  setUp(() async {
+    renderer = await FlutterGpuRenderer.create()
+      ..setSize(32, 32);
+  });
+
+  tearDown(() => renderer.dispose());
+
+  // A plane filling the view, showing [texture] unlit.
+  (Scene, Camera) view(Texture texture) {
+    final scene = Scene()..add(Mesh(PlaneGeometry(2, 2), MeshBasicMaterial({'map': texture})));
+    return (scene, OrthographicCamera(-1, 1, 1, -1, 0.1, 10)..position.z = 1);
+  }
+
+  // The colours the texture takes, frame after frame.
+  const colours = [
+    [255, 0, 0],
+    [0, 255, 0],
+    [0, 0, 255],
+    [255, 255, 0],
+  ];
+
+  test(
+    'a texture updated every frame shows its latest contents each frame, and its GPU textures are recycled',
+    () async {
+      final data = Uint8List(4 * 4 * 4);
+      final texture = DataTexture(data, 4, 4);
+      final (scene, camera) = view(texture);
+      final before = renderer.texturesCreated;
+
+      for (var frame = 0; frame < 24; frame++) {
+        final [r, g, b] = colours[frame % colours.length];
+        for (var i = 0; i < data.length; i += 4) {
+          data
+            ..[i] = r
+            ..[i + 1] = g
+            ..[i + 2] = b
+            ..[i + 3] = 255;
+        }
+
+        texture.needsUpdate = true;
+        renderer.render(scene, camera);
+        expect(await middle(renderer), [r, g, b], reason: 'frame $frame');
+      }
+
+      // Each upload replaces the texture before it, which is free again once its frame is finished: a few at most
+      // (4 when written, with the renderer's own), where creating a texture for each upload makes 24 and more.
+      expect(renderer.texturesCreated - before, lessThanOrEqualTo(8));
+    },
+  );
+
+  test('with frames still in flight, each frame shows the contents it was drawn with', () async {
+    final data = Uint8List(4 * 4 * 4);
+    final texture = DataTexture(data, 4, 4);
+    final (scene, camera) = view(texture);
+
+    // Four frames drawn without waiting, each into a target of its own with its own colour, read only after all four.
+    final targets = <RenderTarget>[];
+    for (var frame = 0; frame < colours.length; frame++) {
+      final [r, g, b] = colours[frame];
+      for (var i = 0; i < data.length; i += 4) {
+        data
+          ..[i] = r
+          ..[i + 1] = g
+          ..[i + 2] = b
+          ..[i + 3] = 255;
+      }
+
+      texture.needsUpdate = true;
+      final target = RenderTarget(32, 32);
+      renderer
+        ..setRenderTarget(target)
+        ..render(scene, camera)
+        ..setRenderTarget(null);
+      targets.add(target);
+    }
+
+    final pixel = Uint8List(4);
+    for (final (frame, target) in targets.indexed) {
+      await renderer.readRenderTargetPixels(target, 16, 16, 1, 1, pixel);
+      expect(pixel.sublist(0, 3), colours[frame], reason: 'frame $frame');
+    }
+  });
+}
