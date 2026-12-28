@@ -1,0 +1,334 @@
+{
+	"asset": {
+		"version": "2.0",
+		"generator": "gltf_files.mjs"
+	},
+	"extensionsUsed": [
+		"EXT_mesh_gpu_instancing",
+		"KHR_mesh_quantization"
+	],
+	"scene": 0,
+	"scenes": [
+		{
+			"nodes": [
+				0,
+				1,
+				2,
+				3,
+				4
+			]
+		}
+	],
+	"nodes": [
+		{
+			"name": "Crowd",
+			"mesh": 0,
+			"extensions": {
+				"EXT_mesh_gpu_instancing": {
+					"attributes": {
+						"TRANSLATION": 4,
+						"ROTATION": 5,
+						"SCALE": 6,
+						"_COLOR_0": 7,
+						"_ID": 8
+					}
+				}
+			}
+		},
+		{
+			"name": "Pair",
+			"mesh": 1,
+			"translation": [
+				1,
+				0,
+				0
+			],
+			"extensions": {
+				"EXT_mesh_gpu_instancing": {
+					"attributes": {
+						"TRANSLATION": 9
+					}
+				}
+			}
+		},
+		{
+			"name": "Lines",
+			"mesh": 2,
+			"extensions": {
+				"EXT_mesh_gpu_instancing": {
+					"attributes": {
+						"TRANSLATION": 9
+					}
+				}
+			}
+		},
+		{
+			"name": "Turned",
+			"mesh": 0,
+			"scale": [
+				2,
+				2,
+				2
+			],
+			"extensions": {
+				"EXT_mesh_gpu_instancing": {
+					"attributes": {
+						"ROTATION": 10,
+						"_COLOR_0": 11
+					}
+				}
+			}
+		},
+		{
+			"name": "Plain",
+			"mesh": 0,
+			"translation": [
+				0,
+				-3,
+				0
+			]
+		}
+	],
+	"meshes": [
+		{
+			"name": "Quad",
+			"primitives": [
+				{
+					"attributes": {
+						"POSITION": 0
+					},
+					"indices": 1,
+					"material": 0
+				}
+			]
+		},
+		{
+			"name": "Two",
+			"primitives": [
+				{
+					"attributes": {
+						"POSITION": 0
+					},
+					"indices": 1,
+					"material": 0
+				},
+				{
+					"attributes": {
+						"POSITION": 2
+					},
+					"indices": 1,
+					"material": 1
+				}
+			]
+		},
+		{
+			"name": "Line",
+			"primitives": [
+				{
+					"attributes": {
+						"POSITION": 3
+					},
+					"mode": 3
+				}
+			]
+		}
+	],
+	"materials": [
+		{
+			"name": "Red",
+			"pbrMetallicRoughness": {
+				"baseColorFactor": [
+					1,
+					0,
+					0,
+					1
+				]
+			}
+		},
+		{
+			"name": "Blue",
+			"pbrMetallicRoughness": {
+				"baseColorFactor": [
+					0,
+					0,
+					1,
+					1
+				]
+			}
+		}
+	],
+	"accessors": [
+		{
+			"bufferView": 0,
+			"componentType": 5126,
+			"count": 4,
+			"type": "VEC3",
+			"min": [
+				-0.5,
+				-0.5,
+				0
+			],
+			"max": [
+				0.5,
+				0.5,
+				0
+			]
+		},
+		{
+			"bufferView": 1,
+			"componentType": 5123,
+			"count": 6,
+			"type": "SCALAR"
+		},
+		{
+			"bufferView": 2,
+			"componentType": 5126,
+			"count": 4,
+			"type": "VEC3",
+			"min": [
+				0.6000000238418579,
+				-0.5,
+				0
+			],
+			"max": [
+				1.2000000476837158,
+				0.5,
+				0
+			]
+		},
+		{
+			"bufferView": 3,
+			"componentType": 5126,
+			"count": 3,
+			"type": "VEC3",
+			"min": [
+				0,
+				0,
+				0
+			],
+			"max": [
+				1,
+				1,
+				0
+			]
+		},
+		{
+			"bufferView": 4,
+			"componentType": 5126,
+			"count": 3,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 5,
+			"componentType": 5126,
+			"count": 3,
+			"type": "VEC4"
+		},
+		{
+			"bufferView": 6,
+			"componentType": 5126,
+			"count": 3,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 7,
+			"componentType": 5126,
+			"count": 3,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 8,
+			"componentType": 5126,
+			"count": 3,
+			"type": "SCALAR"
+		},
+		{
+			"bufferView": 9,
+			"componentType": 5126,
+			"count": 2,
+			"type": "VEC3"
+		},
+		{
+			"bufferView": 10,
+			"componentType": 5122,
+			"count": 2,
+			"type": "VEC4",
+			"normalized": true
+		},
+		{
+			"bufferView": 11,
+			"componentType": 5121,
+			"count": 2,
+			"type": "VEC4",
+			"normalized": true
+		}
+	],
+	"bufferViews": [
+		{
+			"buffer": 0,
+			"byteOffset": 0,
+			"byteLength": 48
+		},
+		{
+			"buffer": 0,
+			"byteOffset": 48,
+			"byteLength": 12
+		},
+		{
+			"buffer": 0,
+			"byteOffset": 60,
+			"byteLength": 48
+		},
+		{
+			"buffer": 0,
+			"byteOffset": 108,
+			"byteLength": 36
+		},
+		{
+			"buffer": 0,
+			"byteOffset": 144,
+			"byteLength": 36
+		},
+		{
+			"buffer": 0,
+			"byteOffset": 180,
+			"byteLength": 48
+		},
+		{
+			"buffer": 0,
+			"byteOffset": 228,
+			"byteLength": 36
+		},
+		{
+			"buffer": 0,
+			"byteOffset": 264,
+			"byteLength": 36
+		},
+		{
+			"buffer": 0,
+			"byteOffset": 300,
+			"byteLength": 12
+		},
+		{
+			"buffer": 0,
+			"byteOffset": 312,
+			"byteLength": 24
+		},
+		{
+			"buffer": 0,
+			"byteOffset": 336,
+			"byteLength": 16
+		},
+		{
+			"buffer": 0,
+			"byteOffset": 352,
+			"byteLength": 8
+		}
+	],
+	"buffers": [
+		{
+			"byteLength": 360,
+			"uri": "data:application/octet-stream;base64,AAAAvwAAAL8AAAAAAAAAPwAAAL8AAAAAAAAAPwAAAD8AAAAAAAAAvwAAAD8AAAAAAAABAAIAAAACAAMAmpkZPwAAAL8AAAAAmpmZPwAAAL8AAAAAmpmZPwAAAD8AAAAAmpkZPwAAAD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAACAQAAAgD8AAIC/AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAd1d9PqUKeD8AAAAAAAAAAER39b5AqWA/AACAPwAAgD8AAIA/AAAAQAAAAEAAAABAAACAPwAAAD8AAIA/AACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAzcxMPs3MzD4AAIA/AADgQAAAAEEAABBBAAAAAAAAAEAAAAAAAAAAAAAAAMAAAAAAAAAAAPUP/34AAAAAP1enXf+AAP8KFB4o"
+		}
+	]
+}

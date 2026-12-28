@@ -173,6 +173,11 @@ FrustumArray
 FullScreenQuad
 GLCoordinateSystem
 GLTF
+GLTFExporter
+GLTFExporterPlugin
+GLTFExporterPluginCallback
+GLTFExporterTextureUtils
+GLTFExporterUtils
 GLTFLoader
 GLTFLoaderPlugin
 GLTFMaterialType
@@ -181,6 +186,7 @@ GLTFParserOptions
 GLTFPluginCallback
 GLTFRefCache
 GLTFRegistry
+GLTFWriter
 GPUCoordinateSystem
 GainNode
 Game
@@ -205,6 +211,7 @@ HttpError
 IESSpotLight
 IcosahedronGeometry
 ImageBitmapLoader
+ImageCanvas
 ImageLoader
 ImagePlatform
 ImageSize

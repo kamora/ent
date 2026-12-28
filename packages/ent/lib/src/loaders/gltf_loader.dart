@@ -4,8 +4,8 @@ part of '../../ent.dart';
 // primitives (triangles, strips, fans, lines, line strips and loops, points), materials (metallic-roughness,
 // KHR_materials_unlit, the PBR extension plugins), textures, images and samplers (KHR_texture_transform,
 // EXT_texture_webp, EXT_texture_avif), nodes, cameras, KHR_lights_punctual, scenes, skins, morph targets and animations
-// (with the CUBICSPLINE interpolants). Not ported, each marked where it plugs in: Draco, meshopt, KTX2
-// (KHR_texture_basisu) and EXT_mesh_gpu_instancing. Promises are futures (exception E-GLTF).
+// (with the CUBICSPLINE interpolants), EXT_mesh_gpu_instancing. Not ported, each marked where it plugs in: Draco,
+// meshopt and KTX2 (KHR_texture_basisu). Promises are futures (exception E-GLTF).
 
 /// The result of [GLTFLoader.parse].
 class GLTF {
@@ -106,7 +106,7 @@ typedef GLTFPluginCallback = GLTFLoaderPlugin Function(GLTFParser parser);
 /// and/or cameras.
 ///
 /// In this port: meshes, lines and points, materials with textures, nodes, cameras, punctual lights, scenes,
-/// skins, morph targets and animations; not Draco, meshopt, KTX2 or GPU instancing.
+/// skins, morph targets, animations and GPU instancing; not Draco, meshopt or KTX2.
 class GLTFLoader extends Loader<GLTF> {
   /// Constructs a new glTF loader.
   GLTFLoader([super.manager]) {
@@ -128,7 +128,8 @@ class GLTFLoader extends Loader<GLTF> {
 
     register(_GLTFLightsExtension.new);
 
-    // Meshopt (EXT_ and KHR_meshopt_compression) and GPU instancing come here in the reference: not ported.
+    // Meshopt (EXT_ and KHR_meshopt_compression) comes here in the reference: not ported.
+    register(_GLTFMeshGpuInstancing.new);
   }
 
   /// The Draco loader (not ported: `KHR_draco_mesh_compression` is an exception).
@@ -436,6 +437,7 @@ abstract final class _GLTFExtensions {
   static const EXT_MATERIALS_BUMP = 'EXT_materials_bump';
   static const EXT_TEXTURE_WEBP = 'EXT_texture_webp';
   static const EXT_TEXTURE_AVIF = 'EXT_texture_avif';
+  static const EXT_MESH_GPU_INSTANCING = 'EXT_mesh_gpu_instancing';
 }
 
 /// The instance cache of objects that nodes share: references and uses per index.
@@ -1164,6 +1166,182 @@ class _GLTFTextureAVIFExtension extends GLTFLoaderPlugin {
 
   @override
   Future<Texture?>? loadTexture(int textureIndex) => _gltfLoadExtensionTexture(parser, textureIndex, name);
+}
+
+/// GPU Instancing Extension
+///
+/// Specification: https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Vendor/EXT_mesh_gpu_instancing
+///
+/// A node with the extension becomes an [InstancedMesh] per primitive, its instances placed by `TRANSLATION`,
+/// `ROTATION` and `SCALE`, coloured by `_COLOR_0`; any other attribute is set per instance on a shallow copy of the
+/// geometry. Lines and points are left as they are.
+class _GLTFMeshGpuInstancing extends GLTFLoaderPlugin {
+  _GLTFMeshGpuInstancing(this.parser);
+
+  final GLTFParser parser;
+
+  @override
+  final String name = _GLTFExtensions.EXT_MESH_GPU_INSTANCING;
+
+  @override
+  Future<Object3D>? createNodeMesh(int nodeIndex) {
+    final json = parser.json;
+    final nodeDef = _gltfMap(_gltfList(json['nodes'])[nodeIndex]);
+
+    if (nodeDef['extensions'] == null) {
+      return null;
+    }
+
+    if (_gltfMap(nodeDef['extensions'])[name] == null) {
+      return null;
+    }
+
+    if (nodeDef['mesh'] == null) {
+      return null;
+    }
+
+    final meshDef = _gltfMap(_gltfList(json['meshes'])[nodeDef['mesh']! as int]);
+
+    // No Points or Lines + Instancing support yet
+    for (final primitive in _gltfList(meshDef['primitives'])) {
+      final mode = _gltfMap(primitive)['mode'];
+
+      if (mode != _GLTFModes.TRIANGLES && mode != _GLTFModes.TRIANGLE_STRIP && mode != _GLTFModes.TRIANGLE_FAN) {
+        if (mode != null) {
+          return null;
+        }
+      }
+    }
+
+    final attributesDef = _gltfMap(_gltfMap(_gltfMap(nodeDef['extensions'])[name])['attributes']);
+
+    // @TODO: Can we support InstancedMesh + SkinnedMesh?
+
+    final pending = <Future<Object?>>[];
+    final attributes = <String, BufferAttributeLike>{};
+
+    for (final MapEntry(:key, :value) in attributesDef.entries) {
+      pending.add(
+        parser.getDependency('accessor', value! as int).then((accessor) {
+          return attributes[key] = accessor! as BufferAttributeLike;
+        }),
+      );
+    }
+
+    if (pending.isEmpty) {
+      return null;
+    }
+
+    pending.add(parser.createNodeMesh(nodeIndex)!);
+
+    return Future.wait(pending).then((results) {
+      final nodeObject = results.removeLast()! as Object3D;
+      final meshes = nodeObject is Group ? nodeObject.children.toList() : [nodeObject];
+      final count = (results[0]! as BufferAttributeLike).count; // All attribute counts should be same
+      final instancedMeshes = <InstancedMesh>[];
+
+      for (final each in meshes) {
+        final mesh = each as Mesh;
+
+        // Temporal variables
+        final m = Matrix4();
+        final p = Vector3();
+        final q = Quaternion();
+        final s = Vector3(1, 1, 1);
+
+        final instancedMesh = InstancedMesh(mesh.geometry, mesh.material, count);
+
+        for (var i = 0; i < count; i++) {
+          if (attributes['TRANSLATION'] case final translation?) {
+            p.fromBufferAttribute(translation, i);
+          }
+
+          if (attributes['ROTATION'] case final rotation?) {
+            q.fromBufferAttribute(rotation, i);
+          }
+
+          if (attributes['SCALE'] case final scale?) {
+            s.fromBufferAttribute(scale, i);
+          }
+
+          instancedMesh.setMatrixAt(i, m.compose(p, q, s));
+        }
+
+        // Add instance attributes to the geometry, excluding TRS.
+        BufferGeometry? instanceGeometry;
+
+        for (final MapEntry(key: attributeName, value: attr) in attributes.entries) {
+          if (attributeName == '_COLOR_0') {
+            instancedMesh.instanceColor = InstancedBufferAttribute(attr.array, attr.itemSize, attr.normalized);
+          } else if (attributeName != 'TRANSLATION' && attributeName != 'ROTATION' && attributeName != 'SCALE') {
+            if (instanceGeometry == null) {
+              // do a shallow clone of the goemetry so per-instance data are not shared
+              final source = instancedMesh.geometry;
+              final geometry = instanceGeometry = BufferGeometry();
+              geometry.name = source.name;
+
+              for (final MapEntry(:key, :value) in source.attributes.entries) {
+                geometry.setAttribute(key, value);
+              }
+
+              for (final MapEntry(:key, :value) in source.morphAttributes.entries) {
+                geometry.morphAttributes[key] = value;
+              }
+
+              if (source.index != null) {
+                geometry.setIndex(source.index);
+              }
+
+              geometry.morphTargetsRelative = source.morphTargetsRelative;
+
+              for (final group in source.groups) {
+                geometry.addGroup(group.start, group.count, group.materialIndex);
+              }
+
+              if (source.boundingBox != null) {
+                geometry.boundingBox = source.boundingBox!.clone();
+              }
+
+              if (source.boundingSphere != null) {
+                geometry.boundingSphere = source.boundingSphere!.clone();
+              }
+
+              geometry.drawRange.start = source.drawRange.start;
+              geometry.drawRange.count = source.drawRange.count;
+
+              geometry.userData = {...source.userData};
+
+              instancedMesh.geometry = geometry;
+            }
+
+            instanceGeometry.setAttribute(
+              attributeName,
+              InstancedBufferAttribute(attr.array, attr.itemSize, attr.normalized),
+            );
+          }
+        }
+
+        // Just in case: the values every 3D object has, as `Object3D.copy` and not the instanced mesh's own copy.
+        _object3dCopy(instancedMesh, mesh, true);
+
+        parser.assignFinalMaterial(instancedMesh);
+
+        instancedMeshes.add(instancedMesh);
+      }
+
+      if (nodeObject is Group) {
+        nodeObject.clear();
+
+        for (final instancedMesh in instancedMeshes) {
+          nodeObject.add(instancedMesh);
+        }
+
+        return nodeObject;
+      }
+
+      return instancedMeshes[0];
+    });
+  }
 }
 
 /// The `loadTexture` of the WebP and AVIF plugins, which the reference repeats in both.
@@ -3498,9 +3676,10 @@ class GLTFParser extends GLTFLoaderPlugin {
     // representing inTangent, splineVertex, and outTangent. As a result, track.getValueSize()
     // must be divided by three to get the interpolant's sampleSize argument.
     //
-    // The reference also marks the factory with isInterpolantFactoryMethodGLTFCubicSpline; here
-    // track.getInterpolation() returns null for it, as the reference's returns undefined.
-    track.interpolantFactory = (t, result) {
+    // The reference also marks the factory with isInterpolantFactoryMethodGLTFCubicSpline; here the mark is
+    // [_gltfCubicSplineFactories], and track.getInterpolation() returns null for it, as the reference's returns
+    // undefined.
+    final factory = track.interpolantFactory = (t, result) {
       final size = t.getValueSize() ~/ 3;
       final values = t.values as List<double>;
 
@@ -3510,8 +3689,14 @@ class GLTFParser extends GLTFLoaderPlugin {
 
       return _GLTFCubicSplineInterpolant(t.times, values, size, result as List<double>?);
     };
+
+    _gltfCubicSplineFactories[factory] = true;
   }
 }
+
+/// The interpolant factories of glTF cubic-spline tracks: the reference's `isInterpolantFactoryMethodGLTFCubicSpline`
+/// mark, which the exporter reads. A track's clone keeps its factory, and with it the mark.
+final _gltfCubicSplineFactories = Expando<bool>('glTF cubic spline');
 
 /// Bounds of the geometry from the accessor's min/max.
 void _gltfComputeBounds(BufferGeometry geometry, Map<String, Object?> primitiveDef, GLTFParser parser) {

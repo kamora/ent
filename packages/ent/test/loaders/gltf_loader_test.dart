@@ -168,6 +168,7 @@ Map<String, Object?>? _attribute(BufferAttributeLike? a) {
   }
 
   return {
+    if (a is InstancedBufferAttribute) 'instanced': a.meshPerAttribute,
     'itemSize': a.itemSize,
     'count': a.count,
     'normalized': a.normalized,
@@ -259,6 +260,10 @@ Map<String, Object?> _dump(GLTF gltf) {
         ],
         'boneInverses': [for (final m in o.skeleton!.boneInverses) m.toArray()],
       };
+    }
+
+    if (o is InstancedMesh) {
+      d['instances'] = {'count': o.count, 'matrix': _attribute(o.instanceMatrix), 'color': _attribute(o.instanceColor)};
     }
 
     if (o case PerspectiveCamera(:final fov, :final aspect, :final near, :final far)) {

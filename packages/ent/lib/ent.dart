@@ -196,6 +196,7 @@ part 'src/helpers/point_light_helper.dart';
 part 'src/helpers/polar_grid_helper.dart';
 part 'src/helpers/skeleton_helper.dart';
 part 'src/helpers/spot_light_helper.dart';
+part 'src/exporters/gltf_exporter.dart';
 part 'src/loaders/animation_loader.dart';
 part 'src/loaders/audio_loader.dart';
 part 'src/loaders/buffer_geometry_loader.dart';

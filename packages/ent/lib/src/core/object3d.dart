@@ -1175,46 +1175,7 @@ class Object3D extends EventDispatcher {
   /// Copies the values of the given 3D object to this instance; `recursive` (default `true`) also copies
   /// the descendants, as clones.
   Object3D copy(covariant Object3D source, [bool recursive = true]) {
-    name = source.name;
-
-    up.copy(source.up);
-
-    position.copy(source.position);
-    rotation.order = source.rotation.order;
-    quaternion.copy(source.quaternion);
-    scale.copy(source.scale);
-
-    pivot = source.pivot?.clone();
-
-    matrix.copy(source.matrix);
-    matrixWorld.copy(source.matrixWorld);
-
-    matrixAutoUpdate = source.matrixAutoUpdate;
-
-    matrixWorldAutoUpdate = source.matrixWorldAutoUpdate;
-    matrixWorldNeedsUpdate = source.matrixWorldNeedsUpdate;
-
-    layers.mask = source.layers.mask;
-    visible = source.visible;
-
-    castShadow = source.castShadow;
-    receiveShadow = source.receiveShadow;
-
-    frustumCulled = source.frustumCulled;
-    renderOrder = source.renderOrder;
-
-    static = source.static;
-
-    animations = source.animations.toList();
-
-    userData = _object3dJsonCopy(source.userData) as Map<String, Object?>;
-
-    if (recursive == true) {
-      for (var i = 0; i < source.children.length; i++) {
-        final child = source.children[i];
-        add(child.clone());
-      }
-    }
+    _object3dCopy(this, source, recursive);
 
     return this;
   }
@@ -1243,4 +1204,49 @@ List<Object?> _object3dExtractFromCache(Object? cache) {
   }
 
   return values;
+}
+
+/// The body of [Object3D.copy]: copies the values of [source] that every 3D object has to [target], and with
+/// [recursive] clones of its descendants. Code that must copy only these values onto a subclass calls it directly,
+/// as the reference calls `Object3D.prototype.copy` on one.
+void _object3dCopy(Object3D target, Object3D source, bool recursive) {
+  target.name = source.name;
+
+  target.up.copy(source.up);
+
+  target.position.copy(source.position);
+  target.rotation.order = source.rotation.order;
+  target.quaternion.copy(source.quaternion);
+  target.scale.copy(source.scale);
+
+  target.pivot = source.pivot?.clone();
+
+  target.matrix.copy(source.matrix);
+  target.matrixWorld.copy(source.matrixWorld);
+
+  target.matrixAutoUpdate = source.matrixAutoUpdate;
+
+  target.matrixWorldAutoUpdate = source.matrixWorldAutoUpdate;
+  target.matrixWorldNeedsUpdate = source.matrixWorldNeedsUpdate;
+
+  target.layers.mask = source.layers.mask;
+  target.visible = source.visible;
+
+  target.castShadow = source.castShadow;
+  target.receiveShadow = source.receiveShadow;
+
+  target.frustumCulled = source.frustumCulled;
+  target.renderOrder = source.renderOrder;
+
+  target.static = source.static;
+
+  target.animations = source.animations.toList();
+
+  target.userData = _object3dJsonCopy(source.userData) as Map<String, Object?>;
+
+  if (recursive == true) {
+    for (var i = 0; i < source.children.length; i++) {
+      target.add(source.children[i].clone());
+    }
+  }
 }

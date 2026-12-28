@@ -53,10 +53,29 @@ abstract class ImagePlatform {
   ImageSize? getSize(Object image);
 }
 
+/// The reference's 2D canvas, as exporters use it to read and write images: drawing an image into pixels, making an
+/// image of pixels, and encoding pixels into an image file. A platform package supplies it in [ImageUtils.canvas].
+abstract interface class ImageCanvas {
+  /// [image], a platform image, drawn into a [width] × [height] canvas (scaled when its size differs): straight RGBA
+  /// bytes, top row first. The reference's `drawImage` followed by `getImageData`.
+  Uint8List getImageData(Object image, int width, int height);
+
+  /// A platform image of [width] × [height] straight RGBA [pixels], top row first: a canvas the reference has drawn
+  /// into.
+  Object createImage(int width, int height, Uint8List pixels);
+
+  /// [pixels] of [width] × [height] encoded as an image file of MIME [type] (`'image/png'` by default): the reference's
+  /// `canvas.toBlob( callback, type )`. A type the platform cannot write is written as PNG, as a browser does.
+  Future<Uint8List> toBlob(int width, int height, Uint8List pixels, [String type = 'image/png']);
+}
+
 /// A class containing utility functions for images.
 abstract final class ImageUtils {
   /// The platform operations; `null` until a platform package installs them.
   static ImagePlatform? platform;
+
+  /// The canvas operations exporters use; `null` until a platform package installs them.
+  static ImageCanvas? canvas;
 
   /// Returns a data URI containing a representation of the given image (`type` defaults to
   /// `'image/png'`).

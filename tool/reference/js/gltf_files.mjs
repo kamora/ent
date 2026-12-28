@@ -18,6 +18,9 @@
 // - skinned.gltf: a two-joint skin with inverse bind matrices, morph targets with names and default weights,
 //   node weights, and two animations over translation, rotation, scale and weights with LINEAR, STEP and
 //   CUBICSPLINE samplers, one with normalized int16 output (also the gltf_skinned_anim parity scene).
+// - instanced.gltf: EXT_mesh_gpu_instancing: a quad drawn three times (translation, rotation, scale, a colour and a
+//   custom per-instance value), a two-primitive mesh drawn twice (translation only), a line mesh the extension
+//   leaves as it is, normalized int16 rotations with normalized uint8 colours, and a plain node sharing the quad.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
@@ -809,6 +812,65 @@ function skinnedAsset() {
 
 }
 
+// A quaternion turning by `a` about z, as normalized int16.
+const turnZ16 = ( a ) => turnZ( a ).map( ( v ) => Math.round( v * 32767 ) );
+
+function instancedAsset() {
+
+	const b = new Builder();
+
+	const quadPos = b.add( quad( - 0.5, - 0.5, 0.5, 0.5 ), FLOAT, 'VEC3', { bounds: true } );
+	const quadIdx = b.add( new Uint16Array( [ 0, 1, 2, 0, 2, 3 ] ), USHORT, 'SCALAR' );
+	const sidePos = b.add( quad( 0.6, - 0.5, 1.2, 0.5 ), FLOAT, 'VEC3', { bounds: true } );
+	const linePos = b.add( new Float32Array( [ 0, 0, 0, 1, 0, 0, 1, 1, 0 ] ), FLOAT, 'VEC3', { bounds: true } );
+
+	// Node 0's three instances: TRS, a float RGB colour and a custom `_ID`.
+	const crowdT = b.add( new Float32Array( [ 0, 0, 0, 2, 0, 0, 4, 1, - 1 ] ), FLOAT, 'VEC3' );
+	const crowdR = b.add( new Float32Array( [ ...turnZ( 0 ), ...turnZ( 0.5 ), ...turnZ( - 1 ) ] ), FLOAT, 'VEC4' );
+	const crowdS = b.add( new Float32Array( [ 1, 1, 1, 2, 2, 2, 1, 0.5, 1 ] ), FLOAT, 'VEC3' );
+	const crowdC = b.add( new Float32Array( [ 1, 0, 0, 0, 1, 0, 0.2, 0.4, 1 ] ), FLOAT, 'VEC3' );
+	const crowdId = b.add( new Float32Array( [ 7, 8, 9 ] ), FLOAT, 'SCALAR' );
+
+	// Node 1's two instances: translation only.
+	const pairT = b.add( new Float32Array( [ 0, 2, 0, 0, - 2, 0 ] ), FLOAT, 'VEC3' );
+
+	// Node 3's two instances: normalized int16 rotations and normalized uint8 RGBA colours (KHR_mesh_quantization).
+	const turnedR = b.add( new Int16Array( [ ...turnZ16( 0.25 ), ...turnZ16( 1.5 ) ] ), SHORT, 'VEC4', { normalized: true } );
+	const turnedC = b.add( new Uint8Array( [ 255, 128, 0, 255, 10, 20, 30, 40 ] ), UBYTE, 'VEC4', { normalized: true } );
+
+	return {
+		json: {
+			asset: { version: '2.0', generator: 'gltf_files.mjs' },
+			extensionsUsed: [ 'EXT_mesh_gpu_instancing', 'KHR_mesh_quantization' ],
+			scene: 0,
+			scenes: [ { nodes: [ 0, 1, 2, 3, 4 ] } ],
+			nodes: [
+				{ name: 'Crowd', mesh: 0, extensions: { EXT_mesh_gpu_instancing: { attributes: { TRANSLATION: crowdT, ROTATION: crowdR, SCALE: crowdS, _COLOR_0: crowdC, _ID: crowdId } } } },
+				{ name: 'Pair', mesh: 1, translation: [ 1, 0, 0 ], extensions: { EXT_mesh_gpu_instancing: { attributes: { TRANSLATION: pairT } } } },
+				{ name: 'Lines', mesh: 2, extensions: { EXT_mesh_gpu_instancing: { attributes: { TRANSLATION: pairT } } } },
+				{ name: 'Turned', mesh: 0, scale: [ 2, 2, 2 ], extensions: { EXT_mesh_gpu_instancing: { attributes: { ROTATION: turnedR, _COLOR_0: turnedC } } } },
+				{ name: 'Plain', mesh: 0, translation: [ 0, - 3, 0 ] },
+			],
+			meshes: [
+				{ name: 'Quad', primitives: [ { attributes: { POSITION: quadPos }, indices: quadIdx, material: 0 } ] },
+				{ name: 'Two', primitives: [
+					{ attributes: { POSITION: quadPos }, indices: quadIdx, material: 0 },
+					{ attributes: { POSITION: sidePos }, indices: quadIdx, material: 1 },
+				] },
+				{ name: 'Line', primitives: [ { attributes: { POSITION: linePos }, mode: 3 } ] },
+			],
+			materials: [
+				{ name: 'Red', pbrMetallicRoughness: { baseColorFactor: [ 1, 0, 0, 1 ] } },
+				{ name: 'Blue', pbrMetallicRoughness: { baseColorFactor: [ 0, 0, 1, 1 ] } },
+			],
+			accessors: b.accessors,
+			bufferViews: b.views,
+		},
+		bin: b.buffer(),
+	};
+
+}
+
 // JSON with tabs (canon 004); the buffer is a data URI or an external file.
 function gltf( json, bin, uri ) {
 
@@ -868,4 +930,7 @@ writeFileSync( new URL( 'render_textured.gltf', out ), gltf( renderTextured.json
 const skinned = skinnedAsset();
 writeFileSync( new URL( 'skinned.gltf', out ), gltf( skinned.json, skinned.bin ) );
 
-console.log( 'wrote', [ 'scene.gltf', 'scene.glb', 'external.gltf', 'external.bin', 'render.gltf', 'textured.gltf', 'textured.glb', 'checker.png', 'render_textured.gltf', 'skinned.gltf' ].map( ( f ) => 'fixtures/gltf/' + f ).join( ', ' ) );
+const instanced = instancedAsset();
+writeFileSync( new URL( 'instanced.gltf', out ), gltf( instanced.json, instanced.bin ) );
+
+console.log( 'wrote', [ 'scene.gltf', 'scene.glb', 'external.gltf', 'external.bin', 'render.gltf', 'textured.gltf', 'textured.glb', 'checker.png', 'render_textured.gltf', 'skinned.gltf', 'instanced.gltf' ].map( ( f ) => 'fixtures/gltf/' + f ).join( ', ' ) );

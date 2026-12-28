@@ -23,7 +23,8 @@ and commit.
 - `lib/codec.mjs`: the JSON encoding.
 - `fixtures/specs/<Name>.json`: output, prettified with tabs.
 - `gltf_files.mjs`: writes the hand-built glTF test assets in `fixtures/gltf/` (`scene.gltf`, the same asset
-  as `scene.glb`, `external.gltf` with `external.bin`, `render.gltf`); deterministic, no downloads.
+  as `scene.glb`, `external.gltf` with `external.bin`, `render.gltf`, the textured, skinned and instanced assets);
+  deterministic, no downloads.
   `gltf_loader.mjs` loads them with r187's `GLTFLoader` in Node and writes `fixtures/values/gltf_loader.json`, which
   `packages/ent/test/loaders/gltf_loader_test.dart` compares with the Dart port.
 - `effect_composer.mjs`: runs r187's `EffectComposer`, `RenderPass`, `ShaderPass`, `OutputPass`, `FXAAPass` and
@@ -41,6 +42,20 @@ and commit.
   three.js. `vox_loader.mjs` parses them with r187's `VOXLoader` in Node and writes `fixtures/values/vox_loader.json`
   (chunks, scene graph, the mesh and the 3D texture of each chunk), which
   `packages/ent/test/loaders/vox_loader_test.dart` compares exactly.
+- `gltf_exporter.mjs`: builds test scenes (a hierarchy with cameras, every material kind the exporter maps,
+  material groups, lines and points, attribute types, lights and a pivot, textured materials, animation clips with
+  morph-target tracks, a skinned mesh, instanced meshes and custom extensions in user data), writes each with
+  `toJSON`, reads it back with `ObjectLoader` and exports it with r187's `GLTFExporter` in Node, with several option
+  sets (`trs`, `onlyVisible`, `binary`, `animations`, `includeCustomExtensions`, objects without a scene) and once
+  with a plugin of its own, which the Dart test writes the same way. One case exports `fixtures/gltf/skinned.gltf` as
+  `GLTFLoader` loads it, for its cubic-spline tracks. Warnings are kept as a console prints them (`%s` filled in). `fixtures/values/gltf_exporter.json` keeps each scene's JSON
+  and each case's output (glTF JSON, or a GLB's header, JSON chunk and base64 binary chunk) and warnings;
+  `packages/ent/test/exporters/gltf_exporter_test.dart` reads the same scenes with the Dart `ObjectLoader`, exports
+  them and compares. Node has no `FileReader` (a stand-in reads Blobs) and `Math.random` is seeded, so the file is
+  the same on every run. Textures, whose images ObjectLoader cannot read here, are attached after loading from the
+  case's `after` description, and Node has no canvas: images are drawn on a stand-in that scales by the nearest pixel
+  and "encodes" an image as its size and raw RGBA bytes, the same stand-in the Dart test installs as
+  `ImageUtils.canvas`, so the comparison covers what the exporter does with pixels rather than a PNG encoder.
 - `worm_glb.mjs`: writes `examples/worm/assets/worm.glb`, the example viewer's model (a textured tube skinned
   to 5 bones with a looping `wiggle` clip); deterministic, no downloads, no three.js.
 

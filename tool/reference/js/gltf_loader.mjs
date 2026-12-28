@@ -3,7 +3,8 @@
 // (names, types, local matrices, user data, cameras, lights), geometries (attributes with their typed arrays,
 // interleaving, index, groups, bounds) and materials (type and the properties glTF sets), shared ones numbered
 // by first appearance, plus the root's asset, user data, cameras and the parser's associations; morph attributes
-// and influences, skins (bind matrices, bones, inverses) and animation clips (tracks with their typed arrays,
+// and influences, skins (bind matrices, bones, inverses), instanced meshes (count, matrices, colours; instanced
+// attributes are marked with their meshPerAttribute) and animation clips (tracks with their typed arrays,
 // interpolation and values sampled through each track's interpolant).
 // packages/ent/test/loaders/gltf_loader_test.dart loads the same files with the Dart port and compares.
 //
@@ -129,7 +130,7 @@ class Image extends EventTarget {
 globalThis.document = { createElementNS: () => new Image() };
 
 const dir = new URL( '../../../fixtures/gltf/', here );
-const files = [ 'scene.gltf', 'scene.glb', 'external.gltf', 'render.gltf', 'textured.gltf', 'textured.glb', 'skinned.gltf' ];
+const files = [ 'scene.gltf', 'scene.glb', 'external.gltf', 'render.gltf', 'textured.gltf', 'textured.glb', 'skinned.gltf', 'instanced.gltf' ];
 
 // The times at which each animation track's interpolant is sampled, in order through one interpolant.
 const samples = [ 0, 0.1, 0.25, 0.5, 0.7, 0.95, 1, 1.3 ];
@@ -156,8 +157,10 @@ function attribute( a ) {
 	}
 
 	const data = a.isInterleavedBufferAttribute ? a.data : a;
+	const instanced = a.isInstancedBufferAttribute ? { instanced: a.meshPerAttribute } : {};
 
 	return {
+		...instanced,
 		itemSize: a.itemSize,
 		count: a.count,
 		normalized: a.normalized,
@@ -319,6 +322,12 @@ function dump( gltf ) {
 				bones: o.skeleton.bones.map( ( b ) => [ b.name, b.type, gltf.scenes.some( ( s ) => s.getObjectById( b.id ) === b ) ] ),
 				boneInverses: o.skeleton.boneInverses.map( ( m ) => m.toArray() ),
 			};
+
+		}
+
+		if ( o.isInstancedMesh ) {
+
+			d.instances = { count: o.count, matrix: attribute( o.instanceMatrix ), color: attribute( o.instanceColor ) };
 
 		}
 
