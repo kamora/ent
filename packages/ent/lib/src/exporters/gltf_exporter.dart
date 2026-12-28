@@ -367,7 +367,7 @@ ImageCanvas _gltfExporterCanvas() {
   final canvas = ImageUtils.canvas;
 
   if (canvas == null) {
-    throw StateError('ENT.GLTFExporter: exporting textures needs a ImageCanvas (ImageUtils.canvas).');
+    throw StateError('ENT.GLTFExporter: exporting textures needs an ImageCanvas (ImageUtils.canvas).');
   }
 
   return canvas;

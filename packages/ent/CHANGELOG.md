@@ -1,3 +1,13 @@
+## 0.1.2
+
+- `GLTFExporter` writes a scene, objects or animation clips as glTF (JSON) or GLB: nodes, meshes and their groups,
+  materials with every extension the loader reads, textures with their samplers and transforms, cameras, punctual
+  lights, animations (morph-target tracks merged), skins, morph targets, GPU instancing, and custom extensions from
+  `userData` and `GLTFExporterPlugin`s. Images go through `ImageUtils.canvas`, an `ImageCanvas` a platform package
+  supplies; without one, a scene with textures can't be exported.
+- `GLTFLoader` reads `EXT_mesh_gpu_instancing`: a node becomes an `InstancedMesh` for each primitive, with its
+  instances' colours and other attributes; lines and points stay as they are.
+
 ## 0.1.1
 
 - Two Ent extensions to `InstancedMesh`, for particles: an `instanceColor` of item size 4 gives each instance an alpha

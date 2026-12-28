@@ -1,3 +1,13 @@
+## 0.1.3
+
+- On `ent` 0.1.2: `FlutterImageCanvas`, the canvas `GLTFExporter` draws and encodes textures on, installed by
+  `FlutterPlatform.install()` into `ImageUtils.canvas`. Images are scaled bilinearly and written as PNG; a JPEG or WebP
+  is written as PNG too, as a browser does for a type it can't write.
+- A frame costs about a sixth less CPU: a static mesh keeps its batch key until it changes, and static meshes are
+  gathered on the render list's own walk of the scene; textures replaced while drawing (a skinned mesh's bone
+  texture, for one) are reused once their frame is done instead of made anew; lights are written once a frame for
+  each shader, and only the shadow fields for each draw.
+
 ## 0.1.2
 
 - Static batching, as Unity's: meshes marked `Object3D.static` that share the very same material are joined, within

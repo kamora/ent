@@ -1,6 +1,7 @@
 // The browser services the loaders and image utilities use, for Flutter (exception E-PLATFORM): images are decoded into
 // straight RGBA bytes the renderer uploads (PNGs in Dart, others with dart:ui), requests are served from data URLs,
-// http(s) and the app's asset bundle. FlutterPlatform.install() puts them in ImageUtils.platform and Loader.platform.
+// http(s) and the app's asset bundle, and exporters draw and encode images on FlutterImageCanvas.
+// FlutterPlatform.install() puts them in ImageUtils.platform, ImageUtils.canvas and Loader.platform.
 
 import 'dart:async';
 import 'dart:convert';
@@ -227,6 +228,87 @@ class FlutterImagePlatform implements ImagePlatform {
   }
 }
 
+/// The 2D canvas exporters use, for Flutter: images are [FlutterImage]s, scaled as a browser's canvas smooths them
+/// (bilinear, on premultiplied colours), and encoded as PNG. Flutter writes no other format, so a JPEG or WebP is
+/// written as PNG, as a browser does for a type it lacks.
+class FlutterImageCanvas implements ImageCanvas {
+  @override
+  Uint8List getImageData(Object image, int width, int height) {
+    if (image is! FlutterImage) {
+      throw ArgumentError('ENT.FlutterImageCanvas: getImageData() draws FlutterImages, not ${image.runtimeType}.');
+    }
+
+    final source = image.pixels;
+
+    if (source == null) {
+      throw StateError('ENT.FlutterImageCanvas: getImageData() needs a loaded image.');
+    }
+
+    if (image.width == width && image.height == height) {
+      return Uint8List.fromList(source);
+    }
+
+    return _scale(source, image.width, image.height, width, height);
+  }
+
+  @override
+  Object createImage(int width, int height, Uint8List pixels) => FlutterImage.fromPixels(width, height, pixels);
+
+  @override
+  Future<Uint8List> toBlob(int width, int height, Uint8List pixels, [String type = 'image/png']) async {
+    return FlutterImagePlatform._png(width, height, pixels);
+  }
+
+  // Samples the source at each target pixel's centre, mixing the four nearest pixels (edges clamped) with their colours
+  // premultiplied by alpha, so a transparent pixel's colour doesn't bleed into its neighbours.
+  static Uint8List _scale(Uint8List source, int sw, int sh, int width, int height) {
+    final out = Uint8List(width * height * 4);
+    final sum = Float64List(4);
+
+    for (var y = 0; y < height; y++) {
+      final fy = ((y + 0.5) * sh / height - 0.5).clamp(0.0, sh - 1.0);
+      final y0 = fy.floor();
+      final y1 = (y0 + 1).clamp(0, sh - 1);
+      final ty = fy - y0;
+
+      for (var x = 0; x < width; x++) {
+        final fx = ((x + 0.5) * sw / width - 0.5).clamp(0.0, sw - 1.0);
+        final x0 = fx.floor();
+        final x1 = (x0 + 1).clamp(0, sw - 1);
+        final tx = fx - x0;
+        sum.fillRange(0, 4, 0);
+
+        for (final (px, py, w) in [
+          (x0, y0, (1 - tx) * (1 - ty)),
+          (x1, y0, tx * (1 - ty)),
+          (x0, y1, (1 - tx) * ty),
+          (x1, y1, tx * ty),
+        ]) {
+          final k = (py * sw + px) * 4;
+          final a = source[k + 3] * w;
+          sum[0] += source[k] * a;
+          sum[1] += source[k + 1] * a;
+          sum[2] += source[k + 2] * a;
+          sum[3] += a;
+        }
+
+        final o = (y * width + x) * 4;
+        out[o + 3] = sum[3].round().clamp(0, 255);
+
+        if (sum[3] == 0) {
+          continue;
+        }
+
+        for (var c = 0; c < 3; c++) {
+          out[o + c] = (sum[c] / sum[3]).round().clamp(0, 255);
+        }
+      }
+    }
+
+    return out;
+  }
+}
+
 /// The loader services for Flutter: `fetch` of data URLs, http(s) URLs (dart:io) and anything else as a key
 /// of the app's asset bundle; images are [FlutterImage]s, also from [createImageBitmap].
 class FlutterLoaderPlatform extends LoaderPlatform {
@@ -269,11 +351,15 @@ class FlutterLoaderPlatform extends LoaderPlatform {
 
 /// Installs the Flutter adapters for ent's platform services.
 abstract final class FlutterPlatform {
-  /// Sets [ImageUtils.platform] and [Loader.platform] unless something is already installed (pass
-  /// [replace] to overwrite).
+  /// Sets [ImageUtils.platform], [ImageUtils.canvas] and [Loader.platform] unless something is already installed
+  /// (pass [replace] to overwrite).
   static void install({bool replace = false}) {
     if (replace || ImageUtils.platform == null) {
       ImageUtils.platform = FlutterImagePlatform();
+    }
+
+    if (replace || ImageUtils.canvas == null) {
+      ImageUtils.canvas = FlutterImageCanvas();
     }
 
     if (replace || Loader.platform == null) {
