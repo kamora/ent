@@ -228,14 +228,60 @@ class Object3D extends EventDispatcher {
   /// Same as [customDepthMaterial], but used with `PointLight`. Only relevant in context of the reference renderer.
   Object? customDistanceMaterial;
 
-  /// Whether the 3D object is supposed to be static or not. If set to `true`, it means the 3D object is not
-  /// going to be changed after the first render. This includes geometry and material settings.
+  /// Whether this 3D object and everything under it, its static branch, stay as they are (Ent extension).
   ///
-  /// Ent extension, as Unity's static batching: a renderer joins static meshes that share the very same material,
-  /// within each square of the map, into one mesh it draws instead of them, so many still pieces cost a few draws.
-  /// Changing a static mesh after that (moving, hiding or removing it, or giving it another material or geometry)
-  /// makes the renderer join its square again, which costs far more than a draw.
-  bool static = false;
+  /// The world matrices of a static branch are computed at its first render, and again only after [refresh]: each
+  /// frame's [updateMatrixWorld] skips the whole branch, so many still objects cost nothing to keep. Any change in a
+  /// static branch (moving, turning, scaling or hiding an object, adding or removing one, giving a mesh another
+  /// material or geometry) must be followed by [refresh]; until then it may or may not show. Debug builds warn about a
+  /// change left without it.
+  ///
+  /// Nothing in a static branch moves by itself: animation tracks and the game's move, turn, face and scale tweens
+  /// that target it are not applied, with a warning. As Unity's static batching, a renderer also joins the static
+  /// meshes that share the very same material, within each square of the map, into one mesh it draws instead of them,
+  /// so many still pieces cost a few draws; [refresh] makes it join their square again, which costs far more than a
+  /// draw.
+  bool get static => _static;
+
+  set static(bool value) {
+    _static = value;
+    refresh();
+  }
+
+  bool _static = false;
+
+  // Whether this object's static branch waits for its next walk: set by [refresh], and from the start.
+  bool _stale = true;
+
+  // Debug builds: what each object of a static branch was at its last walk, to warn about a change left without
+  // [refresh].
+  (bool, int, List<double>)? _snapshot;
+
+  /// Applies the changes made in this object's static branch ([static]): the next [updateMatrixWorld] walks the
+  /// branch again, and a renderer joins its static meshes again. Harmless outside a static branch.
+  void refresh() {
+    for (Object3D? object = this; object != null; object = object.parent) {
+      object._stale = true;
+      object._refreshes++;
+    }
+  }
+
+  /// How many times [refresh] was called on this object or below it: a renderer that keeps what it made of a static
+  /// branch makes it again when its top's count changes.
+  int get refreshes => _refreshes;
+
+  int _refreshes = 0;
+
+  // Whether this object is in a static branch: it or one of its ancestors is [static].
+  bool get _frozen {
+    for (Object3D? object = this; object != null; object = object.parent) {
+      if (object._static) {
+        return true;
+      }
+    }
+
+    return false;
+  }
 
   /// An object that can be used to store custom data about the 3D object. It should not hold references to
   /// functions as these will not be cloned.
@@ -797,6 +843,30 @@ class Object3D extends EventDispatcher {
   /// more control over the update matrix process. `force` updates the world matrix even when
   /// [matrixWorldNeedsUpdate] is `false`.
   void updateMatrixWorld([bool? force]) {
+    if (_static) {
+      if (!_stale) {
+        assert(_unchanged());
+        return;
+      }
+
+      // The whole branch is walked again: its static objects too, each its own branch.
+      _stale = false;
+      for (final child in children) {
+        child.traverse((object) => object._stale = true);
+      }
+
+      force = true;
+    }
+
+    _walk(force);
+
+    if (_static) {
+      assert(_record());
+    }
+  }
+
+  // [updateMatrixWorld] past the static branch check.
+  void _walk(bool? force) {
     if (matrixAutoUpdate) {
       updateMatrix();
     }
@@ -868,6 +938,47 @@ class Object3D extends EventDispatcher {
         child.updateWorldMatrix(false, true, force);
       }
     }
+  }
+
+  // Debug builds: records what each object of this static branch is now. Always true, for an assert.
+  bool _record() {
+    traverse((object) => object._snapshot = (object.visible, object.children.length, object._local()));
+    return true;
+  }
+
+  // Debug builds: warns, once per object, about a change in this static branch left without [refresh]. Always true,
+  // for an assert.
+  bool _unchanged() {
+    traverse((object) {
+      final snapshot = object._snapshot;
+
+      if (snapshot == null) {
+        return;
+      }
+
+      final (visible, count, local) = snapshot;
+      final now = object._local();
+      var same = visible == object.visible && count == object.children.length;
+
+      for (var i = 0; i < 16; i++) {
+        same = same && local[i] == now[i];
+      }
+
+      if (!same) {
+        warnOnce('Object3D: "${object.name}" (${object.runtimeType}) changed in a static branch without refresh().');
+      }
+    });
+
+    return true;
+  }
+
+  // The local matrix this object's position, rotation and scale give now, or its matrix when it does not update it.
+  List<double> _local() {
+    if (!matrixAutoUpdate) {
+      return [...matrix.elements];
+    }
+
+    return [...Matrix4().compose(position, quaternion, scale).elements];
   }
 
   /// Serializes the 3D object into JSON.
@@ -1238,7 +1349,7 @@ void _object3dCopy(Object3D target, Object3D source, bool recursive) {
   target.frustumCulled = source.frustumCulled;
   target.renderOrder = source.renderOrder;
 
-  target.static = source.static;
+  target._static = source._static;
 
   target.animations = source.animations.toList();
 

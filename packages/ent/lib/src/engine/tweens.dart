@@ -156,6 +156,15 @@ extension Tweens on Game {
     void Function() start,
     void Function(double t) apply,
   ) {
+    final target = key?.$1;
+
+    if (target is Object3D) {
+      if (target._frozen) {
+        warnOnce('Tweens: "${target.name}" is in a static branch; its ${key!.$2} tween is not applied.');
+        return Task._(owner, null, null, null, (_) {}).._end(false);
+      }
+    }
+
     var elapsed = 0.0;
     var started = false;
     late final Task task;

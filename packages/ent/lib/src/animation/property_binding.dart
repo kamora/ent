@@ -737,6 +737,13 @@ class PropertyBinding implements PropertyBindingLike {
       return;
     }
 
+    if (targetObject is Object3D) {
+      if (targetObject._frozen) {
+        warnOnce('PropertyBinding: "${targetObject.name}" is in a static branch; the track $path is not applied.');
+        return;
+      }
+    }
+
     if (objectName != null) {
       var objectIndex = parsedPath['objectIndex'];
 

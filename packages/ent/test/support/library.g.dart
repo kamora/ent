@@ -1981,6 +1981,7 @@ final Map<String, Map<String, Function Function(Object)>> methods = {
   'MultiDrawRenderItem': {},
   'NumberKeyframeTrack': {'clone': (o) => (o as NumberKeyframeTrack).clone},
   'Object3D': {
+    'refresh': (o) => (o as Object3D).refresh,
     'applyMatrix4': (o) => (o as Object3D).applyMatrix4,
     'applyQuaternion': (o) => (o as Object3D).applyQuaternion,
     'setRotationFromAxisAngle': (o) => (o as Object3D).setRotationFromAxisAngle,
