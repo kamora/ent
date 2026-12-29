@@ -12,6 +12,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:ent/ent.dart';
+import 'package:image/image.dart' as img;
 
 import 'png.dart';
 
@@ -229,8 +230,9 @@ class FlutterImagePlatform implements ImagePlatform {
 }
 
 /// The 2D canvas exporters use, for Flutter: images are [FlutterImage]s, scaled as a browser's canvas smooths them
-/// (bilinear, on premultiplied colours), and encoded as PNG. Flutter writes no other format, so a JPEG or WebP is
-/// written as PNG, as a browser does for a type it lacks.
+/// (bilinear, on premultiplied colours), and encoded as PNG, JPEG or WebP. Like a browser's canvas without a quality
+/// argument, JPEGs are written at quality 92, over black (JPEG has no alpha), and WebPs lossy at quality 80; any other
+/// type is written as PNG, as a browser does for a type it lacks.
 class FlutterImageCanvas implements ImageCanvas {
   @override
   Uint8List getImageData(Object image, int width, int height) {
@@ -255,8 +257,27 @@ class FlutterImageCanvas implements ImageCanvas {
   Object createImage(int width, int height, Uint8List pixels) => FlutterImage.fromPixels(width, height, pixels);
 
   @override
-  Future<Uint8List> toBlob(int width, int height, Uint8List pixels, [String type = 'image/png']) async {
-    return FlutterImagePlatform._png(width, height, pixels);
+  Future<Uint8List> toBlob(int width, int height, Uint8List pixels, [String type = 'image/png']) {
+    switch (type) {
+      case 'image/jpeg':
+        return Isolate.run(
+          () => img.encodeJpg(_image(width, height, pixels)..backgroundColor = img.ColorRgb8(0, 0, 0), quality: 92),
+        );
+      case 'image/webp':
+        return Isolate.run(() => img.encodeWebP(_image(width, height, pixels), lossless: false, quality: 80));
+    }
+
+    return Future.value(FlutterImagePlatform._png(width, height, pixels));
+  }
+
+  static img.Image _image(int width, int height, Uint8List pixels) {
+    return img.Image.fromBytes(
+      width: width,
+      height: height,
+      bytes: pixels.buffer,
+      bytesOffset: pixels.offsetInBytes,
+      numChannels: 4,
+    );
   }
 
   // Samples the source at each target pixel's centre, mixing the four nearest pixels (edges clamped) with their colours

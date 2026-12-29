@@ -1,3 +1,10 @@
+## 0.1.4
+
+- `FlutterImageCanvas` writes real JPEG and WebP, through the `image` package (a new dependency), as a browser's
+  canvas does without a quality argument: a JPEG at quality 92, over black since JPEG has no alpha, and a lossy WebP
+  at quality 80 that keeps alpha. A texture `GLTFExporter` is asked to save as JPEG or WebP is no longer PNG bytes
+  under that label. Any other type is still written as PNG.
+
 ## 0.1.3
 
 - On `ent` 0.1.2: `FlutterImageCanvas`, the canvas `GLTFExporter` draws and encodes textures on, installed by

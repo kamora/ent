@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:ent/ent.dart';
@@ -106,14 +108,72 @@ void main() {
     ]);
   });
 
-  test('a JPEG or WebP is written as PNG, as a browser does for a type it lacks', () async {
-    final canvas = FlutterImageCanvas();
+  // A smooth, opaque 16 × 16 gradient: lossy formats keep it within a few levels.
+  final gradient = Uint8List.fromList([
+    for (var y = 0; y < 16; y++)
+      for (var x = 0; x < 16; x++) ...[x * 16, y * 16, 128, 255],
+  ]);
 
-    for (final type in ['image/jpeg', 'image/webp']) {
-      final bytes = await canvas.toBlob(4, 2, _pixels, type);
-      expect(isPng(bytes), isTrue, reason: type);
-      expect(decodePng(bytes)!.pixels, _pixels, reason: type);
+  // Decodes [bytes] with Flutter's own decoder and returns the largest channel difference from [expected].
+  Future<int> worst(WidgetTester tester, Uint8List bytes, Uint8List expected) async {
+    final image = (await tester.runAsync(() => FlutterImage.decode(bytes)))!;
+    expect((image.width, image.height), (16, 16));
+    var worst = 0;
+
+    for (var k = 0; k < expected.length; k++) {
+      worst = max(worst, (image.pixels![k] - expected[k]).abs());
     }
+
+    return worst;
+  }
+
+  testWidgets('a JPEG is a real JPEG, at quality 92 and over black', (tester) async {
+    final canvas = FlutterImageCanvas();
+    final jpeg = (await tester.runAsync(() => canvas.toBlob(16, 16, gradient, 'image/jpeg')))!;
+    expect(jpeg.sublist(0, 3), [0xff, 0xd8, 0xff]);
+    expect(await worst(tester, jpeg, gradient), lessThanOrEqualTo(6));
+
+    // Half-transparent white over black is mid grey, opaque.
+    final white = Uint8List.fromList([
+      for (var i = 0; i < 256; i++) ...[255, 255, 255, 128],
+    ]);
+    final grey = Uint8List.fromList([
+      for (var i = 0; i < 256; i++) ...[128, 128, 128, 255],
+    ]);
+    final flat = (await tester.runAsync(() => canvas.toBlob(16, 16, white, 'image/jpeg')))!;
+    expect(await worst(tester, flat, grey), lessThanOrEqualTo(2));
+  });
+
+  testWidgets('a WebP is a real lossy WebP, at quality 80, alpha kept', (tester) async {
+    final canvas = FlutterImageCanvas();
+    final webp = (await tester.runAsync(() => canvas.toBlob(16, 16, gradient, 'image/webp')))!;
+    expect(ascii.decode(webp.sublist(0, 4)), 'RIFF');
+    expect(ascii.decode(webp.sublist(8, 16)), 'WEBPVP8 ');
+
+    // Chrome's own WebP of this gradient at quality 0.8 is off by 16 at worst too (chroma is kept at half size).
+    expect(await worst(tester, webp, gradient), lessThanOrEqualTo(16));
+
+    final clear = Uint8List.fromList([
+      for (var i = 0; i < 256; i++) ...[200, 100, 50, 128],
+    ]);
+    final translucent = (await tester.runAsync(() => canvas.toBlob(16, 16, clear, 'image/webp')))!;
+    expect(await worst(tester, translucent, clear), lessThanOrEqualTo(3));
+  });
+
+  test('any other type is written as PNG, as a browser does for a type it lacks', () async {
+    final bytes = await FlutterImageCanvas().toBlob(4, 2, _pixels, 'image/bmp');
+    expect(isPng(bytes), isTrue);
+    expect(decodePng(bytes)!.pixels, _pixels);
+  });
+
+  testWidgets('a texture asking for JPEG is exported as one and loads back', (tester) async {
+    final texture = Texture(FlutterImage.fromPixels(16, 16, gradient))
+      ..flipY = false
+      ..userData['mimeType'] = 'image/jpeg';
+    final gltf = (await tester.runAsync(() => _export(texture)))!;
+    final uri = ((gltf['images']! as List).single as Map)['uri']! as String;
+    expect(uri, startsWith('data:image/jpeg;base64,'));
+    expect(await worst(tester, UriData.parse(uri).contentAsBytes(), gradient), lessThanOrEqualTo(6));
   });
 
   test('createImage makes a FlutterImage the platform recognises', () {
