@@ -110,8 +110,18 @@ class GpuTextures {
   // The size, format and level count each texture of [_spares] was created with.
   final Expando<(int, int, gpu.PixelFormat, int)> _shapes = Expando();
 
-  // How many spare textures of one shape are kept.
-  static const int _sparesPerShape = 8;
+  // How many spare textures of [shape] are kept: 8, or as many as fit in 1 MiB, so that each of many small textures
+  // updated every frame, such as the bones of a crowd, finds a spare.
+  static int _sparesOf((int, int, gpu.PixelFormat, int) shape) {
+    final (width, height, format, _) = shape;
+    final texel = switch (format) {
+      gpu.PixelFormat.r32g32b32a32Float => 16,
+      gpu.PixelFormat.r16g16b16a16Float => 8,
+      _ => 4,
+    };
+
+    return math.max(8, (1 << 20) ~/ (width * height * texel));
+  }
 
   /// How many GPU textures uploads have created so far, render targets' aside: recycled ones are not counted again.
   int get created => _created;
@@ -526,7 +536,7 @@ class GpuTextures {
       retire(() {
         final spares = _spares.putIfAbsent(shape, () => []);
 
-        if (spares.length < _sparesPerShape) {
+        if (spares.length < _sparesOf(shape)) {
           spares.add(old);
         }
       });
@@ -666,6 +676,12 @@ class GpuTextures {
     final data = image.data! as List<num>;
     final alignment = texture.unpackAlignment;
     final stride = ((width * channels * size + alignment - 1) ~/ alignment) * alignment ~/ size;
+    final copy = _copy(texture, data, width, height, stride);
+
+    if (copy != null) {
+      return copy;
+    }
+
     final alpha = texture.format == AlphaFormat;
     final bytes = type == UnsignedByteType;
     final List<num> out = bytes ? Uint8List(width * height * 4) : Float32List(width * height * 4);
@@ -700,6 +716,42 @@ class GpuTextures {
     }
 
     return _Texels(width, height, floats: out as Float32List, half: type == HalfFloatType || halves(texture));
+  }
+
+  // [data] copied as it is when it already holds the texels: RGBA rows without padding, in a Uint8List of
+  // [UnsignedByteType] or a Float32List of [FloatType]; else `null`. The texels of a skeleton's bones, uploaded every
+  // frame, take this path.
+  _Texels? _copy(Texture texture, List<num> data, int width, int height, int stride) {
+    if (texture.format != RGBAFormat) {
+      return null;
+    }
+
+    if (stride != width * 4) {
+      return null;
+    }
+
+    final count = width * height * 4;
+    if (data.length < count) {
+      return null;
+    }
+
+    if (data is Float32List) {
+      if (texture.type != FloatType) {
+        return null;
+      }
+
+      return _Texels(width, height, floats: data.sublist(0, count), half: halves(texture));
+    }
+
+    if (data is! Uint8List) {
+      return null;
+    }
+
+    if (texture.type != UnsignedByteType) {
+      return null;
+    }
+
+    return _Texels(width, height, bytes: data.sublist(0, count));
   }
 
   static void _flip(_Texels texels) {

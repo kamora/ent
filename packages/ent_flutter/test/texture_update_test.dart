@@ -76,6 +76,91 @@ void main() {
     },
   );
 
+  // The colours at the middles of the texels of a [columns]×[rows] texture filling the frame, row 0 the bottom one.
+  Future<List<List<int>>> texels(int columns, int rows) async {
+    final image = renderer.texture!.asImage();
+    await renderer.idle();
+    final rgba = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+    return [
+      for (var row = 0; row < rows; row++)
+        for (var column = 0; column < columns; column++)
+          () {
+            final x = (column + 0.5) * image.width ~/ columns;
+            final y = (rows - row - 0.5) * image.height ~/ rows;
+            final i = (y * image.width + x) * 4;
+            return [rgba.getUint8(i), rgba.getUint8(i + 1), rgba.getUint8(i + 2)];
+          }(),
+    ];
+  }
+
+  test('an upload leaves the data of a flipped texture as it was, frame after frame', () async {
+    // Red over blue, bytes and floats.
+    for (final data in <List<num>>[
+      Uint8List.fromList([
+        for (var i = 0; i < 4; i++) ...[0, 0, 255, 255],
+        for (var i = 0; i < 4; i++) ...[255, 0, 0, 255],
+      ]),
+      Float32List.fromList([
+        for (var i = 0; i < 4; i++) ...[0, 0, 1, 1],
+        for (var i = 0; i < 4; i++) ...[1, 0, 0, 1],
+      ]),
+    ]) {
+      final texture = DataTexture(data, 4, 2, RGBAFormat, data is Uint8List ? UnsignedByteType : FloatType)
+        ..flipY = true;
+      final (scene, camera) = view(texture);
+      final copy = [...data];
+
+      for (var frame = 0; frame < 3; frame++) {
+        texture.needsUpdate = true;
+        renderer.render(scene, camera);
+        expect(data, copy, reason: '${data.runtimeType}, frame $frame');
+
+        // Flipped, the red row is at the bottom.
+        expect(await texels(1, 2), [
+          [255, 0, 0],
+          [0, 0, 255],
+        ], reason: '${data.runtimeType}, frame $frame');
+      }
+    }
+  });
+
+  test('data shorter than its texture reads as zero where it is missing', () async {
+    // Three of four texels: the fourth is (0, 0, 0, 0), black where drawn opaque.
+    final data = Uint8List.fromList([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255]);
+    final texture = DataTexture(data, 2, 2)..needsUpdate = true;
+    final (scene, camera) = view(texture);
+
+    renderer.render(scene, camera);
+    expect(await texels(2, 2), [
+      [255, 0, 0],
+      [0, 255, 0],
+      [0, 0, 255],
+      [0, 0, 0],
+    ]);
+  });
+
+  test('rows padded to unpackAlignment are read without their padding', () async {
+    // 3 texels a row are 12 bytes, padded to 16 by an alignment of 8; the padding is grey, which no texel is.
+    final data = Uint8List.fromList([
+      ...[255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 128, 128, 128, 128],
+      ...[255, 255, 255, 255, 0, 0, 0, 255, 255, 255, 0, 255, 128, 128, 128, 128],
+    ]);
+    final texture = DataTexture(data, 3, 2)
+      ..unpackAlignment = 8
+      ..needsUpdate = true;
+    final (scene, camera) = view(texture);
+
+    renderer.render(scene, camera);
+    expect(await texels(3, 2), [
+      [255, 0, 0],
+      [0, 255, 0],
+      [0, 0, 255],
+      [255, 255, 255],
+      [0, 0, 0],
+      [255, 255, 0],
+    ]);
+  });
+
   test('with frames still in flight, each frame shows the contents it was drawn with', () async {
     final data = Uint8List(4 * 4 * 4);
     final texture = DataTexture(data, 4, 4);
