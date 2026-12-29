@@ -1,6 +1,9 @@
-# Checks every push to master and every pull request on macOS, the only desktop this release supports. Three jobs run
-# side by side: the host checks (format, analysis, ent's and ent_shaders' tests, ent_flutter's flutter_tester suite),
-# the Metal suites inside the example app, on the runner's GPU, and ent_opengl's checks, on ANGLE over that GPU.
+# Checks every push to master and every pull request on macOS, the only desktop this release supports. One job runs
+# three sections in turn: the host checks (format, analysis, ent's and ent_shaders' tests, ent_flutter's flutter_tester
+# suite), the Metal suites inside the example app, on the runner's GPU, and ent_opengl's checks, on ANGLE over that GPU.
+# They share one runner because GitHub often has too few macOS arm64 runners: since 2026-12-28 a run got one at most,
+# and a job left without one for 15 minutes is cancelled. Every step runs even when an earlier one fails, so each
+# section still reports its own result.
 
 name: ci
 
@@ -16,9 +19,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  host:
+  macos:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -29,7 +32,8 @@ jobs:
 
       # The formatter reads page_width through analysis_options.yaml, whose include needs package:lints resolved;
       # without it, it falls back to 80 columns.
-      - name: Resolve
+      - name: "host: Resolve"
+        if: ${{ !cancelled() }}
         run: |
           (cd packages/ent && dart pub get)
           (cd packages/ent_shaders && dart pub get)
@@ -41,138 +45,153 @@ jobs:
           (cd packages/ent_flutter && flutter pub get)
           (cd examples/worm && flutter pub get)
           (cd examples/voxels && flutter pub get)
-      - name: Format
+      - name: "host: Format"
+        if: ${{ !cancelled() }}
         run: >-
           dart format --output=none --set-exit-if-changed packages/ent packages/ent_shaders packages/ent_impeller
           packages/ent_audio packages/ent_physics packages/ent_particles packages/ent_renderer packages/ent_flutter
           examples/worm examples/voxels
-      - name: Analyze ent
+      - name: "host: Analyze ent"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent
         run: dart analyze --fatal-infos
-      - name: ent tests
+      - name: "host: ent tests"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent
         run: dart test
-      - name: Analyze ent_shaders
+      - name: "host: Analyze ent_shaders"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_shaders
         run: dart analyze --fatal-infos
-      - name: ent_shaders tests
+      - name: "host: ent_shaders tests"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_shaders
         run: dart test
-      - name: Analyze ent_impeller
+      - name: "host: Analyze ent_impeller"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_impeller
         run: dart analyze --fatal-infos
 
       # Compiles ent_shaders' fixed shaders with the Flutter SDK's impellerc.
-      - name: ent_impeller tests
+      - name: "host: ent_impeller tests"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_impeller
         run: dart test
-      - name: Analyze ent_audio
+      - name: "host: Analyze ent_audio"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_audio
         run: dart analyze --fatal-infos
 
       # Compares the graph with Chrome's renderings in fixtures/audio, and plays on the runner's output device if it
       # has one (device_test.dart skips otherwise).
-      - name: ent_audio tests
+      - name: "host: ent_audio tests"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_audio
         run: dart test
-      - name: Analyze ent_physics
+      - name: "host: Analyze ent_physics"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_physics
         run: dart analyze --fatal-infos
-      - name: ent_physics tests
+      - name: "host: ent_physics tests"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_physics
         run: dart test
-      - name: Analyze ent_particles
+      - name: "host: Analyze ent_particles"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_particles
         run: dart analyze --fatal-infos
-      - name: ent_particles tests
+      - name: "host: ent_particles tests"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_particles
         run: dart test
-      - name: Analyze ent_renderer
+      - name: "host: Analyze ent_renderer"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_renderer
         run: flutter analyze --fatal-infos
-      - name: ent_renderer tests
+      - name: "host: ent_renderer tests"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_renderer
         run: flutter test
-      - name: ent_flutter tests (Impeller on Vulkan through SwiftShader)
+      - name: "host: ent_flutter tests (Impeller on Vulkan through SwiftShader)"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_flutter
         run: flutter test --enable-impeller --enable-flutter-gpu
-      - name: ent_flutter without Flutter GPU
+      - name: "host: ent_flutter without Flutter GPU"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_flutter
         run: flutter test --enable-impeller test/disabled_test.dart
-      - name: Analyze ent_flutter
+      - name: "host: Analyze ent_flutter"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_flutter
         run: flutter analyze --fatal-infos
-      - name: Analyze the example
+      - name: "host: Analyze the example"
+        if: ${{ !cancelled() }}
         working-directory: examples/worm
         run: flutter analyze --fatal-infos
-      - name: Analyze the voxels example
+      - name: "host: Analyze the voxels example"
+        if: ${{ !cancelled() }}
         working-directory: examples/voxels
         run: flutter analyze --fatal-infos
 
-  metal:
-    runs-on: macos-15
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: examples/worm
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.50.1
-          channel: stable
-          cache: true
 
       # Device tests look for the shader bundle before the build hook makes it, so one build comes first.
-      - name: Build once
+      - name: "metal: Build once"
+        if: ${{ !cancelled() }}
+        working-directory: examples/worm
         run: flutter build macos --debug
-      - name: Metal parity suite
+      - name: "metal: Metal parity suite"
+        if: ${{ !cancelled() }}
+        working-directory: examples/worm
         run: flutter test integration_test/parity_metal_test.dart -d macos --enable-flutter-gpu
-      - name: Getting started
+      - name: "metal: Getting started"
+        if: ${{ !cancelled() }}
+        working-directory: examples/worm
         run: flutter test integration_test/getting_started_test.dart -d macos --enable-flutter-gpu
-      - name: Viewer
+      - name: "metal: Viewer"
+        if: ${{ !cancelled() }}
+        working-directory: examples/worm
         run: flutter test integration_test/viewer_test.dart -d macos --enable-flutter-gpu
 
-  opengl:
-    runs-on: macos-15
-    timeout-minutes: 45
-    defaults:
-      run:
+      - name: "opengl: Resolve"
+        if: ${{ !cancelled() }}
         working-directory: packages/ent_opengl
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.50.1
-          channel: stable
-          cache: true
-      - name: Resolve
         run: |
           flutter pub get
           (cd ../../examples/cube && flutter pub get)
-      - name: Format
+      - name: "opengl: Format"
+        if: ${{ !cancelled() }}
+        working-directory: packages/ent_opengl
         run: dart format --output=none --set-exit-if-changed . ../../examples/cube
 
       # The tests draw each scene on ANGLE and compare it with the reference frames; some of them also draw with
       # Flutter GPU, which runs on Vulkan through SwiftShader here.
-      - name: ent_opengl tests
+      - name: "opengl: ent_opengl tests"
+        if: ${{ !cancelled() }}
+        working-directory: packages/ent_opengl
         run: flutter test --enable-impeller --enable-flutter-gpu
-      - name: Analyze ent_opengl
+      - name: "opengl: Analyze ent_opengl"
+        if: ${{ !cancelled() }}
+        working-directory: packages/ent_opengl
         run: flutter analyze --fatal-infos
-      - name: Analyze the example
+      - name: "opengl: Analyze the example"
+        if: ${{ !cancelled() }}
         working-directory: examples/cube
         run: flutter analyze --fatal-infos
 
       # Device tests look for the shader bundle before the build hook makes it, so one build comes first.
-      - name: Build the example once
+      - name: "opengl: Build the example once"
+        if: ${{ !cancelled() }}
         working-directory: examples/cube
         run: flutter build macos --debug
-      - name: Backend in the app
+      - name: "opengl: Backend in the app"
+        if: ${{ !cancelled() }}
         working-directory: examples/cube
         run: flutter test integration_test/backend_test.dart -d macos
-      - name: Surface in the app
+      - name: "opengl: Surface in the app"
+        if: ${{ !cancelled() }}
         working-directory: examples/cube
         run: flutter test integration_test/surface_test.dart -d macos
-      - name: Parity in the app
+      - name: "opengl: Parity in the app"
+        if: ${{ !cancelled() }}
         working-directory: examples/cube
         run: flutter test integration_test/parity_test.dart -d macos
