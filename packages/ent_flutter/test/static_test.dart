@@ -119,17 +119,25 @@ void main() {
     await frame(renderer, scene, camera);
     expect(renderer.statics.joins, 2);
 
-    // A box hidden, one moved, one given the other material, one removed: each joins its material's mesh again,
-    // and the frame looks as it does drawn without the mark.
-    placed[0].visible = false;
+    // A box hidden, one moved, one given the other material, one removed, each followed by refresh as a static
+    // object's changes must be: each joins its material's mesh again, and the frame looks as it does drawn without
+    // the mark.
+    placed[0]
+      ..visible = false
+      ..refresh();
     await frame(renderer, scene, camera);
     expect(renderer.statics.joins, 3);
-    placed[1].position.x += 0.5;
+    placed[1]
+      ..position.x += 0.5
+      ..refresh();
     await frame(renderer, scene, camera);
     expect(renderer.statics.joins, 4);
-    placed[2].material = placed[2].material == red ? green : red;
+    placed[2]
+      ..material = placed[2].material == red ? green : red
+      ..refresh();
     await frame(renderer, scene, camera);
     expect(renderer.statics.joins, 6);
+    placed[3].refresh();
     scene.remove(placed[3]);
     final got = await frame(renderer, scene, camera);
     expect(renderer.statics.joins, 7);
