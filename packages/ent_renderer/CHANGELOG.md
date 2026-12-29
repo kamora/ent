@@ -1,3 +1,15 @@
+## 0.2.0
+
+- On `ent` 0.2.0: static batches gather a static branch at its first render and again only after `refresh()`,
+  instead of comparing every static mesh with what it was each frame; a refresh that changes nothing joins nothing. A
+  branch whose shown pieces are all joined is left out of the render list's walk and the shadow walk; one holding a
+  light or a mesh drawn as it is, such as an instanced mesh, is still walked. Hiding, removing or adding the top of a
+  branch shows at once. `StaticBatches.take` gives way to `enter`, `takes` and `skips`.
+- Textures in plain RGBA rows of their own type, such as a skeleton's bone texture uploaded every frame, are copied in
+  one go instead of one value at a time, and spares of one shape are kept up to 1 MiB (never fewer than 8), so a crowd
+  of skeletons no longer creates new GPU textures every frame.
+- Within 0.2 the API only grows; a change that breaks it comes with 0.3.0.
+
 ## 0.1.4
 
 - `FlutterImageCanvas` writes real JPEG and WebP, through the `image` package (a new dependency), as a browser's

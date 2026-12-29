@@ -1,3 +1,9 @@
+## 0.2.0
+
+- On `ent` and `ent_renderer` 0.2.0, which it exports: a static branch shows its changes only after `refresh()`, and
+  static batches follow it (their changelogs say more). Nothing of its own changes. Within 0.2 its API only grows; a
+  change that breaks it comes with 0.3.0.
+
 ## 0.1.0
 
 - The first stable version, on `ent`, `ent_impeller` and `ent_renderer` 0.1.0, compiling `ent_shaders` 0.1.0. Within

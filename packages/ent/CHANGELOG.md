@@ -1,3 +1,13 @@
+## 0.2.0
+
+- Breaks 0.1's `Object3D.static`: a static branch no longer follows its changes by itself. Its world matrices are
+  computed at its first render and again only after `refresh()`, which may be called on any object in it, and each
+  frame's `updateMatrixWorld` skips the rest of the branch. Any change inside it (moving, hiding, adding or removing
+  an object, another material or geometry) must be followed by `refresh()`; until then it may or may not show. Debug
+  builds warn once per object about a change left without it. Animation tracks and the move, turn, face and scale
+  tweens aimed at a static branch are not applied, with one warning each. `refreshes` counts the calls, for renderers.
+  Within 0.2 the API only grows; a change that breaks it comes with 0.3.0.
+
 ## 0.1.2
 
 - `GLTFExporter` writes a scene, objects or animation clips as glTF (JSON) or GLB: nodes, meshes and their groups,

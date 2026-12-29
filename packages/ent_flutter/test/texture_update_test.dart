@@ -76,6 +76,33 @@ void main() {
     },
   );
 
+  test('many small textures of one shape updated every frame, as a crowd\'s bones, are all recycled', () async {
+    final scene = Scene();
+    final textures = [
+      for (var i = 0; i < 24; i++)
+        DataTexture(Float32List(4 * 4 * 4)..fillRange(0, 64, 1), 4, 4, RGBAFormat, FloatType),
+    ];
+    for (final (i, texture) in textures.indexed) {
+      scene.add(Mesh(PlaneGeometry(0.1, 0.1), MeshBasicMaterial({'map': texture}))..position.x = i / 12 - 1);
+    }
+
+    final camera = OrthographicCamera(-1, 1, 1, -1, 0.1, 10)..position.z = 1;
+    final before = renderer.texturesCreated;
+
+    for (var frame = 0; frame < 16; frame++) {
+      for (final texture in textures) {
+        texture.needsUpdate = true;
+      }
+
+      renderer.render(scene, camera);
+      await renderer.idle();
+    }
+
+    // The first frame creates one texture each, and their replacements a few more each while frames are in flight;
+    // with spares for only 8 of them, each frame would create 16 more (well over 200 in all).
+    expect(renderer.texturesCreated - before, lessThanOrEqualTo(24 * 3));
+  });
+
   // The colours at the middles of the texels of a [columns]×[rows] texture filling the frame, row 0 the bottom one.
   Future<List<List<int>>> texels(int columns, int rows) async {
     final image = renderer.texture!.asImage();

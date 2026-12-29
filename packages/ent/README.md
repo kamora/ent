@@ -147,9 +147,9 @@ More usage, for controls, GLTFLoader and post-processing, is in [`docs/usage.md`
 
 ## Status
 
-Version `0.1.0`, the first stable version: within 0.1 its public API only grows, and a change that breaks it comes
-with 0.2.0. The API is listed in `test/api.txt`, which `test/api_test.dart` checks, so every change to it is
-deliberate.
+Version `0.2.0`, stable since 0.1.0; 0.2.0 broke only `Object3D.static`. Within 0.2 its public API only grows, and a
+change that breaks it comes with 0.3.0. The API is listed in `test/api.txt`, which `test/api_test.dart` checks, so
+every change to it is deliberate.
 
 ```sh
 dart test

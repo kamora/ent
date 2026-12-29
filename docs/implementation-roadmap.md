@@ -7,8 +7,9 @@ frame checks stay strict, and a difference that is understood is recorded per sc
 
 ## Where it stands
 
-Version 0.1.0 of every package is on pub.dev, the first stable version: within 0.1 the public API only grows, and a
-change that breaks it comes with 0.2.0. `ent_opengl` draws through `wrangle` 1.0.0, our ANGLE build.
+Every package is on pub.dev, stable since 0.1.0. `ent`, `ent_renderer`, `ent_flutter` and `ent_opengl` are at 0.2.0,
+which broke only `Object3D.static` (a static branch shows its changes after `refresh()`): within 0.2 the public API
+only grows, and a change that breaks it comes with 0.3.0. `ent_opengl` draws through `wrangle` 1.0.0, our ANGLE build.
 
 - `ent`: math, core, cameras, objects, geometries, materials, lights, textures and animation, with GLTFLoader,
   HDRLoader, OrbitControls and EffectComposer (render, FXAA, vignette, copy, bloom and output passes), checked

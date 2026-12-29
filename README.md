@@ -48,7 +48,8 @@ goal, though, and where a better design suits a game engine, Ent takes it. The d
 - **Flutter**: `EntView`, a widget with its own frame loop that sizes itself to the layout.
 
 > [!NOTE]
-> Ent 0.1.0 is the first stable version: within 0.1 its API only grows, and a change that breaks it comes with 0.2.0.
+> Ent is stable since 0.1.0. 0.2.0 broke only `Object3D.static`, whose branches now show changes after `refresh()`:
+> within 0.2 the API only grows, and a change that breaks it comes with 0.3.0.
 > Flutter GPU, which `ent_flutter` draws with, is still a preview feature of Flutter. Read the
 > [requirements](packages/ent_flutter/README.md#requirements) before you build on it.
 

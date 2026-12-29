@@ -1,3 +1,7 @@
+## 0.1.4
+
+- Works with `ent` 0.2 as well as 0.1. Nothing else changes.
+
 ## 0.1.3
 
 - Fixes a crash: the audio thread told Dart of each source that ended by calling a Dart callback, and once that
