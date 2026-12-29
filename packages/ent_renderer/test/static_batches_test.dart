@@ -62,24 +62,139 @@ void main() {
     statics.update(scene);
     expect(statics.joins, 2);
 
-    boxes[0].visible = false;
+    boxes[0]
+      ..visible = false
+      ..refresh();
     statics.update(scene);
     expect(statics.joins, 3);
     expect(statics.covers(boxes[0]), isFalse);
 
-    boxes[1].position.x += 0.5;
+    boxes[1]
+      ..position.x += 0.5
+      ..refresh();
     scene.updateMatrixWorld();
     statics.update(scene);
     expect(statics.joins, 4);
 
-    boxes[2].material = boxes[2].material == red ? green : red;
+    boxes[2]
+      ..material = boxes[2].material == red ? green : red
+      ..refresh();
     statics.update(scene);
     expect(statics.joins, 6);
 
+    boxes[3].refresh();
     scene.remove(boxes[3]);
     statics.update(scene);
     expect(statics.joins, 7);
     expect(statics.covers(boxes[3]), isFalse);
+
+    boxes[4].refresh();
+    statics.update(scene);
+    expect(statics.joins, 7);
+  });
+
+  final camera = PerspectiveCamera(50, 1, 0.1, 100)
+    ..position.set(20, 9, 31)
+    ..lookAt(Vector3(20, 0, 20))
+    ..updateMatrixWorld();
+
+  // A field of 20 boxes under one static group, two of them under a static group of their own.
+  (Scene, Group, List<Mesh>) branch() {
+    final (_, boxes) = field();
+    final top = Group()..static = true;
+    final inner = Group()..static = true;
+    for (final box in boxes) {
+      box.static = false;
+    }
+
+    for (final box in boxes.skip(2)) {
+      top.add(box);
+    }
+
+    inner
+      ..add(boxes[0])
+      ..add(boxes[1]);
+    top.add(inner);
+    final scene = Scene()..add(top);
+    scene.updateMatrixWorld();
+    return (scene, top, boxes);
+  }
+
+  test('a change in a static branch is joined only after refresh, from however deep', () {
+    final (scene, top, boxes) = branch();
+    final statics = StaticBatches()..update(scene);
+    expect(statics.joins, 2);
+    expect(boxes.every(statics.covers), isTrue);
+
+    boxes[0].material = boxes[0].material == red ? green : red;
+    boxes[5].visible = false;
+    top.add(Mesh(BoxGeometry(1, 1, 1), red)..position.set(17, 0, 17));
+    statics.update(scene);
+    expect(statics.joins, 2);
+    expect(statics.covers(boxes[5]), isTrue);
+
+    boxes[0].refresh();
+    scene.updateMatrixWorld();
+    statics.update(scene);
+    expect(statics.joins, 4);
+    expect(statics.covers(boxes[5]), isFalse);
+    expect(statics.covers(top.children.last), isTrue);
+    expect(statics.meshes.fold(0, (sum, mesh) => sum + mesh.geometry.index!.count ~/ 3), 20 * 12);
+  });
+
+  test('hiding or removing the top of a static branch shows at once, and its squares are joined without it', () {
+    final (scene, top, boxes) = branch();
+    final statics = StaticBatches()..update(scene);
+    top.visible = false;
+    statics.update(scene);
+    expect(statics.meshes, isEmpty);
+    expect(boxes.any(statics.covers), isFalse);
+
+    top.visible = true;
+    statics.update(scene);
+    expect(statics.meshes, hasLength(2));
+    expect(boxes.every(statics.covers), isTrue);
+
+    scene.remove(top);
+    statics.update(scene);
+    expect(statics.meshes, isEmpty);
+    expect(boxes.any(statics.covers), isFalse);
+  });
+
+  test('a static branch whose pieces are all joined is left out of walks until refresh', () {
+    final (scene, top, _) = branch();
+    final statics = StaticBatches();
+    final list = RenderList()..build(scene, camera, statics: statics);
+    expect(statics.skips(top), isTrue);
+    expect(list.opaque.map((item) => item.object).toSet(), statics.meshes.toSet());
+
+    top.add(PointLight(0xffffff));
+    list.build(scene, camera, statics: statics);
+    expect(list.lights, isEmpty);
+
+    top.refresh();
+    list.build(scene, camera, statics: statics);
+    expect(list.lights, hasLength(1));
+    expect(statics.skips(top), isFalse);
+  });
+
+  test('a static branch with a mesh drawn as it is gets walked, drawing it beside the joined meshes', () {
+    final (scene, top, _) = branch();
+    final both = Mesh(
+      BoxGeometry(1, 1, 1)
+        ..addGroup(0, 18, 0)
+        ..addGroup(18, 18, 1),
+      [red, green],
+    )..position.set(18, 0, 18);
+    top
+      ..add(both)
+      ..refresh();
+    scene.updateMatrixWorld();
+    final statics = StaticBatches();
+    final list = RenderList()..build(scene, camera, statics: statics);
+    expect(statics.skips(top), isFalse);
+    expect(statics.meshes, hasLength(2));
+    expect(list.opaque.map((item) => item.object).toSet(), {...statics.meshes, both});
   });
 
   test('squares of the map split the joined meshes; unmarked and multi-material meshes are drawn as they are', () {

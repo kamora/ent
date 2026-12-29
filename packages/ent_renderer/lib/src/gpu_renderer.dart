@@ -1752,6 +1752,11 @@ class GpuRenderer implements EffectComposerRenderer {
       return;
     }
 
+    // A static branch whose shown meshes are all joined: the joined meshes are cast instead, below.
+    if (statics.skips(object)) {
+      return;
+    }
+
     if (object is Mesh &&
         !statics.covers(object) &&
         object.layers.test(layers) &&

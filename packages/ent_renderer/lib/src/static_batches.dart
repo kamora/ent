@@ -16,8 +16,11 @@ import 'package:ent/ent.dart';
 /// every ancestor is visible. Skinned, instanced and batched meshes are drawn as they are. Transparent meshes are
 /// joined too, as Unity joins them: a joined mesh is sorted among the others as a whole, so its own parts keep the
 /// order they were joined in, which suits panes that do not overlap, such as windows.
-/// A square is joined again when what it holds changes: a static mesh added, removed, hidden, moved, or given another
-/// material or geometry. Static meshes are not meant to change, as joining costs far more than a draw.
+///
+/// A static branch is gathered at its first render and again only after [Object3D.refresh]; its squares are joined
+/// again when that finds them changed. Until then a change inside the branch may or may not show. A branch whose
+/// shown pieces are all joined is not walked at all: its joined meshes stand for it. Hiding, removing or adding the
+/// top of a branch shows at once, as the walk meets it or not.
 class StaticBatches {
   /// How wide each square of the map is, in metres.
   double cell = 64;
@@ -28,20 +31,56 @@ class StaticBatches {
   /// How many times a square has been joined since the renderer was made.
   int get joins => _joins;
 
+  int _joins = 0;
+
   final Map<_Key, _Batch> _batches = {};
 
   // What each static mesh was like when its key was last worked out.
   final Expando<_Seen> _seen = Expando();
-  final Set<Object3D> _covered = {};
-  int _joins = 0;
 
-  /// Whether [object] is drawn as part of a joined mesh rather than on its own.
+  // What each static branch was gathered into, by its top.
+  final Expando<_Branch> _branches = Expando();
+
+  // The branches met by this walk, and by the last one.
+  final Set<_Branch> _met = {};
+  final Set<_Branch> _live = {};
+
+  // The branches that hold meshes under each key.
+  final Map<_Key, Set<_Branch>> _holders = {};
+
+  // The keys whose meshes may differ from those joined, and those where a mesh itself changed.
+  final Set<_Key> _touched = {};
+  final Set<_Key> _changed = {};
+
+  final Set<Object3D> _covered = {};
+
+  // The branch [enter] took last.
+  _Branch? _entered;
+
+  /// Whether [object] is drawn as part of a joined mesh rather than on its own, as of the last [finish].
   bool covers(Object3D object) => _covered.contains(object);
 
-  /// Finds [scene]'s static meshes (its matrices up to date) and joins the squares whose meshes changed. Each mesh
-  /// keeps the key it was last joined under while its material, geometry, settings and place stay the same, so a
-  /// frame where nothing changed costs a walk over the scene and a few comparisons for each static mesh. A render
-  /// list that walks the scene anyway does the same with [begin], [take] for each object it meets, and [finish].
+  /// Whether the static branch [enter] took last joins [object], which a walk inside it then leaves to the joined mesh.
+  bool takes(Object3D object) => _entered?.joined.contains(object) ?? false;
+
+  /// Whether a walk over the scene after the last one can leave out [object] and everything under it: it is the top of
+  /// a static branch that walk met, whose shown pieces are all joined.
+  bool skips(Object3D object) {
+    final branch = _branches[object];
+    if (branch == null) {
+      return false;
+    }
+
+    if (!branch.whole) {
+      return false;
+    }
+
+    return _live.contains(branch);
+  }
+
+  /// Finds [scene]'s static branches (its matrices up to date) and joins the squares that changed. A render list that
+  /// walks the scene anyway does the same with [begin], [enter] for each top of a static branch it meets, and
+  /// [finish].
   void update(Object3D scene) {
     begin();
     _walk(scene);
@@ -53,58 +92,62 @@ class StaticBatches {
       return;
     }
 
-    take(object);
+    if (object.static) {
+      enter(object);
+      return;
+    }
+
     for (final child in object.children) {
       _walk(child);
     }
   }
 
-  /// Starts a frame's gathering of static meshes.
+  /// Starts a walk's gathering of static branches.
   void begin() {
-    _found.clear();
-    _changed.clear();
+    _met.clear();
+    _entered = null;
   }
 
-  /// Takes [object], met on a walk over the scene that skips what is hidden, when it is a static mesh this joins;
-  /// returns whether it did, and the walk then leaves it to the joined mesh.
-  bool take(Object3D object) {
-    if (!object.static) {
-      return false;
-    }
+  /// Takes [top], the top of a static branch met on a walk over the scene that skips what is hidden; gathers the branch
+  /// again when [Object3D.refreshes] changed since it was last gathered. Returns whether the walk can leave the branch
+  /// out, as its joined meshes stand for all it shows; otherwise the walk goes on into it, leaving the meshes this
+  /// [covers] to the joined ones.
+  bool enter(Object3D top) {
+    var branch = _branches[top];
+    if (branch != null) {
+      if (branch.refreshes != top.refreshes) {
+        if (_live.remove(branch)) {
+          _drop(branch);
+        }
 
-    if (!_joinable(object)) {
-      return false;
-    }
-
-    final mesh = object as Mesh;
-    final seen = _seen[mesh];
-    if (seen != null) {
-      if (seen.matches(mesh)) {
-        _found.putIfAbsent(seen.key, () => []).add(mesh);
-        return true;
+        branch = null;
+      } else if (!_live.contains(branch)) {
+        // The last walk did not meet it, so it was forgotten.
+        branch = null;
       }
     }
 
-    final key = _keyOf(mesh);
-    if (seen != null) {
-      _changed.add(seen.key);
-    }
-
-    _changed.add(key);
-    _seen[mesh] = _Seen(mesh, key);
-    _found.putIfAbsent(key, () => []).add(mesh);
-    return true;
+    branch ??= _branches[top] = _gather(top);
+    _met.add(branch);
+    _entered = branch;
+    return branch.whole;
   }
 
-  /// Ends the gathering: joins the squares whose meshes changed and drops those left empty.
+  /// Ends the gathering: forgets the branches the walk did not meet and joins the squares that changed.
   void finish() {
-    for (final key in _batches.keys.where((key) => !_found.containsKey(key)).toList()) {
-      _batches.remove(key)!.mesh.geometry.dispose();
+    for (final branch in _live) {
+      if (!_met.contains(branch)) {
+        _drop(branch);
+      }
     }
 
-    _covered.clear();
-    for (final MapEntry(key: key, value: members) in _found.entries) {
-      _covered.addAll(members);
+    _live
+      ..clear()
+      ..addAll(_met);
+
+    final rebuilt = <_Key, List<Mesh>>{};
+    for (final key in _touched) {
+      final members = [for (final branch in _holders[key] ?? const <_Branch>{}) ...branch.meshes[key]!];
       final batch = _batches[key];
       if (batch != null) {
         if (!_changed.contains(key)) {
@@ -113,32 +156,121 @@ class StaticBatches {
           }
         }
 
+        _batches.remove(key);
+        _covered.removeAll(batch.members);
         batch.mesh.geometry.dispose();
       }
 
+      rebuilt[key] = members;
+    }
+
+    for (final MapEntry(key: key, value: members) in rebuilt.entries) {
+      if (members.isEmpty) {
+        continue;
+      }
+
+      _covered.addAll(members);
       _batches[key] = _Batch(members, _join(key, members));
       _joins++;
     }
+
+    _touched.clear();
+    _changed.clear();
   }
 
-  // The static meshes gathered this frame, by what they are joined with, and the keys of those that changed since the
-  // last frame, with the keys they had before.
-  final Map<_Key, List<Mesh>> _found = {};
-  final Set<_Key> _changed = {};
+  // Gathers the joinable meshes [top]'s branch shows, by the key each is joined under.
+  _Branch _gather(Object3D top) {
+    final branch = _Branch(top.refreshes);
+    void walk(Object3D object) {
+      if (!object.visible) {
+        return;
+      }
 
-  // Whether [a] and [b] hold the very same meshes in the same order.
+      if (_joinable(object)) {
+        final mesh = object as Mesh;
+        branch.meshes.putIfAbsent(_keyFor(mesh), () => []).add(mesh);
+        branch.joined.add(mesh);
+      } else if (_drawn(object)) {
+        branch.whole = false;
+      }
+
+      for (final child in object.children) {
+        walk(child);
+      }
+    }
+
+    walk(top);
+    for (final key in branch.meshes.keys) {
+      _holders.putIfAbsent(key, () => {}).add(branch);
+      _touched.add(key);
+    }
+
+    return branch;
+  }
+
+  // Forgets what [branch] held: its squares are joined again without it.
+  void _drop(_Branch branch) {
+    for (final key in branch.meshes.keys) {
+      final holders = _holders[key]!..remove(branch);
+      if (holders.isEmpty) {
+        _holders.remove(key);
+      }
+
+      _touched.add(key);
+    }
+  }
+
+  // The key [mesh] is joined under: the one it had while it is as it was, else a new one, and both squares change.
+  _Key _keyFor(Mesh mesh) {
+    final seen = _seen[mesh];
+    if (seen != null) {
+      if (seen.matches(mesh)) {
+        return seen.key;
+      }
+
+      _changed.add(seen.key);
+      _touched.add(seen.key);
+    }
+
+    final key = _keyOf(mesh);
+    _changed.add(key);
+    _seen[mesh] = _Seen(mesh, key);
+    return key;
+  }
+
+  // Whether a render list or a shadow pass draws [object] itself, or does something with it, such as a light or a
+  // level of detail.
+  static bool _drawn(Object3D object) {
+    if (object is Mesh) {
+      return true;
+    }
+
+    if (object is Line) {
+      return true;
+    }
+
+    if (object is Points) {
+      return true;
+    }
+
+    if (object is Sprite) {
+      return true;
+    }
+
+    if (object is Light) {
+      return true;
+    }
+
+    return object is LOD;
+  }
+
+  // Whether [a] and [b] hold the very same meshes, in any order.
   static bool _same(List<Mesh> a, List<Mesh> b) {
     if (a.length != b.length) {
       return false;
     }
 
-    for (var i = 0; i < a.length; i++) {
-      if (!identical(a[i], b[i])) {
-        return false;
-      }
-    }
-
-    return true;
+    return a.toSet().containsAll(b);
   }
 
   bool _joinable(Object3D object) {
@@ -245,6 +377,18 @@ class StaticBatches {
       ..matrixAutoUpdate = false
       ..matrixWorldAutoUpdate = false;
   }
+}
+
+// A static branch as it was gathered: its joinable meshes by key, while its top's refreshes stay [refreshes].
+class _Branch {
+  _Branch(this.refreshes);
+
+  final int refreshes;
+  final Map<_Key, List<Mesh>> meshes = {};
+  final Set<Mesh> joined = {};
+
+  // Whether every piece it shows is joined, so a walk can leave it out.
+  bool whole = true;
 }
 
 class _Batch {

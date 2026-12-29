@@ -65,6 +65,9 @@ class RenderList {
   // own.
   StaticBatches? _statics;
 
+  // Whether the walk is inside a static branch the batches did not leave out.
+  bool _inside = false;
+
   final Matrix4 _projScreen = Matrix4();
 
   // Kept across objects and frames like the reference's module-level `_vector4`: without sorting it is not updated.
@@ -110,13 +113,27 @@ class RenderList {
       return;
     }
 
-    // A static mesh the batches join is drawn as part of its joined mesh, whatever the camera's layers.
-    if (_statics?.take(object) ?? false) {
-      for (final child in object.children) {
-        _project(child, camera, groupOrder, sort);
-      }
+    if (_statics case final statics?) {
+      if (_inside) {
+        // A static mesh the batches join is drawn as part of its joined mesh, whatever the camera's layers.
+        if (statics.takes(object)) {
+          for (final child in object.children) {
+            _project(child, camera, groupOrder, sort);
+          }
 
-      return;
+          return;
+        }
+      } else if (object.static) {
+        // The top of a static branch: left out when its joined meshes stand for all it shows.
+        if (statics.enter(object)) {
+          return;
+        }
+
+        _inside = true;
+        _project(object, camera, groupOrder, sort);
+        _inside = false;
+        return;
+      }
     }
 
     if (object.layers.test(camera.layers)) {
