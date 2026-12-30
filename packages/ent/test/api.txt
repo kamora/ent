@@ -335,6 +335,8 @@ NotEqualCompare
 NotEqualDepth
 NotEqualStencilFunc
 NumberKeyframeTrack
+OBJGroup
+OBJLoader
 Object3D
 Object3DRenderCallback
 Object3DShadowCallback

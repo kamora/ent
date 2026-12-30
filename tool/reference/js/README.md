@@ -42,6 +42,12 @@ and commit.
   three.js. `vox_loader.mjs` parses them with r187's `VOXLoader` in Node and writes `fixtures/values/vox_loader.json`
   (chunks, scene graph, the mesh and the 3D texture of each chunk), which
   `packages/ent/test/loaders/vox_loader_test.dart` compares exactly.
+- `obj_files.mjs`: writes the OBJ test files in `fixtures/obj/` (a textured cube, an n-gon with negative indices,
+  objects with switched and inherited materials, smoothing groups, vertex colors, lines, points, a point cloud, a
+  messy file of broken lines and data, and an empty one); deterministic, written line by line, no downloads, no
+  three.js. `obj_loader.mjs` parses them with r187's `OBJLoader` in Node and writes `fixtures/values/obj_loader.json`
+  (material libraries, each child's attributes, groups and materials, and the warnings), which
+  `packages/ent/test/loaders/obj_loader_test.dart` compares exactly.
 - `gltf_exporter.mjs`: builds test scenes (a hierarchy with cameras, every material kind the exporter maps,
   material groups, lines and points, attribute types, lights and a pivot, textured materials, animation clips with
   morph-target tracks, a skinned mesh, instanced meshes and custom extensions in user data), writes each with
