@@ -83,7 +83,7 @@ class RenderList {
     clear();
     _projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     _frustum.setFromProjectionMatrix(_projScreen, camera.coordinateSystem, camera.reversedDepth);
-    _statics = statics?..begin();
+    _statics = statics?..begin(scene);
     _project(scene, camera, 0, sort);
     _statics = null;
     statics?.finish();

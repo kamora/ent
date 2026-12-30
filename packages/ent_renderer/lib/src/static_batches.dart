@@ -21,6 +21,9 @@ import 'package:ent/ent.dart';
 /// again when that finds them changed. Until then a change inside the branch may or may not show. A branch whose
 /// shown pieces are all joined is not walked at all: its joined meshes stand for it. Hiding, removing or adding the
 /// top of a branch shows at once, as the walk meets it or not.
+///
+/// Each scene a renderer draws keeps its own branches and joined meshes, so drawing another scene in between, such as
+/// a post-processing pass's quad, a minimap's or a heads-up display's, forgets nothing and joins nothing again.
 class StaticBatches {
   /// How wide each square of the map is, in metres.
   double cell = 64;
@@ -33,29 +36,23 @@ class StaticBatches {
 
   int _joins = 0;
 
-  final Map<_Key, _Batch> _batches = {};
-
   // What each static mesh was like when its key was last worked out.
   final Expando<_Seen> _seen = Expando();
 
-  // What each static branch was gathered into, by its top.
-  final Expando<_Branch> _branches = Expando();
+  // What each scene's walks gathered and joined, and the scene the last [begin] named.
+  final Expando<_Scene> _scenes = Expando();
+  _Scene _now = _Scene();
 
-  // The branches met by this walk, and by the last one.
-  final Set<_Branch> _met = {};
-  final Set<_Branch> _live = {};
-
-  // The branches that hold meshes under each key.
-  final Map<_Key, Set<_Branch>> _holders = {};
-
-  // The keys whose meshes may differ from those joined, and those where a mesh itself changed.
-  final Set<_Key> _touched = {};
-  final Set<_Key> _changed = {};
-
-  final Set<Object3D> _covered = {};
-
-  // The branch [enter] took last.
-  _Branch? _entered;
+  Map<_Key, _Batch> get _batches => _now.batches;
+  Expando<_Branch> get _branches => _now.branches;
+  Set<_Branch> get _met => _now.met;
+  Set<_Branch> get _live => _now.live;
+  Map<_Key, Set<_Branch>> get _holders => _now.holders;
+  Set<_Key> get _touched => _now.touched;
+  Set<_Key> get _changed => _now.changed;
+  Set<Object3D> get _covered => _now.covered;
+  _Branch? get _entered => _now.entered;
+  set _entered(_Branch? branch) => _now.entered = branch;
 
   /// Whether [object] is drawn as part of a joined mesh rather than on its own, as of the last [finish].
   bool covers(Object3D object) => _covered.contains(object);
@@ -82,7 +79,7 @@ class StaticBatches {
   /// walks the scene anyway does the same with [begin], [enter] for each top of a static branch it meets, and
   /// [finish].
   void update(Object3D scene) {
-    begin();
+    begin(scene);
     _walk(scene);
     finish();
   }
@@ -102,8 +99,13 @@ class StaticBatches {
     }
   }
 
-  /// Starts a walk's gathering of static branches.
-  void begin() {
+  /// Starts a walk's gathering of static branches, over [scene]: each scene keeps its own; without one, the scene of the
+  /// last walk.
+  void begin([Object3D? scene]) {
+    if (scene != null) {
+      _now = _scenes[scene] ??= _Scene();
+    }
+
     _met.clear();
     _entered = null;
   }
@@ -377,6 +379,30 @@ class StaticBatches {
       ..matrixAutoUpdate = false
       ..matrixWorldAutoUpdate = false;
   }
+}
+
+// What the walks over one scene gathered and joined.
+class _Scene {
+  final Map<_Key, _Batch> batches = {};
+
+  // What each static branch was gathered into, by its top.
+  final Expando<_Branch> branches = Expando();
+
+  // The branches met by this walk, and by the last one.
+  final Set<_Branch> met = {};
+  final Set<_Branch> live = {};
+
+  // The branches that hold meshes under each key.
+  final Map<_Key, Set<_Branch>> holders = {};
+
+  // The keys whose meshes may differ from those joined, and those where a mesh itself changed.
+  final Set<_Key> touched = {};
+  final Set<_Key> changed = {};
+
+  final Set<Object3D> covered = {};
+
+  // The branch [StaticBatches.enter] took last.
+  _Branch? entered;
 }
 
 // A static branch as it was gathered: its joinable meshes by key, while its top's refreshes stay [refreshes].

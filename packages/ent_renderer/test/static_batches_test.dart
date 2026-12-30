@@ -238,4 +238,28 @@ void main() {
     list.build(scene, camera);
     expect(list.opaque, hasLength(boxes.length));
   });
+
+  test('drawing another scene in between, as post-processing does, joins nothing again', () {
+    final (scene, boxes) = field();
+    final camera = PerspectiveCamera(50, 1, 0.1, 100)
+      ..position.set(20, 9, 31)
+      ..lookAt(Vector3(20, 0, 20))
+      ..updateMatrixWorld();
+
+    // A pass's own scene: a quad, nothing static.
+    final pass = Scene()..add(Mesh(PlaneGeometry(2, 2), MeshBasicMaterial())..position.set(20, 2, 24));
+    pass.updateMatrixWorld();
+    final statics = StaticBatches();
+    final list = RenderList();
+    for (var frame = 0; frame < 3; frame++) {
+      list.build(scene, camera, statics: statics);
+      expect(list.opaque, hasLength(2), reason: 'frame $frame, the scene');
+      list.build(pass, camera, statics: statics);
+      expect(list.opaque, hasLength(1), reason: 'frame $frame, the pass');
+    }
+
+    expect(statics.joins, 2);
+    list.build(scene, camera, statics: statics);
+    expect(boxes.every(statics.covers), isTrue);
+  });
 }
