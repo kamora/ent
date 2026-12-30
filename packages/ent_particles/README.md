@@ -47,5 +47,21 @@ It follows Unity's particle system where an effect's look depends on it:
 Each particle's color and alpha reach the GPU through the mesh's four-component `instanceColor`, and its texture
 sheet frame through `instanceUv`: both Ent extensions to `InstancedMesh`, from `ent` 0.1.1.
 
+## Install and status
+
+```sh
+flutter pub add ent_particles
+```
+
+Version `0.1.0`, stable, for `ent` 0.2 (`ent: ^0.2.0`). Within 0.1 its public API only grows, and a change that breaks
+it comes with 0.2.0. A game draws with one of Ent's renderers, such as [`ent_flutter`][ent_flutter].
+
+Its tests:
+
+```sh
+dart test
+```
+
 [ent]: https://pub.dev/packages/ent
 [quarks]: https://github.com/Alchemist0823/three.quarks
+[ent_flutter]: https://pub.dev/packages/ent_flutter

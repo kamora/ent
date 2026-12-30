@@ -41,10 +41,20 @@ It follows PhysX 4.1, which Unity 2022 runs, where a game's feel depends on it:
 
 Bodies do not collide with each other. Only spheres move; there are no joints.
 
-## Tests
+## Install and status
+
+```sh
+flutter pub add ent_physics
+```
+
+Version `0.1.0`, stable, for `ent` 0.2 (`ent: ^0.2.0`). Within 0.1 its public API only grows, and a change that breaks
+it comes with 0.2.0. A game draws with one of Ent's renderers, such as [`ent_flutter`][ent_flutter].
+
+Its tests:
 
 ```sh
 dart test
 ```
 
 [ent]: https://github.com/kamora/ent
+[ent_flutter]: https://pub.dev/packages/ent_flutter
