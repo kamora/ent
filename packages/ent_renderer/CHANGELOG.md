@@ -1,3 +1,11 @@
+## 0.2.1
+
+- Static batches keep each scene's branches and joined meshes apart. Before, drawing a second scene in a frame, as
+  post-processing passes, a minimap or a heads-up display do, made the batches forget the first scene's static
+  branches and join all their squares again on its next frame: a map of static villages drawn through an
+  `EffectComposer` fell from 60 to 6 frames a second. `StaticBatches.begin` takes the scene, which a render list
+  passes.
+
 ## 0.2.0
 
 - On `ent` 0.2.0: static batches gather a static branch at its first render and again only after `refresh()`,
