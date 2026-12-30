@@ -1,3 +1,8 @@
+## 0.2.1
+
+- `OBJLoader` reads Wavefront OBJ files (meshes, lines, points, vertex colors and material groups) into an
+  `OBJGroup`, which lists the material libraries its `mtllib` lines name; MTL materials are not read yet.
+
 ## 0.2.0
 
 - Breaks 0.1's `Object3D.static`: a static branch no longer follows its changes by itself. Its world matrices are

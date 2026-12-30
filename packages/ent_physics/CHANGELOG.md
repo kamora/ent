@@ -1,3 +1,8 @@
+## 0.1.0
+
+- The first stable version: the API of 0.1.0-dev.1, unchanged, on `ent` 0.2.0. Within 0.1 its API only grows; a
+  change that breaks it comes with 0.2.0.
+
 ## 0.1.0-dev.1
 
 - The first version, on `ent` 0.1.0: `SphereBody`s against static `MeshCollider`s (from triangles or from any

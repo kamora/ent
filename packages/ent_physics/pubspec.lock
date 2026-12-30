@@ -93,10 +93,10 @@ packages:
     dependency: "direct main"
     description:
       name: ent
-      sha256: c1ab4698954afe971eee38952c95216a78bac9616d31efa8eeb4af021864794d
+      sha256: "7dff69a1858d07f0cc1cdfb87826e82aebf65a4af08c357c1ef8497ce936b691"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.0"
+    version: "0.2.0"
   ffi:
     dependency: transitive
     description:
