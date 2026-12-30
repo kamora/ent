@@ -19,3 +19,6 @@
 *.mp3 binary
 *.mp4 binary
 *.wav binary
+
+# A parser test that keeps its Windows line endings and NUL byte exactly as written: no normalization.
+fixtures/obj/messy.obj -text
