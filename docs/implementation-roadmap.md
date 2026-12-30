@@ -13,8 +13,8 @@ API only grows, and a change that breaks it comes with 0.3.0. `ent_physics` and 
 `ent_opengl` draws through `wrangle` 1.0.0, our ANGLE build.
 
 - `ent`: math, core, cameras, objects, geometries, materials, lights, textures and animation, with GLTFLoader,
-  HDRLoader, OrbitControls and EffectComposer (render, FXAA, vignette, copy, bloom and output passes), checked
-  against values the reference produced (`fixtures/values/`). A game layer (`Game` with pause and time scale, tasks
+  GLTFExporter, HDRLoader, OBJLoader, OrbitControls and EffectComposer (render, FXAA, vignette, copy, bloom and output
+  passes), checked against values the reference produced (`fixtures/values/`). A game layer (`Game` with pause and time scale, tasks
   owned by scene objects, tweens, an `Input` map over named sources) and voxels (`VOXLoader`, `VoxelWorld` with
   greedy chunk meshes, picking and carving, `VoxelDebris`, `VoxelWalker`).
 - `ent_shaders`: the GLSL every renderer shares and the variant scheme (pure Dart). Each renderer package compiles

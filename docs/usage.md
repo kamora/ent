@@ -37,6 +37,36 @@ controls.update();
 
 In Flutter, wrap the view: `OrbitControlsListener(controls: controls, child: EntView(...))`.
 
+## Static objects
+
+Mark the still parts of a scene, buildings, rocks, fences, with `static = true` on the top of their branch. A static
+branch costs almost nothing per frame: its world matrices are computed at its first render and then left alone, and
+the renderer joins its meshes that share the very same material, within each 64 m square of the map
+(`renderer.statics.cell`), into one mesh it draws instead of them, as Unity's static batching does.
+
+Static means static: after any change inside a static branch, call `refresh()` on the object you changed (or any
+object above it), or the change may not show.
+
+```dart
+final village = Group()..static = true;
+village.add(houses);
+scene.add(village);
+
+// Later: a door opens.
+door.rotation.y = pi / 2;
+door.refresh();
+```
+
+What needs `refresh()`: moving, turning, scaling, hiding or showing an object inside the branch, adding or removing
+one, giving a mesh another material or geometry. What doesn't: hiding, removing or adding the top of the branch
+itself, which shows at once. Animation tracks and the game's move, turn, face and scale tweens are not applied to a
+static branch, with a warning; debug builds also warn once about a change left without `refresh()`. A refresh joins
+the branch's squares again, which costs far more than a draw, so keep what moves outside static branches.
+
+Joined are plain meshes with one material, no morph targets and no transmission; skinned, instanced and batched
+meshes in a static branch are drawn as they are. Raycasting and the app's own code still see the original meshes.
+Since 0.2.0: in 0.1, a static branch picked changes up by itself.
+
 ## GLTFLoader
 
 `GLTFLoader` reads meshes, lines and points, materials (factors, alpha modes, double-sided, vertex colors, unlit,
@@ -72,6 +102,18 @@ final model = await GLTFLoader().parseAsync(bytes.buffer, 'assets/models/');
 ```
 
 `crossOrigin` has no effect outside a browser (only `use-credentials`, which sends credentials).
+
+## OBJLoader
+
+`OBJLoader` reads Wavefront OBJ files: meshes, lines and points, with groups, objects, smoothing groups and vertex
+colors. It returns an `OBJGroup`, a `Group` of the file's objects that also lists the material libraries its
+`mtllib` lines name; MTL files are not read yet, so each part gets a default material (`MeshPhongMaterial`, flat where a
+smoothing group is off) named after its `usemtl`.
+
+```dart
+final model = await OBJLoader().loadAsync('assets/models/rock.obj');
+scene.add(model);
+```
 
 ## Post-processing
 
