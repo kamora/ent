@@ -9,8 +9,9 @@ frame checks stay strict, and a difference that is understood is recorded per sc
 
 Every package is on pub.dev, stable since 0.1.0. `ent`, `ent_renderer`, `ent_flutter` and `ent_opengl` are on 0.2,
 whose 0.2.0 broke only `Object3D.static` (a static branch shows its changes after `refresh()`): within 0.2 the public
-API only grows, and a change that breaks it comes with 0.3.0. `ent_physics` and `ent_particles` are at 0.1.0.
-`ent_opengl` draws through `wrangle` 1.0.0, our ANGLE build.
+API only grows, and a change that breaks it comes with 0.3.0. `ent_physics` and `ent_particles` are at 0.1.0, and
+`ent_behaviors`, what a level's objects do as Ent Lab names them, is a preview at 0.1.0-dev.1. `ent_opengl` draws
+through `wrangle` 1.0.0, our ANGLE build.
 
 - `ent`: math, core, cameras, objects, geometries, materials, lights, textures and animation, with GLTFLoader,
   GLTFExporter, HDRLoader, OBJLoader, OrbitControls and EffectComposer (render, FXAA, vignette, copy, bloom and output

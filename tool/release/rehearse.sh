@@ -4,7 +4,7 @@
 # runs their tests on macOS and builds them for iOS and Android.
 # Usage: tool/release/rehearse.sh [work directory]   (default: a new directory under $TMPDIR)
 # The packages are published in order: ent, ent_shaders, ent_impeller, ent_renderer, ent_flutter, ent_opengl, ent_audio,
-# ent_physics, ent_particles.
+# ent_physics, ent_particles, ent_behaviors.
 set -u
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -12,7 +12,7 @@ kit=$repo/tool/release
 work=${1:-$(mktemp -d "${TMPDIR:-/tmp}/ent-rehearsal.XXXXXX")}
 port=8099
 report=$work/report.txt
-packages="ent ent_shaders ent_impeller ent_renderer ent_flutter ent_opengl ent_audio ent_physics ent_particles"
+packages="ent ent_shaders ent_impeller ent_renderer ent_flutter ent_opengl ent_audio ent_physics ent_particles ent_behaviors"
 
 mkdir -p "$work/store" "$work/home" "$work/pubcache" "$work/pubcache_apps" "$work/logs"
 : > "$report"
