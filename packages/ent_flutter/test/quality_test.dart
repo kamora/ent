@@ -282,4 +282,62 @@ void main() {
     expect([image().image!.width, image().image!.height, image().scale], [300, 150, 3]);
     expect(image().filterQuality, FilterQuality.none);
   });
+
+  test('renderScale draws fewer pixels at any quality, from 0.25 to 1', () {
+    renderer
+      ..setPixelRatio(2)
+      ..setSize(200, 100)
+      ..renderScale = 0.5;
+    expect(renderer.getDrawingBufferSize(Vector2()).toArray(), [200, 100]);
+    renderer.quality = Quality.medium;
+    expect(renderer.drawingPixelRatio, 0.5);
+    expect(renderer.getDrawingBufferSize(Vector2()).toArray(), [100, 50]);
+    renderer.renderScale = 0.1;
+    expect(renderer.renderScale, 0.25);
+    renderer.renderScale = 3;
+    expect(renderer.renderScale, 1);
+    expect(renderer.getDrawingBufferSize(Vector2()).toArray(), [200, 100]);
+  });
+
+  testWidgets('EntView shows a frame drawn at a render scale below 1 scaled up and smoothed, and follows a change', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(400, 200)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final camera = ortho();
+    final composer = EffectComposer(renderer)
+      ..addPass(RenderPass(Scene(), camera))
+      ..addPass(OutputPass());
+    addTearDown(composer.dispose);
+    renderer.renderScale = 0.5;
+    await tester.pumpWidget(EntView(renderer: renderer, scene: Scene(), camera: camera, composer: composer));
+
+    for (var i = 0; i < 2; i++) {
+      await tester.pump(tick);
+    }
+
+    RawImage image() {
+      return tester.widget<RawImage>(find.byType(RawImage));
+    }
+
+    expect(renderer.getDrawingBufferSize(Vector2()).toArray(), [200, 100]);
+    expect([composer.renderTarget1.width, composer.renderTarget1.height], [200, 100]);
+    expect([image().image!.width, image().image!.height, image().scale], [200, 100, 0.5]);
+    expect(image().filterQuality, FilterQuality.low);
+    expect(tester.getSize(find.byType(RawImage)), const Size(400, 200));
+
+    // Every pixel again while the view runs.
+    renderer.renderScale = 1;
+
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(tick);
+    }
+
+    expect(renderer.getDrawingBufferSize(Vector2()).toArray(), [400, 200]);
+    expect([composer.renderTarget1.width, composer.renderTarget1.height], [400, 200]);
+    expect([image().image!.width, image().image!.height, image().scale], [400, 200, 1]);
+    expect(image().filterQuality, FilterQuality.none);
+  });
 }

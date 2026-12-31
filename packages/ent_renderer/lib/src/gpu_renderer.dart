@@ -564,7 +564,8 @@ class GpuRenderer implements EffectComposerRenderer {
   /// The color texture of the last frame, or `null` before the first render.
   gpu.Texture? get frame => _texture;
 
-  /// The device pixel ratio set by [setPixelRatio]; below [Quality.high] the drawing buffer uses at most 1.
+  /// The device pixel ratio set by [setPixelRatio]; below [Quality.high] the drawing buffer uses at most 1, and
+  /// [renderScale] scales it.
   @override
   double getPixelRatio() => _pixelRatio;
 
@@ -587,18 +588,31 @@ class GpuRenderer implements EffectComposerRenderer {
     setScissor(_scissor);
   }
 
-  /// The pixel ratio frames are drawn at: [getPixelRatio], at most 1 below [Quality.high].
+  double _renderScale = 1;
+
+  /// How much of the frame's width and height the scene is drawn at, from 0.25 to 1, as games' "render scale" or
+  /// "resolution scale": below 1 each frame has fewer pixels, which an [EntView] scales up to fill its box, smoothed, so
+  /// a big window costs less to draw; the view's widgets on top stay sharp. 1 by default: every pixel.
+  double get renderScale => _renderScale;
+
+  set renderScale(double value) {
+    _renderScale = value.clamp(0.25, 1).toDouble();
+    setViewport(_viewport);
+    setScissor(_scissor);
+  }
+
+  /// The pixel ratio frames are drawn at: [getPixelRatio], at most 1 below [Quality.high], times [renderScale].
   double get drawingPixelRatio {
     return _drawRatio;
   }
 
-  // The pixel ratio the frame is drawn at: the device's, at most 1 below Quality.high.
+  // The pixel ratio the frame is drawn at: the device's, at most 1 below Quality.high, times the render scale.
   double get _drawRatio {
     if (_quality == Quality.high) {
-      return _pixelRatio;
+      return _pixelRatio * _renderScale;
     }
 
-    return math.min(_pixelRatio, 1);
+    return math.min(_pixelRatio, 1) * _renderScale;
   }
 
   // Whether shadow maps are drawn and read: as shadowMap.enabled says, never at Quality.low.

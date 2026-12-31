@@ -5,6 +5,10 @@
   branches and join all their squares again on its next frame: a map of static villages drawn through an
   `EffectComposer` fell from 60 to 6 frames a second. `StaticBatches.begin` takes the scene, which a render list
   passes.
+- `GpuRenderer.renderScale`, from 0.25 to 1 (1 by default), draws the scene at that fraction of the frame's width
+  and height, as games' render scale: an `EntView` scales the smaller frame up to fill its box, smoothed, and its
+  widgets on top stay sharp. On a 2560 × 1378 window of a valley with shadows and bloom, 0.67 took an M1 from 37 to
+  58 frames a second.
 
 ## 0.2.0
 
