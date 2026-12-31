@@ -1,0 +1,20 @@
+name: ent_behaviors
+description: >-
+  Behaviors for Ent Engine: what the objects of a level do, named with their settings in each object's custom data,
+  as Ent Lab sets them, and played by a game's registry of behavior types.
+version: 0.1.0-dev.1
+repository: https://github.com/kamora/ent/tree/master/packages/ent_behaviors
+issue_tracker: https://github.com/kamora/ent/issues
+topics:
+  - game-engine
+  - level-editor
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  ent: ^0.2.1
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6

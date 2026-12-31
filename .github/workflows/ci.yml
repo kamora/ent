@@ -41,6 +41,7 @@ jobs:
           (cd packages/ent_audio && dart pub get)
           (cd packages/ent_physics && dart pub get)
           (cd packages/ent_particles && dart pub get)
+          (cd packages/ent_behaviors && dart pub get)
           (cd packages/ent_renderer && flutter pub get)
           (cd packages/ent_flutter && flutter pub get)
           (cd examples/worm && flutter pub get)
@@ -49,7 +50,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: >-
           dart format --output=none --set-exit-if-changed packages/ent packages/ent_shaders packages/ent_impeller
-          packages/ent_audio packages/ent_physics packages/ent_particles packages/ent_renderer packages/ent_flutter
+          packages/ent_audio packages/ent_physics packages/ent_particles packages/ent_behaviors packages/ent_renderer
+          packages/ent_flutter
           examples/worm examples/voxels
       - name: "host: Analyze ent"
         if: ${{ !cancelled() }}
@@ -103,6 +105,14 @@ jobs:
       - name: "host: ent_particles tests"
         if: ${{ !cancelled() }}
         working-directory: packages/ent_particles
+        run: dart test
+      - name: "host: Analyze ent_behaviors"
+        if: ${{ !cancelled() }}
+        working-directory: packages/ent_behaviors
+        run: dart analyze --fatal-infos
+      - name: "host: ent_behaviors tests"
+        if: ${{ !cancelled() }}
+        working-directory: packages/ent_behaviors
         run: dart test
       - name: "host: Analyze ent_renderer"
         if: ${{ !cancelled() }}

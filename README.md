@@ -92,6 +92,7 @@ GPU and list the shader variants your materials need.
 | [`ent_audio`](packages/ent_audio) | The audio backend: plays `ent`'s `Sound`, `PositionalSound` (with HRTF) and `AudioAnalyser` on miniaudio. |
 | [`ent_physics`](packages/ent_physics) | Physics: sphere bodies against static meshes and boxes, with PhysX's contact rules as Unity plays them. |
 | [`ent_particles`](packages/ent_particles) | Particle systems modelled on three.quarks, played as Unity's: shapes, emission, behaviours, drawn instanced. |
+| [`ent_behaviors`](packages/ent_behaviors) | Behaviors: what a level's objects do, named in their custom data as Ent Lab sets them, played on a `Game`. |
 
 A Flutter app depends on one renderer package: `ent_flutter` where Flutter GPU runs, `ent_opengl` on Android phones
 where it does not (see Platforms). The scene code is the same for both.
