@@ -99,8 +99,8 @@ class StaticBatches {
     }
   }
 
-  /// Starts a walk's gathering of static branches, over [scene]: each scene keeps its own; without one, the scene of the
-  /// last walk.
+  /// Starts a walk's gathering of static branches, over [scene]: each scene keeps its own; without one, the scene of
+  /// the last walk.
   void begin([Object3D? scene]) {
     if (scene != null) {
       _now = _scenes[scene] ??= _Scene();

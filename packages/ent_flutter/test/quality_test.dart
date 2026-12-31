@@ -340,4 +340,33 @@ void main() {
     expect([image().image!.width, image().image!.height, image().scale], [400, 200, 1]);
     expect(image().filterQuality, FilterQuality.none);
   });
+
+  testWidgets('EntView with dynamicResolution lowers the render scale while frames run late, and leaves it without', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(400, 200)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(EntView(renderer: renderer, scene: Scene(), camera: ortho()));
+
+    // Frames 40 ms apart, for 3 seconds: without dynamic scaling the frame stays whole.
+    for (var i = 0; i < 75; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+
+    expect(renderer.renderScale, 1);
+    renderer.dynamicResolution = true;
+
+    // 5 seconds: each step down waits for its change to settle and for a window of frames after it.
+    for (var i = 0; i < 125; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+
+    expect(renderer.renderScale, lessThan(0.9));
+    expect(renderer.renderScale, greaterThanOrEqualTo(renderer.lowestScale));
+    await tester.pump(const Duration(milliseconds: 40));
+    final drawn = renderer.getDrawingBufferSize(Vector2()).toArray();
+    expect(drawn[0], (400 * renderer.renderScale).floorToDouble());
+  });
 }

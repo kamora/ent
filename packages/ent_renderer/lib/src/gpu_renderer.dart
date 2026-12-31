@@ -591,14 +591,28 @@ class GpuRenderer implements EffectComposerRenderer {
   double _renderScale = 1;
 
   /// How much of the frame's width and height the scene is drawn at, from 0.25 to 1, as games' "render scale" or
-  /// "resolution scale": below 1 each frame has fewer pixels, which an [EntView] scales up to fill its box, smoothed, so
-  /// a big window costs less to draw; the view's widgets on top stay sharp. 1 by default: every pixel.
+  /// "resolution scale": below 1 each frame has fewer pixels, which an [EntView] scales up to fill its box, smoothed,
+  /// so a big window costs less to draw; the view's widgets on top stay sharp. 1 by default: every pixel.
   double get renderScale => _renderScale;
 
   set renderScale(double value) {
     _renderScale = value.clamp(0.25, 1).toDouble();
     setViewport(_viewport);
     setScissor(_scissor);
+  }
+
+  /// Whether an [EntView] showing this renderer moves [renderScale] by itself to keep frames in time (dynamic
+  /// resolution): down a step while they run late, back up, as far as 1, while they keep within a 60th of a second.
+  /// Off by default; while on, the view sets [renderScale], from [lowestScale] up.
+  bool dynamicResolution = false;
+
+  double _lowestScale = 0.5;
+
+  /// How low dynamic resolution ([dynamicResolution]) may take [renderScale], from 0.25 to 1: 0.5 by default.
+  double get lowestScale => _lowestScale;
+
+  set lowestScale(double value) {
+    _lowestScale = value.clamp(0.25, 1).toDouble();
   }
 
   /// The pixel ratio frames are drawn at: [getPixelRatio], at most 1 below [Quality.high], times [renderScale].

@@ -11,6 +11,7 @@ import '../gpu.dart' as gpu;
 import 'fast_cores.dart';
 import 'gpu_renderer.dart';
 import 'quality.dart';
+import 'dynamic_resolution.dart';
 import 'quality_round.dart';
 
 /// How a renderer package shows the frames of its renderer in a widget tree ([GpuRenderer.createDisplay]).
@@ -134,6 +135,9 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
 
   QualityRound? _round;
 
+  // Dynamic resolution, while the renderer's dynamicResolution is on.
+  final DynamicResolution _scaler = DynamicResolution();
+
   // Whether the view holds its thread on the fast cores ([GpuRenderer.preferFastCores]).
   bool _fast = false;
 
@@ -176,6 +180,7 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
     }
 
     _test(elapsed);
+    _scale(elapsed);
     widget.onFrame?.call(elapsed);
     final display = _display;
     final shown = display.show(_render());
@@ -193,6 +198,28 @@ class _EntViewState extends State<EntView> with SingleTickerProviderStateMixin {
         setState(() {});
       }
     });
+  }
+
+  // Moves the renderer's render scale with the time between frames while its dynamicResolution is on and no test round
+  // runs; the view sizes the frame anew on its next layout.
+  void _scale(Duration elapsed) {
+    final renderer = widget.renderer;
+
+    if (!renderer.dynamicResolution) {
+      _scaler.reset();
+      return;
+    }
+
+    if (_round != null) {
+      _scaler.reset();
+      return;
+    }
+
+    final scale = _scaler.frame(elapsed, renderer.renderScale, renderer.lowestScale);
+
+    if (scale != null) {
+      renderer.renderScale = scale;
+    }
   }
 
   // Holds or releases the fast cores as the renderer's preferFastCores asks, before the frame and the test round run.
