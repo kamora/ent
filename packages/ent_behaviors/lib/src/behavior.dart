@@ -5,6 +5,10 @@ part of '../ent_behaviors.dart';
 /// [start] runs once, when [Behaviors.start] starts the level; a behavior that acts every frame schedules itself
 /// there on the game, with [object] as the task's owner, so it stops when the object leaves the scene, stands still
 /// while the game is paused and follows its time scale.
+///
+/// A behavior that moves, turns, scales or animates its object belongs outside a static branch ([Object3D.static]):
+/// nothing there moves by itself, and a change there shows only after a [Object3D.refresh], which costs far more than
+/// a draw.
 abstract class Behavior {
   Behavior(this.object, this.settings);
 

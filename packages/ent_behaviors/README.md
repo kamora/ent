@@ -33,6 +33,10 @@ for (final name in unknown) {
 | `spawn` | the camera takes its place and turn in the world when the level starts | none |
 | `clip` | plays one of the object's animation clips, over and over | `clip`, its name (the first) |
 
+A behavior that moves, turns, scales or animates its object belongs outside a static branch (`Object3D.static`):
+nothing there moves by itself, and a change there shows only after `refresh()`, which costs far more than a draw.
+Spawn only reads its object's place, so it works in one.
+
 ## How a level lists them
 
 Under the custom data key `behaviors`, a list of entries, each a map with the `type` and its settings:

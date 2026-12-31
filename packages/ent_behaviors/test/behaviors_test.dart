@@ -90,6 +90,24 @@ void main() {
     expect(platform.position.toArray(), [closeTo(1, 1e-9), closeTo(0, 1e-9), 0]);
   });
 
+  test('mover with a time of 0 or less stands where it was', () {
+    final scene = Scene();
+    final still = thing(scene, 'Still', [
+      {
+        'type': 'mover',
+        'to': [1, 0, 0],
+        'time': 0,
+      },
+    ])..position.set(1, 2, 3);
+    final back = thing(scene, 'Back', [
+      {'type': 'mover', 'time': -1},
+    ]);
+    final (game, _, _, _) = start(scene);
+    run(game, 1);
+    expect(still.position.toArray(), [1, 2, 3]);
+    expect(back.position.toArray(), [0, 0, 0]);
+  });
+
   test("spawn puts the camera at the object's place and turn in the world", () {
     final scene = Scene();
     final parent = Group()..position.set(0, 1, 0);

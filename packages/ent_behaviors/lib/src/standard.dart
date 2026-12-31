@@ -42,7 +42,8 @@ class BobBehavior extends Behavior {
   }
 }
 
-/// Travels by `to`, an offset from where the level left it, in `time` seconds, and back, easing at both ends.
+/// Travels by `to`, an offset from where the level left it, in `time` seconds, and back, easing at both ends. With a
+/// `time` of 0 or less it stands where the level left it.
 class MoverBehavior extends Behavior {
   MoverBehavior(super.object, super.settings);
 
@@ -50,6 +51,11 @@ class MoverBehavior extends Behavior {
   void start(Game game, Camera camera) {
     final way = vector('to', Vector3(0, 1, 0));
     final time = number('time', 2);
+
+    if (time <= 0) {
+      return;
+    }
+
     final from = game.time;
     final home = object.position.clone();
     game.everyFrame((_) {
