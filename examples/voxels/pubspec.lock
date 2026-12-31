@@ -109,10 +109,10 @@ packages:
     dependency: "direct main"
     description:
       name: ent_renderer
-      sha256: cd25a6325741a6dae888ad166884eb062a30c3acd61442c157d591ab32d4ae32
+      sha256: "6e7969599be4791869f006e4c394db430d97601f7f7717b28ea9de213e9e1876"
       url: "https://pub.dev"
     source: hosted
-    version: "0.2.0"
+    version: "0.2.1"
   ent_shaders:
     dependency: transitive
     description:
