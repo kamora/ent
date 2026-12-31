@@ -1,3 +1,12 @@
+## 0.2.2
+
+- `GpuRenderer.dynamicResolution`, off by default, makes an `EntView` move `renderScale` by itself to keep frames in
+  time, as games' dynamic resolution: down a step while frames run late, back up, as far as 1, while they keep
+  within a 60th of a second, never below `GpuRenderer.lowestScale` (0.5 by default). It goes by the mean time of the
+  latest 15 frames but their slowest two, so a hitch now and then moves nothing, and a step up that frames could not
+  keep to doubles the wait before the next try. On a 2560 × 1378 window of a valley with shadows and bloom it took
+  an M1 from 38 to about 48 frames a second, settling at a scale of 0.7 to 0.75.
+
 ## 0.2.1
 
 - Static batches keep each scene's branches and joined meshes apart. Before, drawing a second scene in a frame, as
